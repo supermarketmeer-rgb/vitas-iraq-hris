@@ -52,6 +52,27 @@ export async function buildLiveReportsDataset(queryFn) {
     );
   };
 
+  // Build branch & employee lookup maps for bilingual AR/EN resolution
+  const branchLookup = new Map();
+  for (const br of rawBranches) {
+    const ar = String(br.name_ar || br.name || br.governorate_ar || '').trim();
+    const en = String(br.name_en || br.name || br.governorate_en || '').trim();
+    if (ar) branchLookup.set(ar.toLowerCase(), { ar, en: en || ar });
+    if (en) branchLookup.set(en.toLowerCase(), { ar: ar || en, en });
+    if (br.id) branchLookup.set(String(br.id), { ar: ar || en, en: en || ar });
+  }
+
+  const empNameLookup = new Map();
+  for (const e of rawEmployees) {
+    const ar = String(e.full_name_ar || e.full_name_en || '').trim();
+    const en = String(e.full_name_en || e.full_name_ar || '').trim();
+    if (e.id != null) empNameLookup.set(String(e.id), { ar, en });
+    if (e.badge_no) empNameLookup.set(String(e.badge_no).trim(), { ar, en });
+    if (e.employee_id) empNameLookup.set(String(e.employee_id).trim(), { ar, en });
+    if (ar) empNameLookup.set(ar.toLowerCase(), { ar, en });
+    if (en) empNameLookup.set(en.toLowerCase(), { ar, en });
+  }
+
   // 5. Map Employees
   const employees = [];
   const hqReport = [];
@@ -64,29 +85,63 @@ export async function buildLiveReportsDataset(queryFn) {
   for (const emp of rawEmployees) {
     const empId = String(emp.id);
     const badge = emp.badge_no || emp.employee_id || `EMP-${emp.id}`;
-    const name = emp.full_name_ar || emp.full_name_en || `Employee ${emp.id}`;
-    const office = emp.branch || emp.location_ar || emp.location_en || 'الادارة العامة';
-    const department = emp.department || 'العمليات وإدارة الفروع';
-    const position = emp.position || emp.position_ar || emp.position_en || 'موظف';
+    const nameAr = String(emp.full_name_ar || emp.full_name_en || `موظف ${emp.id}`).trim();
+    const nameEn = String(emp.full_name_en || emp.full_name_ar || `Employee ${emp.id}`).trim();
+    const name = nameEn;
+
+    const rawOffice = String(emp.branch || emp.location_en || emp.location_ar || '').trim();
+    const matchedBranch = branchLookup.get(rawOffice.toLowerCase()) ||
+      branchLookup.get(String(emp.location_ar || '').trim().toLowerCase()) ||
+      branchLookup.get(String(emp.location_en || '').trim().toLowerCase());
+    const officeAr = String(emp.location_ar || matchedBranch?.ar || emp.branch || 'الإدارة العامة').trim();
+    const officeEn = String(emp.location_en || matchedBranch?.en || emp.branch || 'Head Office').trim();
+    const office = officeEn;
+
+    const departmentAr = String(emp.department_ar || emp.department || 'العمليات وإدارة الفروع').trim();
+    const departmentEn = String(emp.department_en || emp.department || 'Operations & Branch Management').trim();
+    const department = departmentEn;
+
+    const positionAr = String(emp.position_ar || emp.position || emp.position_en || 'موظف').trim();
+    const positionEn = String(emp.position_en || emp.position || emp.position_ar || 'Employee').trim();
+    const position = positionEn;
+
+    // Resolve supervisor bilingual name
+    const rawSup = String(emp.supervisor_name || emp.direct_supervisor_name || '').trim();
+    const matchedSup = (emp.direct_supervisor_id ? empNameLookup.get(String(emp.direct_supervisor_id)) : null) ||
+      (rawSup ? empNameLookup.get(rawSup.toLowerCase()) : null);
+    const supervisorAr = matchedSup?.ar || rawSup || 'غير محدد';
+    const supervisorEn = matchedSup?.en || rawSup || 'N/A';
+
+    // Citizenship bilingual
+    const rawNat = String(emp.nationality || '').trim();
+    const isIraqi = !rawNat || rawNat.toLowerCase().includes('iraq') || rawNat.includes('عراق');
+    const citizenshipAr = isIraqi ? 'عراقي' : rawNat;
+    const citizenshipEn = isIraqi ? 'Iraqi' : rawNat;
     
     // Work Scope / Category: Office Job vs Field Job
     const scope = String(emp.work_scope || '').toLowerCase();
     const isField = scope.includes('field') || scope.includes('ميداني');
     const category = isField ? 'Field Job' : 'Office Job';
+    const categoryAr = isField ? 'عمل ميداني' : 'عمل مكتبي';
 
     // Tier
     const tier = emp.management_tier || (
-      position.toLowerCase().includes('director') || position.toLowerCase().includes('مدير عام') ? 'Senior Management' :
-      position.toLowerCase().includes('manager') || position.toLowerCase().includes('مدير') || position.toLowerCase().includes('مسؤول') ? 'Middle Management' :
+      position.toLowerCase().includes('director') || positionAr.includes('مدير عام') ? 'Senior Management' :
+      position.toLowerCase().includes('manager') || positionAr.includes('مدير') || positionAr.includes('مسؤول') ? 'Middle Management' :
       'Non Management'
     );
+    const tierAr = tier === 'Senior Management' ? 'الإدارة العليا'
+      : tier === 'Middle Management' ? 'الإدارة الوسطى'
+      : 'غير إداري';
 
     // Branch vs MO
-    const branchVsMO = emp.branch_vs_mo || (isHeadOffice(office) ? 'Main Office' : 'Branch');
+    const branchVsMO = emp.branch_vs_mo || (isHeadOffice(officeEn) || isHeadOffice(officeAr) ? 'Main Office' : 'Branch');
+    const branchVsMOAr = branchVsMO === 'Main Office' ? 'الإدارة العامة' : 'فرع';
 
     // Gender
     const genderRaw = String(emp.gender || '').toLowerCase();
     const gender = (genderRaw.includes('أنثى') || genderRaw.includes('female') || genderRaw === 'f') ? 'Female' : 'Male';
+    const genderAr = gender === 'Female' ? 'أنثى' : 'ذكر';
 
     // Dates
     const formatDateStr = (d) => {
@@ -125,32 +180,54 @@ export async function buildLiveReportsDataset(queryFn) {
     const empObj = {
       id: empId,
       num: idx,
-      name: name,
-      position: position,
-      positionLevel1: emp.position_level_1 || position,
+      name: nameEn,
+      nameEn: nameEn,
+      nameAr: nameAr,
+      position: positionEn,
+      positionEn: positionEn,
+      positionAr: positionAr,
+      positionLevel1: emp.position_level_1 || positionEn,
       positionLevel2: emp.position_level_2 || '',
-      microfinPosition: emp.microfin_position || position,
+      microfinPosition: emp.microfin_position || positionEn,
+      microfinPositionEn: emp.microfin_position || positionEn,
+      microfinPositionAr: positionAr,
       branchVsMO: branchVsMO,
+      branchVsMOEn: branchVsMO,
+      branchVsMOAr: branchVsMOAr,
       hireDate: hireDate,
       contractEnds: contractEnds,
       isNewHire: isNewHire,
       isTerminated: isTerminated,
-      office: office,
-      department: department,
+      office: officeEn,
+      officeEn: officeEn,
+      officeAr: officeAr,
+      department: departmentEn,
+      departmentEn: departmentEn,
+      departmentAr: departmentAr,
       category: category,
-      adminLine: emp.admin_line || emp.supervisor_name || 'Direct Line',
+      categoryEn: category,
+      categoryAr: categoryAr,
+      adminLine: emp.admin_line || supervisorEn || 'Direct Line',
       gender: gender,
+      genderEn: gender,
+      genderAr: genderAr,
       tier: tier,
+      tierEn: tier,
+      tierAr: tierAr,
       cellular: emp.phone || emp.mobile || '07700000000',
       email: emp.email || 'employee@vitasiraq.local',
       dateOfBirth: emp.dob || null,
-      supervisor: emp.supervisor_name || 'N/A',
+      supervisor: supervisorEn,
+      supervisorEn: supervisorEn,
+      supervisorAr: supervisorAr,
       perfRating: perfRating,
       annualBasicSalary: basicSalary * 12,
       monthlyBasicSalary: basicSalary,
       annualAllowances: totalAllowances * 12,
       monthlyAllowances: totalAllowances,
-      citizenship: emp.nationality || 'عراقي'
+      citizenship: citizenshipEn,
+      citizenshipEn: citizenshipEn,
+      citizenshipAr: citizenshipAr
     };
     employees.push(empObj);
 
@@ -158,20 +235,34 @@ export async function buildLiveReportsDataset(queryFn) {
     hqReport.push({
       id: `HQ-${empId}`,
       num: idx,
-      name: name,
+      name: nameEn,
+      nameEn: nameEn,
+      nameAr: nameAr,
       cellular: emp.phone || emp.mobile || '',
       dateOfBirth: emp.dob || '',
       email: emp.email || '',
-      position: position,
-      citizenship: emp.nationality || 'العراقية',
+      position: positionEn,
+      positionEn: positionEn,
+      positionAr: positionAr,
+      citizenship: citizenshipEn,
+      citizenshipEn: citizenshipEn,
+      citizenshipAr: citizenshipAr,
       secondCitizenship: emp.second_citizenship || 'N/A',
-      supervisor: emp.supervisor_name || 'N/A',
+      supervisor: supervisorEn,
+      supervisorEn: supervisorEn,
+      supervisorAr: supervisorAr,
       perfRating: `${perfRating}%`,
       perfRatingNum: perfRating,
       periodInPosition: Number(emp.years_in_position || 1),
-      office: office,
-      type: isField ? 'field' : 'line',
+      office: officeEn,
+      officeEn: officeEn,
+      officeAr: officeAr,
+      type: isField ? 'Field' : 'Line',
+      typeEn: isField ? 'Field' : 'Line',
+      typeAr: isField ? 'ميداني' : 'إداري',
       gender: gender,
+      genderEn: gender,
+      genderAr: genderAr,
       hireDate: hireDate || '',
       releaseDate: exitDate || contractEnds || '',
       salary: basicSalary * 12,
@@ -185,29 +276,51 @@ export async function buildLiveReportsDataset(queryFn) {
     rosterReport.push({
       id: `RST-${empId}`,
       num: idx,
-      name: name,
-      position1: emp.position_level_1 || position,
+      name: nameEn,
+      nameEn: nameEn,
+      nameAr: nameAr,
+      position1: emp.position_level_1 || positionEn,
+      position1En: emp.position_level_1 || positionEn,
+      position1Ar: positionAr,
       position2: emp.position_level_2 || '',
-      microfinHeadcount: emp.microfin_position || position,
+      microfinHeadcount: emp.microfin_position || positionEn,
+      microfinHeadcountEn: emp.microfin_position || positionEn,
+      microfinHeadcountAr: positionAr,
       branchVsMO: branchVsMO,
+      branchVsMOEn: branchVsMO,
+      branchVsMOAr: branchVsMOAr,
       hireDate: hireDate || '',
       contractEnds: contractEnds || '',
       newHire: isNewHire ? 'Yes' : 'No',
       terminated: isTerminated ? 'Yes' : 'No',
-      office: office,
-      department: department,
+      office: officeEn,
+      officeEn: officeEn,
+      officeAr: officeAr,
+      department: departmentEn,
+      departmentEn: departmentEn,
+      departmentAr: departmentAr,
       category: category,
-      adminLine: emp.admin_line || emp.supervisor_name || 'Management Line',
+      categoryEn: category,
+      categoryAr: categoryAr,
+      adminLine: emp.admin_line || supervisorEn || 'Management Line',
       gender: gender,
-      tier: tier
+      genderEn: gender,
+      genderAr: genderAr,
+      tier: tier,
+      tierEn: tier,
+      tierAr: tierAr
     });
 
     // Turnover Events
     if (isTerminated || isNewHire) {
       turnoverEvents.push({
         id: `TO-${empId}`,
-        name: name,
-        position: position,
+        name: nameEn,
+        nameEn: nameEn,
+        nameAr: nameAr,
+        position: positionEn,
+        positionEn: positionEn,
+        positionAr: positionAr,
         startDate: hireDate,
         endDate: exitDate || contractEnds,
         tenureYears: Number(emp.years_of_employment || 1),
@@ -215,11 +328,21 @@ export async function buildLiveReportsDataset(queryFn) {
         month: currentMonth,
         isNewHire: isNewHire,
         isTerminated: isTerminated,
-        office: office,
+        office: officeEn,
+        officeEn: officeEn,
+        officeAr: officeAr,
         gender: gender,
+        genderEn: gender,
+        genderAr: genderAr,
         category: category,
+        categoryEn: category,
+        categoryAr: categoryAr,
         tier: tier,
-        reason: emp.termination_reason || (isTerminated ? 'انتهاء العقد / استقالة' : 'تعيين جديد')
+        tierEn: tier,
+        tierAr: tierAr,
+        reason: emp.termination_reason || (isTerminated ? 'Contract End / Resignation' : 'New Hire'),
+        reasonEn: emp.termination_reason || (isTerminated ? 'Contract End / Resignation' : 'New Hire'),
+        reasonAr: emp.termination_reason || (isTerminated ? 'انتهاء العقد / استقالة' : 'تعيين جديد')
       });
     }
 
@@ -260,7 +383,9 @@ export async function buildLiveReportsDataset(queryFn) {
     // Branch Aggregation Stats
     if (!branchMap.has(office)) {
       branchMap.set(office, {
-        office: office,
+        office: officeEn,
+        officeEn: officeEn,
+        officeAr: officeAr,
         maleOffice: 0,
         femaleOffice: 0,
         totalOffice: 0,
@@ -331,7 +456,9 @@ export async function buildLiveReportsDataset(queryFn) {
     globalWorkbookRows.push({
       id: `GWR-${offName}`,
       month: currentMonth,
-      office: offName,
+      office: s.officeEn || offName,
+      officeEn: s.officeEn || offName,
+      officeAr: s.officeAr || offName,
       maleOffice: s.maleOffice,
       femaleOffice: s.femaleOffice,
       totalOffice: s.totalOffice,
@@ -378,10 +505,18 @@ export async function buildLiveReportsDataset(queryFn) {
     payrollRecords.push({
       id: `PAY-${emp.id}`,
       month: currentMonth,
-      employeeName: emp.name,
-      office: emp.office,
-      department: emp.department,
-      position: emp.position,
+      employeeName: emp.nameEn || emp.name,
+      employeeNameEn: emp.nameEn || emp.name,
+      employeeNameAr: emp.nameAr || emp.name,
+      office: emp.officeEn || emp.office,
+      officeEn: emp.officeEn || emp.office,
+      officeAr: emp.officeAr || emp.office,
+      department: emp.departmentEn || emp.department,
+      departmentEn: emp.departmentEn || emp.department,
+      departmentAr: emp.departmentAr || emp.department,
+      position: emp.positionEn || emp.position,
+      positionEn: emp.positionEn || emp.position,
+      positionAr: emp.positionAr || emp.position,
       basicSalary: basicSalary,
       phoneAllowance: Math.round(phoneAllowance),
       incentives: incentives,
@@ -400,11 +535,21 @@ export async function buildLiveReportsDataset(queryFn) {
     microfinWorkbookRows.push({
       id: `MF-${emp.id}`,
       month: currentMonth,
-      name: emp.name,
-      microfinPosition: emp.microfinPosition,
-      branchVsMO: emp.branchVsMO,
-      department: emp.department,
-      office: emp.office,
+      name: emp.nameEn || emp.name,
+      nameEn: emp.nameEn || emp.name,
+      nameAr: emp.nameAr || emp.name,
+      microfinPosition: emp.microfinPositionEn || emp.microfinPosition,
+      microfinPositionEn: emp.microfinPositionEn || emp.microfinPosition,
+      microfinPositionAr: emp.microfinPositionAr || emp.positionAr || emp.microfinPosition,
+      branchVsMO: emp.branchVsMOEn || emp.branchVsMO,
+      branchVsMOEn: emp.branchVsMOEn || emp.branchVsMO,
+      branchVsMOAr: emp.branchVsMOAr || emp.branchVsMO,
+      department: emp.departmentEn || emp.department,
+      departmentEn: emp.departmentEn || emp.department,
+      departmentAr: emp.departmentAr || emp.department,
+      office: emp.officeEn || emp.office,
+      officeEn: emp.officeEn || emp.office,
+      officeAr: emp.officeAr || emp.office,
       startDate: emp.hireDate || '',
       basicSalary: basicSalary,
       phoneAllowance: Math.round(phoneAllowance),

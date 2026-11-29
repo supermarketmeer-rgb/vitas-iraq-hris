@@ -11,6 +11,107 @@ import {
 } from 'lucide-react';
 import { ReportDefinition, Language } from '../types/hr';
 import { formatCurrencyIQD, formatNumber, formatPercent } from '../services/reportingEngine';
+import { getLocalizedDepartment, getLocalizedJobTitle } from '../../utils/nameHelper';
+import { getBranchName } from '../../utils/branchHelper';
+
+const BILINGUAL_ENUM_MAP: Record<string, { en: string; ar: string }> = {
+  male: { en: 'Male', ar: 'ذكر' },
+  'ذكر': { en: 'Male', ar: 'ذكر' },
+  female: { en: 'Female', ar: 'أنثى' },
+  'أنثى': { en: 'Female', ar: 'أنثى' },
+  'انثى': { en: 'Female', ar: 'أنثى' },
+  yes: { en: 'Yes', ar: 'نعم' },
+  y: { en: 'Yes', ar: 'نعم' },
+  'نعم': { en: 'Yes', ar: 'نعم' },
+  no: { en: 'No', ar: 'لا' },
+  n: { en: 'No', ar: 'لا' },
+  'لا': { en: 'No', ar: 'لا' },
+  field: { en: 'Field', ar: 'ميداني' },
+  'ميداني': { en: 'Field', ar: 'ميداني' },
+  line: { en: 'Line', ar: 'إداري' },
+  'إداري': { en: 'Line', ar: 'إداري' },
+  'field job': { en: 'Field Job', ar: 'عمل ميداني' },
+  'عمل ميداني': { en: 'Field Job', ar: 'عمل ميداني' },
+  'office job': { en: 'Office Job', ar: 'عمل مكتبي' },
+  'عمل مكتبي': { en: 'Office Job', ar: 'عمل مكتبي' },
+  'main office': { en: 'Main Office', ar: 'الإدارة العامة' },
+  'الإدارة العامة': { en: 'Main Office', ar: 'الإدارة العامة' },
+  'الادارة العامة': { en: 'Main Office', ar: 'الإدارة العامة' },
+  branch: { en: 'Branch', ar: 'فرع' },
+  'فرع': { en: 'Branch', ar: 'فرع' },
+  'senior management': { en: 'Senior Management', ar: 'الإدارة العليا' },
+  'الإدارة العليا': { en: 'Senior Management', ar: 'الإدارة العليا' },
+  'middle management': { en: 'Middle Management', ar: 'الإدارة الوسطى' },
+  'الإدارة الوسطى': { en: 'Middle Management', ar: 'الإدارة الوسطى' },
+  'non management': { en: 'Non Management', ar: 'غير إداري' },
+  'غير إداري': { en: 'Non Management', ar: 'غير إداري' },
+  iraq: { en: 'Iraqi', ar: 'عراقي' },
+  iraqi: { en: 'Iraqi', ar: 'عراقي' },
+  'عراقي': { en: 'Iraqi', ar: 'عراقي' },
+  'العراقية': { en: 'Iraqi', ar: 'عراقي' },
+  'العراق': { en: 'Iraqi', ar: 'عراقي' },
+  'موظف': { en: 'Employee', ar: 'موظف' },
+  employee: { en: 'Employee', ar: 'موظف' },
+  active: { en: 'Active', ar: 'نشط' },
+  'نشط': { en: 'Active', ar: 'نشط' },
+  terminated: { en: 'Terminated', ar: 'منتهية خدمته' },
+  'منتهية خدمته': { en: 'Terminated', ar: 'منتهية خدمته' },
+  'n/a': { en: 'N/A', ar: 'غير محدد' },
+  'غير محدد': { en: 'N/A', ar: 'غير محدد' },
+};
+
+function resolveLocalizedValue(row: any, colKey: string, isAr: boolean): any {
+  const langSuffix = isAr ? 'Ar' : 'En';
+  const langKey = `${colKey}${langSuffix}`;
+  if (row[langKey] !== undefined && row[langKey] !== null && row[langKey] !== '') {
+    return row[langKey];
+  }
+  const raw = row[colKey];
+  if (raw === null || raw === undefined || raw === '' || typeof raw === 'number') {
+    return raw;
+  }
+  const str = String(raw).trim();
+  const enumHit = BILINGUAL_ENUM_MAP[str.toLowerCase()];
+  if (enumHit) {
+    return isAr ? enumHit.ar : enumHit.en;
+  }
+  const lang = isAr ? 'ar' : 'en';
+  if (colKey === 'office' || colKey === 'branch') {
+    return getBranchName(row.officeAr || str, row.officeEn || str, lang);
+  }
+  if (colKey === 'department') {
+    return getLocalizedDepartment(str, lang);
+  }
+  if (colKey === 'position' || colKey === 'position1' || colKey === 'position2' || colKey === 'microfinPosition' || colKey === 'microfinHeadcount') {
+    return getLocalizedJobTitle(str, lang);
+  }
+  return raw;
+}
+
+function isDeductionColumn(colKey: string): boolean {
+  const k = colKey.toLowerCase();
+  return (
+    k.includes('deduct') ||
+    k.includes('tax') ||
+    k.includes('loan') ||
+    k.includes('absence') ||
+    k.includes('socialsecurity') ||
+    k.includes('insurance')
+  );
+}
+
+function isHighlightTotalColumn(colKey: string): boolean {
+  const k = colKey.toLowerCase();
+  return (
+    k.includes('gross') ||
+    k.includes('net') ||
+    k === 'salary' ||
+    k === 'monthlysalary' ||
+    k === 'basicsalary' ||
+    k === 'currentbasicsalary' ||
+    k === 'totalcost'
+  );
+}
 
 interface DataTableProps {
   report: ReportDefinition;
@@ -61,8 +162,8 @@ export const DataTable: React.FC<DataTableProps> = ({
   const sortedData = useMemo(() => {
     if (!sortKey) return data;
     return [...data].sort((a, b) => {
-      let valA = a[sortKey];
-      let valB = b[sortKey];
+      let valA = resolveLocalizedValue(a, sortKey, isAr);
+      let valB = resolveLocalizedValue(b, sortKey, isAr);
 
       if (valA === valB) return 0;
       if (valA === null || valA === undefined) return 1;
@@ -76,7 +177,7 @@ export const DataTable: React.FC<DataTableProps> = ({
       const strB = String(valB).toLowerCase();
       return sortDir === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
     });
-  }, [data, sortKey, sortDir]);
+  }, [data, sortKey, sortDir, isAr]);
 
   // Pagination calculation
   const totalRecords = sortedData.length;
@@ -194,7 +295,7 @@ export const DataTable: React.FC<DataTableProps> = ({
                           className="rounded text-teal-600 focus:ring-teal-500"
                         />
                         <span className="text-slate-700 dark:text-slate-300">
-                          {col.headerEn}
+                          {isAr ? (col.headerAr || col.headerEn) : col.headerEn}
                         </span>
                       </label>
                     );
@@ -207,39 +308,37 @@ export const DataTable: React.FC<DataTableProps> = ({
         </div>
       </div>
 
-      {/* Main Table Viewport */}
-      <div className="overflow-x-auto custom-scrollbar">
-        <table className="monthly-reports-table w-full text-left rtl:text-right border-collapse text-xs">
-          <thead>
+      {/* Main Table Viewport — Matching Payroll Master Table Design */}
+      <div className={`overflow-x-auto custom-scrollbar ${isDark ? 'bg-[#0a0c10]' : 'bg-white'}`}>
+        <table className={`monthly-reports-table w-full ${isAr ? 'text-right' : 'text-left'} border-collapse text-xs`}>
+          <thead className="sticky top-0 z-20 shadow-md" style={{ backgroundColor: '#0284c7' }}>
             <tr
-              style={{
-                backgroundColor: '#1e3a8a',
-                color: '#ffffff'
-              }}
-              className="border-b border-blue-950 font-semibold select-none bg-blue-900 text-white"
+              style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
+              className="select-none font-bold text-white text-xs whitespace-nowrap"
             >
               {activeColumns.map((col) => {
                 const isSorted = sortKey === col.key;
                 const isNumeric = col.type === 'currency' || col.type === 'number' || col.type === 'percent';
+                const isIndexCol = col.key === 'num' || col.key === 'sn';
                 return (
                   <th
                     key={col.key}
                     onClick={() => handleSort(col.key)}
                     style={{
-                      minWidth: col.width || 120,
-                      backgroundColor: '#1e3a8a',
+                      minWidth: col.width || 110,
+                      backgroundColor: '#0284c7',
                       color: '#ffffff'
                     }}
-                    className={`px-3.5 py-3 cursor-pointer whitespace-nowrap font-semibold border-b border-blue-950 transition-colors hover:bg-blue-800 ${
-                      isNumeric ? 'text-right' : 'text-left'
+                    className={`p-3 cursor-pointer whitespace-nowrap font-bold border-r border-sky-600/40 text-white transition-colors hover:bg-sky-700 ${
+                      isIndexCol ? 'text-center' : isNumeric ? (isAr ? 'text-left' : 'text-right') : (isAr ? 'text-right' : 'text-left')
                     }`}
                   >
-                    <div className={`flex items-center gap-1.5 ${isNumeric ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`flex items-center gap-1.5 ${isIndexCol ? 'justify-center' : isNumeric ? (isAr ? 'justify-start' : 'justify-end') : 'justify-start'}`}>
                       <span
                         style={{ color: '#ffffff' }}
-                        className="font-semibold tracking-wide text-white"
+                        className="font-bold tracking-wide text-white"
                       >
-                        {col.headerEn}
+                        {isAr ? (col.headerAr || col.headerEn) : col.headerEn}
                       </span>
                       <span
                         style={{ color: '#ffffff' }}
@@ -261,16 +360,14 @@ export const DataTable: React.FC<DataTableProps> = ({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900">
+          <tbody className={`divide-y text-xs font-normal ${isDark ? 'divide-white/5 text-slate-200 bg-[#0a0c10]' : 'divide-slate-200 text-slate-900 bg-white'}`}>
             {paginatedData.map((row, rowIdx) => {
-              const isZebra = rowIdx % 2 === 1;
-
               // ── HQ Report: row-level colour coding ──
               const isHqReport = report.id === 'hq_report';
               const hqIsResigned = isHqReport && !!row.isResigned;
               const hqIsNewHire  = isHqReport && !!row.isNewHire && !hqIsResigned;
 
-              // row style (overrides zebra when flagged)
+              // row style (overrides default when flagged)
               const rowStyle: React.CSSProperties = hqIsResigned
                 ? { backgroundColor: '#dc2626', color: '#ffffff' }
                 : hqIsNewHire
@@ -278,11 +375,11 @@ export const DataTable: React.FC<DataTableProps> = ({
                 : {};
 
               const rowClassName = hqIsResigned
-                ? 'report-row-resigned transition-colors'
+                ? 'report-row-resigned transition-colors font-sans text-xs'
                 : hqIsNewHire
-                ? 'report-row-newhire transition-colors'
-                : `hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors ${
-                    isZebra ? 'bg-slate-50/40 dark:bg-slate-800/20' : ''
+                ? 'report-row-newhire transition-colors font-sans text-xs'
+                : `transition-colors font-sans text-xs ${
+                    isDark ? 'hover:bg-teal-500/10' : 'hover:bg-slate-100 bg-white text-slate-900'
                   }`;
 
               return (
@@ -292,21 +389,26 @@ export const DataTable: React.FC<DataTableProps> = ({
                   style={rowStyle}
                 >
                   {activeColumns.map((col) => {
-                    const rawVal = row[col.key];
+                    const rawVal = resolveLocalizedValue(row, col.key, isAr);
                     const isNumeric = col.type === 'currency' || col.type === 'number' || col.type === 'percent';
+                    const isIndexCol = col.key === 'num' || col.key === 'sn';
+                    const isBadgeCol = col.key === 'empId' || col.key === 'employeeCode' || col.key === 'badgeNo' || col.key === 'badge_no';
+                    const isNameCol = col.key === 'name' || col.key === 'fullName' || col.key === 'employeeName';
+                    const isBranchCol = col.key === 'office' || col.key === 'branch';
+                    const isDedCol = isNumeric && isDeductionColumn(col.key);
+                    const isTotalCol = isNumeric && isHighlightTotalColumn(col.key);
 
                     // ── Roster Report: cell-level colour coding ──
                     const isRosterReport = report.id === 'roster_report';
                     const isNewHireCell = isRosterReport && col.key === 'newHire';
                     const isTerminatedCell = isRosterReport && col.key === 'terminated';
-                    const flagValue = String(rawVal || '').trim().toUpperCase();
+                    const flagValue = String(row[col.key] || '').trim().toUpperCase();
                     const isFlagYes = flagValue === 'Y' || flagValue === 'YES';
 
                     let cellStyle: React.CSSProperties = {};
                     let cellClass = '';
 
                     if (hqIsResigned || hqIsNewHire) {
-                      // inherit row colour
                       cellStyle = { backgroundColor: 'transparent', color: 'inherit' };
                     } else if (isNewHireCell && isFlagYes) {
                       cellStyle = { backgroundColor: '#0d9488', color: '#ffffff' };
@@ -327,20 +429,37 @@ export const DataTable: React.FC<DataTableProps> = ({
                       formattedVal = String(rawVal).substring(0, 10);
                     }
 
-                    // For roster flag cells show 'Yes' / '—'
-                    if ((isNewHireCell || isTerminatedCell)) {
-                      formattedVal = isFlagYes ? 'Yes' : '—';
+                    // For roster flag cells show localized 'Yes'/'نعم' or '—'
+                    if (isNewHireCell || isTerminatedCell) {
+                      formattedVal = isFlagYes ? (isAr ? 'نعم' : 'Yes') : '—';
+                    }
+
+                    // Payroll-matched column font & border classes
+                    const borderClass = isDark ? 'border-white/5' : 'border-slate-200';
+                    let colColorClass = isDark ? 'text-slate-200' : 'text-slate-900';
+                    if (hqIsResigned || hqIsNewHire) {
+                      colColorClass = 'font-medium';
+                    } else if (isIndexCol) {
+                      colColorClass = isDark ? 'text-slate-400 bg-slate-900/50 font-mono text-center' : 'text-slate-700 bg-slate-100 font-mono text-center';
+                    } else if (isBadgeCol) {
+                      colColorClass = isDark ? 'text-amber-300 font-mono font-bold' : 'text-amber-800 font-mono font-bold';
+                    } else if (isNameCol) {
+                      colColorClass = isDark ? 'text-white font-semibold' : 'text-slate-900 font-semibold';
+                    } else if (isBranchCol) {
+                      colColorClass = isDark ? 'text-sky-200' : 'text-slate-900';
+                    } else if (isDedCol) {
+                      colColorClass = `payroll-deduction-cell font-mono font-semibold ${isDark ? 'text-red-400' : 'text-red-600'}`;
+                    } else if (isTotalCol) {
+                      colColorClass = `font-mono font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`;
                     }
 
                     return (
                       <td
                         key={col.key}
                         style={cellStyle}
-                        className={`px-3.5 py-2.5 whitespace-nowrap ${cellClass} ${
-                          hqIsResigned || hqIsNewHire
-                            ? 'font-medium'
-                            : 'text-slate-800 dark:text-slate-200'
-                        } ${isNumeric ? 'text-right font-mono tabular-nums font-medium' : ''}`}
+                        className={`p-3 border-r whitespace-nowrap ${borderClass} ${cellClass} ${colColorClass} ${
+                          isNumeric && !isIndexCol ? `${isAr ? 'text-left' : 'text-right'} font-mono tabular-nums font-medium` : ''
+                        }`}
                       >
                         {formattedVal !== undefined && formattedVal !== null && formattedVal !== '' ? (
                           formattedVal
@@ -366,17 +485,18 @@ export const DataTable: React.FC<DataTableProps> = ({
             )}
           </tbody>
 
-          {/* Grand Totals Summary Row */}
+          {/* Grand Totals Summary Row — Matching Payroll Footer */}
           {paginatedData.length > 0 && Object.keys(columnTotals).length > 0 && (
             <tfoot>
-              <tr className="bg-slate-100 dark:bg-slate-800 font-bold border-t-2 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100">
+              <tr className={`font-bold border-t-2 ${isDark ? 'bg-[#0f172a] border-white/20 text-white' : 'bg-slate-100 border-slate-300 text-slate-900'}`}>
                 {activeColumns.map((col, idx) => {
-                  const hasTotal = columnTotals[col.key] !== undefined;
-                  const isNumeric = col.type === 'currency' || col.type === 'number';
+                  const hasTotal = columnTotals[col.key] !== undefined && col.key !== 'num' && col.key !== 'sn';
+                  const isDedCol = isDeductionColumn(col.key);
+                  const borderClass = isDark ? 'border-white/10' : 'border-slate-300';
 
                   if (idx === 0) {
                     return (
-                      <td key={col.key} className="px-3.5 py-3 whitespace-nowrap uppercase tracking-wider text-xs">
+                      <td key={col.key} className={`p-3 border-r ${borderClass} whitespace-nowrap uppercase tracking-wider text-xs`}>
                         {isAr ? 'الإجمالي العام' : 'Grand Total'}
                       </td>
                     );
@@ -384,13 +504,20 @@ export const DataTable: React.FC<DataTableProps> = ({
 
                   if (hasTotal) {
                     return (
-                      <td key={col.key} className="px-3.5 py-3 whitespace-nowrap text-right font-mono tabular-nums text-xs font-bold text-teal-700 dark:text-teal-400">
+                      <td
+                        key={col.key}
+                        className={`p-3 border-r ${borderClass} whitespace-nowrap ${isAr ? 'text-left' : 'text-right'} font-mono tabular-nums text-xs font-bold ${
+                          isDedCol
+                            ? `payroll-deduction-cell ${isDark ? 'text-red-400' : 'text-red-600'}`
+                            : isDark ? 'text-emerald-300' : 'text-emerald-700'
+                        }`}
+                      >
                         {col.type === 'currency' ? formatCurrencyIQD(columnTotals[col.key]) : formatNumber(columnTotals[col.key])}
                       </td>
                     );
                   }
 
-                  return <td key={col.key} className="px-3.5 py-3"></td>;
+                  return <td key={col.key} className={`p-3 border-r ${borderClass}`}></td>;
                 })}
               </tr>
             </tfoot>

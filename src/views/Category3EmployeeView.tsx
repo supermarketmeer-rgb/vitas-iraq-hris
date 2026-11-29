@@ -26,6 +26,8 @@ export const Category3EmployeeView: React.FC = () => {
   const {
     activeModuleId,
     setActiveModuleId,
+    selectedProfileEmpId,
+    setSelectedProfileEmpId,
     employees,
     setEmployees,
     addEmployee,
@@ -108,7 +110,15 @@ export const Category3EmployeeView: React.FC = () => {
   }, [isSuperAdminOrHR, scopedEmployees, employees]);
 
   // Selected employee for profile view
-  const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null);
+  const [selectedEmpId, setSelectedEmpId] = useState<string | null>(() => selectedProfileEmpId || null);
+
+  useEffect(() => {
+    if (selectedProfileEmpId) {
+      setSelectedEmpId(selectedProfileEmpId);
+      setProfileViewTab('overview');
+      setSelectedProfileEmpId(null);
+    }
+  }, [selectedProfileEmpId, setSelectedProfileEmpId]);
   const [profileViewTab, setProfileViewTab] = useState<'overview' | 'personal' | 'job' | 'contracts' | 'financial' | 'identity' | 'family' | 'status-change' | 'trainings' | 'warnings'>('overview');
   const [profileSearchQuery, setProfileSearchQuery] = useState('');
   const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
@@ -1541,7 +1551,30 @@ export const Category3EmployeeView: React.FC = () => {
     setShowBranchModal(true);
   };
 
+  const getBranchAssignedCount = (branch: any): number => {
+    if (!branch) return 0;
+    const aliases = [branch.name, branch.name_ar, branch.name_en]
+      .map((s: any) => String(s || '').trim().toLowerCase())
+      .filter(Boolean);
+    if (aliases.length === 0) return 0;
+    return employees.filter((e: any) => {
+      const empBranches = [e.branch, e.branchEn, e.location_ar, e.location_en]
+        .map((s: any) => String(s || '').trim().toLowerCase())
+        .filter(Boolean);
+      return empBranches.some((eb: string) => aliases.some((al: string) => eb === al || eb.includes(al)));
+    }).length;
+  };
+
   const handleDeleteBranchClick = (branch: any) => {
+    const assignedCount = getBranchAssignedCount(branch);
+    if (assignedCount > 0) {
+      alert(
+        language === 'ar'
+          ? `لا يمكن حذف هذا المكتب أبداً لوجود (${assignedCount}) موظفاً مرتبطاً به. يرجى نقل الموظفين إلى مكتب آخر أولاً.`
+          : `Cannot delete this office because (${assignedCount}) employee(s) are assigned to it. Please reassign employees first.`
+      );
+      return;
+    }
     setBranchDeleteConfirm({
       show: true,
       id: branch.id,
@@ -1553,6 +1586,18 @@ export const Category3EmployeeView: React.FC = () => {
     if (!branchDeleteConfirm.id) return;
     if (!canWrite()) {
       alert(language === 'ar' ? 'ليس لديك صلاحية حذف الفروع (وضع القراءة فقط)' : 'You do not have permission to delete branches (Read-Only Mode)');
+      setBranchDeleteConfirm({ show: false, id: '', name: '' });
+      return;
+    }
+
+    const targetBranch = branchLocations.find(b => String(b.id) === String(branchDeleteConfirm.id));
+    const assignedCount = targetBranch ? getBranchAssignedCount(targetBranch) : 0;
+    if (assignedCount > 0) {
+      alert(
+        language === 'ar'
+          ? `لا يمكن حذف هذا المكتب أبداً لوجود (${assignedCount}) موظفاً مرتبطاً به. يرجى نقل الموظفين إلى مكتب آخر أولاً.`
+          : `Cannot delete this office because (${assignedCount}) employee(s) are assigned to it. Please reassign employees first.`
+      );
       setBranchDeleteConfirm({ show: false, id: '', name: '' });
       return;
     }
@@ -1575,9 +1620,10 @@ export const Category3EmployeeView: React.FC = () => {
           setLocations(norm);
         }
       }).catch(() => {});
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting branch:', error);
-      alert(language === 'ar' ? 'فشل حذف الفرع' : 'Failed to delete branch');
+      const serverMsg = error?.message || error?.error;
+      alert(serverMsg || (language === 'ar' ? 'فشل حذف الفرع' : 'Failed to delete branch'));
     }
   };
 
@@ -5875,8 +5921,17 @@ export const Category3EmployeeView: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteBranchClick(branch)}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 shadow-sm border border-slate-700/60 transition-all hover:scale-110 active:scale-95 cursor-pointer flex items-center justify-center"
-                                title={t('حذف الفرع', 'Delete Branch')}
+                                disabled={assignedCount > 0}
+                                className={`p-1.5 rounded-lg shadow-sm border transition-all flex items-center justify-center ${
+                                  assignedCount > 0
+                                    ? 'bg-slate-200 dark:bg-slate-800/50 text-slate-400 border-slate-300 dark:border-slate-700/40 opacity-45 cursor-not-allowed'
+                                    : 'bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 border-slate-700/60 hover:scale-110 active:scale-95 cursor-pointer'
+                                }`}
+                                title={
+                                  assignedCount > 0
+                                    ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
+                                    : t('حذف الفرع', 'Delete Branch')
+                                }
                               >
                                 <span className="material-symbols-outlined text-lg">delete</span>
                               </button>
@@ -5966,8 +6021,17 @@ export const Category3EmployeeView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleDeleteBranchClick(branch)}
-                          className="p-1.5 bg-transparent border-0 text-red-500 hover:text-red-400 transition-all duration-150 hover:scale-125 active:scale-95 cursor-pointer flex items-center justify-center"
-                          title={t('حذف الفرع', 'Delete Branch')}
+                          disabled={assignedCount > 0}
+                          className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${
+                            assignedCount > 0
+                              ? 'text-slate-400 opacity-40 cursor-not-allowed'
+                              : 'text-red-500 hover:text-red-400 hover:scale-125 active:scale-95 cursor-pointer'
+                          }`}
+                          title={
+                            assignedCount > 0
+                              ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
+                              : t('حذف الفرع', 'Delete Branch')
+                          }
                         >
                           <span className="material-symbols-outlined text-xl">delete</span>
                         </button>
@@ -6013,8 +6077,17 @@ export const Category3EmployeeView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleDeleteBranchClick(branch)}
-                            className="p-1.5 bg-transparent border-0 text-red-500 hover:text-red-400 transition-all duration-150 hover:scale-125 active:scale-95 cursor-pointer flex items-center justify-center"
-                            title={t('حذف الفرع', 'Delete Branch')}
+                            disabled={assignedCount > 0}
+                            className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${
+                              assignedCount > 0
+                                ? 'text-slate-400 opacity-40 cursor-not-allowed'
+                                : 'text-red-500 hover:text-red-400 hover:scale-125 active:scale-95 cursor-pointer'
+                            }`}
+                            title={
+                              assignedCount > 0
+                                ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
+                                : t('حذف الفرع', 'Delete Branch')
+                            }
                           >
                             <span className="material-symbols-outlined text-xl">delete</span>
                           </button>

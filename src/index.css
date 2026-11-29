@@ -1895,19 +1895,19 @@ html:not(.dark) body textarea:not(aside textarea):not(header textarea):focus {
   outline: none !important;
 }
 
-/* Light Mode Tables (Table Headers, Table Rows & Records) - Excludes .payroll-table */
-html.light table:not(.payroll-table) thead th,
-html.light table:not(.payroll-table) thead th *,
-html.light table:not(.payroll-table) thead th span,
-html.light table:not(.payroll-table) thead th div,
-html.light table:not(.payroll-table) thead tr th,
-html.light table:not(.payroll-table) thead tr th *,
-html:not(.dark) table:not(.payroll-table) thead th,
-html:not(.dark) table:not(.payroll-table) thead th *,
-html:not(.dark) table:not(.payroll-table) thead th span,
-html:not(.dark) table:not(.payroll-table) thead th div,
-html:not(.dark) table:not(.payroll-table) thead tr th,
-html:not(.dark) table:not(.payroll-table) thead tr th * {
+/* Light Mode Tables (Table Headers, Table Rows & Records) - Excludes .payroll-table & .monthly-reports-table */
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead th,
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead th *,
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead th span,
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead th div,
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead tr th,
+html.light table:not(.payroll-table):not(.monthly-reports-table) thead tr th *,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead th,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead th *,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead th span,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead th div,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead tr th,
+html:not(.dark) table:not(.payroll-table):not(.monthly-reports-table) thead tr th * {
   background-color: #eef2f6 !important;
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
@@ -3215,37 +3215,41 @@ html:not(.dark) table td button[disabled].btn-payroll-release * {
 }
 
 /* ================================================================
-   MONTHLY HR REPORTS — ALL TABLE HEADERS (DARK BLUE WITH WHITE TEXT)
-   User Request: في صفحة التقارير في التطبيق لتكن خلفية الهيدر لجميع الجداول بلون ازرق غامق والكتابة بيضاء
+   MONTHLY HR REPORTS — MATCH PAYROLL MASTER TABLE DESIGN (#0284c7)
    ================================================================ */
 .monthly-reports-table thead,
 .monthly-reports-table thead tr,
+html.light .monthly-reports-table thead,
+html.light .monthly-reports-table thead tr,
+html:not(.dark) .monthly-reports-table thead,
+html:not(.dark) .monthly-reports-table thead tr,
+html.dark .monthly-reports-table thead,
+html.dark .monthly-reports-table thead tr {
+  background-color: #0284c7 !important; /* Vibrant Corporate Blue matching Payroll */
+  border-color: #0369a1 !important;
+}
+
 .monthly-reports-table thead th,
 .monthly-reports-table thead th *,
 .monthly-reports-table thead th span,
 .monthly-reports-table thead th div,
-html.light .monthly-reports-table thead,
-html.light .monthly-reports-table thead tr,
 html.light .monthly-reports-table thead th,
 html.light .monthly-reports-table thead th *,
 html.light .monthly-reports-table thead th span,
 html.light .monthly-reports-table thead th div,
-html:not(.dark) .monthly-reports-table thead,
-html:not(.dark) .monthly-reports-table thead tr,
 html:not(.dark) .monthly-reports-table thead th,
 html:not(.dark) .monthly-reports-table thead th *,
 html:not(.dark) .monthly-reports-table thead th span,
 html:not(.dark) .monthly-reports-table thead th div,
-html.dark .monthly-reports-table thead,
-html.dark .monthly-reports-table thead tr,
 html.dark .monthly-reports-table thead th,
 html.dark .monthly-reports-table thead th *,
 html.dark .monthly-reports-table thead th span,
 html.dark .monthly-reports-table thead th div {
-  background-color: #1e3a8a !important; /* Dark Blue / Corporate Navy */
+  background-color: transparent !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
-  border-color: #172554 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  font-weight: 700 !important;
 }
 
 .monthly-reports-table thead th svg,
@@ -3258,8 +3262,9 @@ html.dark .monthly-reports-table thead th svg {
 
 .monthly-reports-table thead th:hover,
 html.light .monthly-reports-table thead th:hover,
-html:not(.dark) .monthly-reports-table thead th:hover {
-  background-color: #1e40af !important;
+html:not(.dark) .monthly-reports-table thead th:hover,
+html.dark .monthly-reports-table thead th:hover {
+  background-color: #0369a1 !important;
 }
 
 /* ================================================================

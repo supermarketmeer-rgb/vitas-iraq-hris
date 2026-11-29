@@ -4913,28 +4913,48 @@ app.put(['/api/settings/branches/:id', '/api/branches/:id', '/api/offices/:id', 
   }
 });
 
-// Settings - Branches DELETE (Delete by ID and all alias names)
+// Settings - Branches DELETE (Delete by ID and all alias names — NEVER delete if employees are assigned)
 app.delete(['/api/settings/branches/:id', '/api/branches/:id', '/api/offices/:id'], async (req, res) => {
   try {
     const { id } = req.params;
     const branchRows = await query('SELECT id, name, name_ar, name_en FROM branches WHERE id = ? OR name = ? OR name_ar = ? OR name_en = ?', [id, id, id, id]).catch(() => []);
     const names = [id];
+    const matchTextNames = [];
     branchRows.forEach(b => {
       if (b.id) names.push(String(b.id));
-      if (b.name) names.push(b.name);
-      if (b.name_ar) names.push(b.name_ar);
-      if (b.name_en) names.push(b.name_en);
+      if (b.name) { names.push(b.name); matchTextNames.push(b.name.trim()); }
+      if (b.name_ar) { names.push(b.name_ar); matchTextNames.push(b.name_ar.trim()); }
+      if (b.name_en) { names.push(b.name_en); matchTextNames.push(b.name_en.trim()); }
     });
     const uniqueNames = [...new Set(names.filter(Boolean))];
+    const uniqueTextNames = [...new Set(matchTextNames.filter(Boolean))];
+
+    // Hard guard: NEVER delete a branch/office that has assigned employees
+    if (uniqueTextNames.length > 0) {
+      const empPlaceholders = uniqueTextNames.map(() => '?').join(',');
+      const empCountRows = await query(
+        `SELECT COUNT(*) AS cnt FROM employees
+         WHERE TRIM(COALESCE(branch, '')) IN (${empPlaceholders})
+            OR TRIM(COALESCE(location_ar, '')) IN (${empPlaceholders})
+            OR TRIM(COALESCE(location_en, '')) IN (${empPlaceholders})`,
+        [...uniqueTextNames, ...uniqueTextNames, ...uniqueTextNames]
+      ).catch(() => [{ cnt: 0 }]);
+      const assignedCount = Number(empCountRows?.[0]?.cnt || 0);
+      if (assignedCount > 0) {
+        return res.status(400).json({
+          success: false,
+          assignedCount,
+          error: `لا يمكن حذف هذا المكتب أبداً لوجود (${assignedCount}) موظفاً مرتبطاً به. يرجى نقل الموظفين إلى مكتب آخر أولاً.`
+        });
+      }
+    }
+
     const placeholders = uniqueNames.map(() => '?').join(',');
 
     await query(`DELETE FROM branches WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
       [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]);
     executeCloudQuery(`DELETE FROM branches WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
       [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => {});
-
-    await query(`UPDATE employees SET branch = NULL WHERE branch IN (${placeholders}) OR branch_en IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames]).catch(() => {});
 
     res.json({ success: true, id, deletedCount: uniqueNames.length });
   } catch (err) {

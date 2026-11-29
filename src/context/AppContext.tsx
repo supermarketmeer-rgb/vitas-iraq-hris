@@ -55,6 +55,8 @@ interface AppContextType {
   
   activeModuleId: string;
   setActiveModuleId: (id: string) => void;
+  selectedProfileEmpId: string | null;
+  setSelectedProfileEmpId: (id: string | null) => void;
   
   currentUser: UserProfile | null;
   setCurrentUserRole: (role: UserRole) => void;
@@ -191,6 +193,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [activeModuleId, setActiveModuleId] = useState<string>('dash-overview');
+  const [selectedProfileEmpId, setSelectedProfileEmpId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isAuthenticated, setAuthenticated] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
@@ -1549,6 +1552,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         t,
         activeModuleId,
         setActiveModuleId,
+        selectedProfileEmpId,
+        setSelectedProfileEmpId,
         currentUser,
         setCurrentUserRole,
         setCurrentUser: setCurrentUserHandler,
