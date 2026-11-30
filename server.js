@@ -9743,6 +9743,156 @@ app.delete(['/api/department-heads/:id', '/api/hods/:id'], async (req, res) => {
   }
 });
 
+// 4. General Managers (MGs) & Smooth Department Rotation
+let mgsTableReady = false;
+async function ensureGeneralManagersTable() {
+  if (mgsTableReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS general_managers (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      badge_no VARCHAR(100) NOT NULL,
+      mg_name VARCHAR(255) NOT NULL,
+      mg_position VARCHAR(255) DEFAULT '',
+      departments_json TEXT,
+      notes TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  mgsTableReady = true;
+}
+
+function parseDepartmentsJson(raw) {
+  if (Array.isArray(raw)) return [...new Set(raw.map(d => String(d || '').trim()).filter(Boolean))];
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return [...new Set(parsed.map(d => String(d || '').trim()).filter(Boolean))];
+  } catch {}
+  return String(raw).split(',').map(s => s.trim()).filter(Boolean);
+}
+
+app.get(['/api/mgs', '/api/general-managers'], async (req, res) => {
+  try {
+    await ensureGeneralManagersTable();
+    const rows = await query('SELECT * FROM general_managers ORDER BY mg_name ASC');
+    const formatted = rows.map(r => ({
+      ...r,
+      departments: parseDepartmentsJson(r.departments_json)
+    }));
+    res.json(formatted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post(['/api/mgs', '/api/general-managers'], async (req, res) => {
+  try {
+    await ensureGeneralManagersTable();
+    const { badge_no, mg_name, mg_position, departments, notes } = req.body;
+    if (!badge_no || !mg_name) {
+      return res.status(400).json({ error: 'Badge number and MG name are required' });
+    }
+    const cleanDepts = parseDepartmentsJson(departments);
+
+    // Ensure exclusive ownership: remove claimed departments from any other MG
+    if (cleanDepts.length > 0) {
+      const existing = await query('SELECT id, departments_json FROM general_managers');
+      const claimedSet = new Set(cleanDepts.map(d => d.toLowerCase()));
+      for (const row of existing) {
+        const currentDepts = parseDepartmentsJson(row.departments_json);
+        const filtered = currentDepts.filter(d => !claimedSet.has(d.toLowerCase()));
+        if (filtered.length !== currentDepts.length) {
+          await query('UPDATE general_managers SET departments_json = ? WHERE id = ?', [JSON.stringify(filtered), row.id]);
+        }
+      }
+    }
+
+    const result = await query(
+      'INSERT INTO general_managers (badge_no, mg_name, mg_position, departments_json, notes) VALUES (?, ?, ?, ?, ?)',
+      [badge_no.trim(), mg_name.trim(), (mg_position || '').trim(), JSON.stringify(cleanDepts), (notes || '').trim()]
+    );
+    res.status(201).json({ success: true, id: result.insertId, departments: cleanDepts, message: 'General Manager added successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put(['/api/mgs/:id', '/api/general-managers/:id'], async (req, res) => {
+  try {
+    await ensureGeneralManagersTable();
+    const targetId = Number(req.params.id);
+    const { badge_no, mg_name, mg_position, departments, notes } = req.body;
+    const cleanDepts = parseDepartmentsJson(departments);
+
+    // Ensure exclusive ownership: remove claimed departments from other MGs
+    if (cleanDepts.length > 0) {
+      const others = await query('SELECT id, departments_json FROM general_managers WHERE id != ?', [targetId]);
+      const claimedSet = new Set(cleanDepts.map(d => d.toLowerCase()));
+      for (const row of others) {
+        const currentDepts = parseDepartmentsJson(row.departments_json);
+        const filtered = currentDepts.filter(d => !claimedSet.has(d.toLowerCase()));
+        if (filtered.length !== currentDepts.length) {
+          await query('UPDATE general_managers SET departments_json = ? WHERE id = ?', [JSON.stringify(filtered), row.id]);
+        }
+      }
+    }
+
+    await query(
+      'UPDATE general_managers SET badge_no = ?, mg_name = ?, mg_position = ?, departments_json = ?, notes = ? WHERE id = ?',
+      [badge_no?.trim(), mg_name?.trim(), (mg_position || '').trim(), JSON.stringify(cleanDepts), (notes || '').trim(), targetId]
+    );
+    res.json({ success: true, departments: cleanDepts, message: 'General Manager updated successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post(['/api/mgs/rotate', '/api/general-managers/rotate'], async (req, res) => {
+  try {
+    await ensureGeneralManagersTable();
+    const { mode, mgIdA, mgIdB, assignments } = req.body || {};
+
+    if (mode === 'swap') {
+      if (!mgIdA || !mgIdB || String(mgIdA) === String(mgIdB)) {
+        return res.status(400).json({ error: 'Please select two different General Managers to swap' });
+      }
+      const rows = await query('SELECT id, departments_json FROM general_managers WHERE id IN (?, ?)', [mgIdA, mgIdB]);
+      const mgA = rows.find(r => String(r.id) === String(mgIdA));
+      const mgB = rows.find(r => String(r.id) === String(mgIdB));
+      if (!mgA || !mgB) {
+        return res.status(404).json({ error: 'Selected General Managers not found' });
+      }
+      await query('UPDATE general_managers SET departments_json = ? WHERE id = ?', [mgB.departments_json || '[]', mgA.id]);
+      await query('UPDATE general_managers SET departments_json = ? WHERE id = ?', [mgA.departments_json || '[]', mgB.id]);
+      return res.json({ success: true, message: 'Departments swapped successfully between General Managers' });
+    }
+
+    if (mode === 'assign' && Array.isArray(assignments)) {
+      for (const item of assignments) {
+        if (!item?.mgId) continue;
+        const cleanDepts = parseDepartmentsJson(item.departments);
+        await query('UPDATE general_managers SET departments_json = ? WHERE id = ?', [JSON.stringify(cleanDepts), item.mgId]);
+      }
+      return res.json({ success: true, message: 'Department rotation saved successfully' });
+    }
+
+    return res.status(400).json({ error: 'Invalid rotation payload' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete(['/api/mgs/:id', '/api/general-managers/:id'], async (req, res) => {
+  try {
+    await ensureGeneralManagersTable();
+    await query('DELETE FROM general_managers WHERE id = ?', [req.params.id]);
+    res.json({ success: true, message: 'General Manager deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 16. Local Server Setup & Installation Wizard Routes
 registerLocalServerSetupRoutes(app, db, query);
 

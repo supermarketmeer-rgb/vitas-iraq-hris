@@ -19,7 +19,9 @@ import {
   RefreshCw,
   CheckCircle2,
   ShieldAlert,
-  ArrowRight
+  ArrowRight,
+  ArrowLeftRight,
+  Briefcase
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useApp } from '../../context/AppContext';
@@ -63,6 +65,17 @@ export interface HODRecord {
   updated_at?: string;
 }
 
+export interface MGRecord {
+  id?: number;
+  badge_no: string;
+  mg_name: string;
+  mg_position: string;
+  departments: string[];
+  notes?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 interface Props {
   employees?: any[];
   onBackToDirectory?: () => void;
@@ -74,7 +87,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const t = (ar: string, en: string) => (language === 'ar' ? ar : en);
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'supervisors' | 'exceptions' | 'hods'>('supervisors');
+  const [activeTab, setActiveTab] = useState<'supervisors' | 'exceptions' | 'hods' | 'mgs'>('supervisors');
 
   // Search & Filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -84,6 +97,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const [supervisors, setSupervisors] = useState<DirectSupervisorRecord[]>([]);
   const [exceptions, setExceptions] = useState<AttendanceExceptionRecord[]>([]);
   const [hods, setHods] = useState<HODRecord[]>([]);
+  const [mgs, setMgs] = useState<MGRecord[]>([]);
 
   // Loading & Action States
   const [isLoading, setIsLoading] = useState(false);
@@ -99,9 +113,21 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const [isHodModalOpen, setIsHodModalOpen] = useState(false);
   const [editingHod, setEditingHod] = useState<HODRecord | null>(null);
 
+  const [isMgModalOpen, setIsMgModalOpen] = useState(false);
+  const [editingMg, setEditingMg] = useState<MGRecord | null>(null);
+  const [customDeptInput, setCustomDeptInput] = useState('');
+
+  // Rotation Modal State
+  const [isRotationModalOpen, setIsRotationModalOpen] = useState(false);
+  const [rotationMode, setRotationMode] = useState<'matrix' | 'swap'>('matrix');
+  const [swapMgA, setSwapMgA] = useState<string>('');
+  const [swapMgB, setSwapMgB] = useState<string>('');
+  const [rotationDeptMap, setRotationDeptMap] = useState<Record<string, string>>({});
+  const [isRotating, setIsRotating] = useState(false);
+
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
     isOpen: boolean;
-    type: 'supervisor' | 'exception' | 'hod';
+    type: 'supervisor' | 'exception' | 'hod' | 'mg';
     id: number;
     title: string;
   } | null>(null);
@@ -136,6 +162,20 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     hod_position: ''
   });
 
+  const [mgForm, setMgForm] = useState<{
+    badge_no: string;
+    mg_name: string;
+    mg_position: string;
+    departments: string[];
+    notes: string;
+  }>({
+    badge_no: '',
+    mg_name: '',
+    mg_position: '',
+    departments: [],
+    notes: ''
+  });
+
   // Toast Helper
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
@@ -146,10 +186,11 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [supRes, excRes, hodRes] = await Promise.all([
+      const [supRes, excRes, hodRes, mgRes] = await Promise.all([
         fetch('/api/direct-supervisors').catch(() => null),
         fetch('/api/attendance-exceptions').catch(() => null),
-        fetch('/api/department-heads').catch(() => null)
+        fetch('/api/department-heads').catch(() => null),
+        fetch('/api/mgs').catch(() => null)
       ]);
 
       if (supRes && supRes.ok) {
@@ -163,6 +204,10 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       if (hodRes && hodRes.ok) {
         const hodData = await hodRes.json();
         setHods(Array.isArray(hodData) ? hodData : []);
+      }
+      if (mgRes && mgRes.ok) {
+        const mgData = await mgRes.json();
+        setMgs(Array.isArray(mgData) ? mgData : []);
       }
     } catch (e) {
       console.error('Error fetching data:', e);
@@ -239,6 +284,125 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       showToast(t(`تم ملء بيانات رئيس القسم تلقائياً: ${emp.name || emp.full_name_ar}`, 'Auto-filled HOD details successfully!'));
     } else {
       setHodForm(prev => ({ ...prev, badge_no: val }));
+    }
+  };
+
+  // Auto-fill MG Form on Badge Change
+  const handleMgBadgeChange = (val: string) => {
+    const emp = findEmployeeByBadge(val);
+    if (emp) {
+      setMgForm(prev => ({
+        ...prev,
+        badge_no: emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id || val,
+        mg_name: language === 'en'
+          ? (emp.full_name_en || emp.fullNameEn || emp.name || emp.full_name_ar || '')
+          : (emp.full_name_ar || emp.name || emp.full_name_en || ''),
+        mg_position: emp.jobTitle || emp.job_title || emp.position_en || emp.position_ar || emp.position || 'General Manager'
+      }));
+      showToast(t(`تم ملء بيانات المدير العام تلقائياً: ${emp.name || emp.full_name_ar}`, 'Auto-filled General Manager details successfully!'));
+    } else {
+      setMgForm(prev => ({ ...prev, badge_no: val }));
+    }
+  };
+
+  // Save General Manager (MG)
+  const handleSaveMg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mgForm.badge_no.trim() || !mgForm.mg_name.trim()) {
+      showToast(t('يرجى إدخال رقم الباج واسم المدير العام', 'Badge number and MG name are required'), 'error');
+      return;
+    }
+    try {
+      const url = editingMg ? `/api/mgs/${editingMg.id}` : '/api/mgs';
+      const method = editingMg ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mgForm)
+      });
+      if (!res.ok) throw new Error('Failed to save MG');
+      showToast(
+        editingMg
+          ? t('تم تحديث بيانات المدير العام والأقسام التابعة له بنجاح', 'General Manager & departments updated successfully')
+          : t('تمت إضافة المدير العام والأقسام التابعة له بنجاح', 'General Manager added successfully')
+      );
+      setIsMgModalOpen(false);
+      setEditingMg(null);
+      setCustomDeptInput('');
+      fetchData();
+    } catch (err: any) {
+      showToast(err.message || t('فشل حفظ بيانات المدير العام', 'Failed to save General Manager'), 'error');
+    }
+  };
+
+  // Open Rotation Modal
+  const openRotationModal = (mode: 'matrix' | 'swap' = 'matrix') => {
+    const map: Record<string, string> = {};
+    allDepartments.forEach(dept => {
+      const owner = mgs.find(m => (m.departments || []).some(d => d.toLowerCase() === dept.toLowerCase()));
+      map[dept] = owner?.id ? String(owner.id) : '';
+    });
+    setRotationDeptMap(map);
+    setSwapMgA(mgs[0]?.id ? String(mgs[0].id) : '');
+    setSwapMgB(mgs[1]?.id ? String(mgs[1].id) : '');
+    setRotationMode(mode);
+    setIsRotationModalOpen(true);
+  };
+
+  // Execute Swap between two MGs
+  const handleSwapMgs = async () => {
+    if (!swapMgA || !swapMgB || swapMgA === swapMgB) {
+      showToast(t('يرجى اختيار مديرين عامين مختلفين للتبادل', 'Please select two different General Managers to swap'), 'error');
+      return;
+    }
+    setIsRotating(true);
+    try {
+      const res = await fetch('/api/mgs/rotate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'swap', mgIdA: Number(swapMgA), mgIdB: Number(swapMgB) })
+      });
+      if (!res.ok) throw new Error('Swap failed');
+      showToast(t('تم تبادل الأقسام بين المديرين العامين بسلاسة بنجاح', 'Departments swapped smoothly between General Managers!'));
+      setIsRotationModalOpen(false);
+      fetchData();
+    } catch (err: any) {
+      showToast(err.message || t('فشل تنفيذ التبادل', 'Failed to swap departments'), 'error');
+    } finally {
+      setIsRotating(false);
+    }
+  };
+
+  // Save Rotation Matrix (reassigning departments across MGs in one batch)
+  const handleSaveRotationMatrix = async () => {
+    setIsRotating(true);
+    try {
+      const grouped: Record<string, string[]> = {};
+      mgs.forEach(m => {
+        if (m.id != null) grouped[String(m.id)] = [];
+      });
+      Object.entries(rotationDeptMap).forEach(([dept, mgId]) => {
+        if (mgId && grouped[mgId]) {
+          grouped[mgId].push(dept);
+        }
+      });
+      const assignments = Object.entries(grouped).map(([mgId, departments]) => ({
+        mgId: Number(mgId),
+        departments
+      }));
+      const res = await fetch('/api/mgs/rotate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'assign', assignments })
+      });
+      if (!res.ok) throw new Error('Rotation save failed');
+      showToast(t('تم حفظ تدوير الأقسام بين المدراء العامين بنجاح', 'Department rotation saved successfully!'));
+      setIsRotationModalOpen(false);
+      fetchData();
+    } catch (err: any) {
+      showToast(err.message || t('فشل حفظ التدوير', 'Failed to save rotation'), 'error');
+    } finally {
+      setIsRotating(false);
     }
   };
 
@@ -349,6 +513,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       if (deleteConfirmation.type === 'supervisor') endpoint = `/api/direct-supervisors/${deleteConfirmation.id}`;
       else if (deleteConfirmation.type === 'exception') endpoint = `/api/attendance-exceptions/${deleteConfirmation.id}`;
       else if (deleteConfirmation.type === 'hod') endpoint = `/api/department-heads/${deleteConfirmation.id}`;
+      else if (deleteConfirmation.type === 'mg') endpoint = `/api/mgs/${deleteConfirmation.id}`;
 
       const res = await fetch(endpoint, { method: 'DELETE' });
       if (!res.ok) throw new Error('Delete failed');
@@ -403,6 +568,28 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     });
   }, [hods, searchTerm, officeFilter]);
 
+  const filteredMgs = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return mgs.filter(m =>
+      (m.badge_no || '').toLowerCase().includes(q) ||
+      (m.mg_name || '').toLowerCase().includes(q) ||
+      (m.mg_position || '').toLowerCase().includes(q) ||
+      (m.departments || []).some(d => d.toLowerCase().includes(q))
+    );
+  }, [mgs, searchTerm]);
+
+  // All unique departments across employees + currently assigned to MGs
+  const allDepartments = useMemo(() => {
+    const set = new Set<string>();
+    employees.forEach(emp => {
+      const dep = String(emp.department || emp.department_en || emp.department_ar || '').trim();
+      if (dep) set.add(dep);
+    });
+    mgs.forEach(m => (m.departments || []).forEach(d => d && set.add(d.trim())));
+    mgForm.departments.forEach(d => d && set.add(d.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [employees, mgs, mgForm.departments]);
+
   // Unique Offices for filtering
   const uniqueOffices = useMemo(() => {
     const set = new Set<string>();
@@ -416,7 +603,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   }, [exceptions, hods, employees]);
 
   // Export Table to Excel
-  const exportToExcel = (type: 'supervisors' | 'exceptions' | 'hods') => {
+  const exportToExcel = (type: 'supervisors' | 'exceptions' | 'hods' | 'mgs') => {
     const wb = XLSX.utils.book_new();
     if (type === 'supervisors') {
       const data = filteredSupervisors.map(s => ({
@@ -454,6 +641,17 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       const ws = XLSX.utils.json_to_sheet(data);
       XLSX.utils.book_append_sheet(wb, ws, 'HODs');
       XLSX.writeFile(wb, 'department_heads_hods.xlsx');
+    } else if (type === 'mgs') {
+      const data = filteredMgs.map(m => ({
+        'Badge No': m.badge_no,
+        'MG Name': m.mg_name,
+        'MG Position': m.mg_position,
+        'Supervised Departments': (m.departments || []).join(', '),
+        'Notes': m.notes || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'MGs');
+      XLSX.writeFile(wb, 'general_managers_mgs.xlsx');
     }
   };
 
@@ -649,6 +847,43 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                 </p>
               </div>
             </div>
+
+            {/* Card 4: MGs */}
+            <div
+              className={`px-4 py-2.5 rounded-xl border flex items-center gap-3 ${
+                isDark ? 'bg-slate-800/90 border-slate-700' : 'bg-slate-50 border-slate-200 shadow-xs'
+              }`}
+              style={{
+                backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                borderColor: isDark ? '#334155' : '#e2e8f0'
+              }}
+            >
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'
+                }`}
+                style={{
+                  backgroundColor: isDark ? 'rgba(168, 85, 247, 0.2)' : '#f3e8ff',
+                  color: isDark ? '#d8b4fe' : '#7e22ce'
+                }}
+              >
+                <Briefcase className="w-5 h-5" />
+              </div>
+              <div>
+                <p
+                  className={`text-[11px] font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+                  style={{ color: isDark ? '#cbd5e1' : '#334155' }}
+                >
+                  {t('المدراء العامون MGs', 'MGs')}
+                </p>
+                <p
+                  className={`text-lg font-black ${isDark ? 'text-purple-300' : 'text-purple-800'}`}
+                  style={{ color: isDark ? '#d8b4fe' : '#7e22ce' }}
+                >
+                  {mgs.length}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -767,6 +1002,44 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
               }}
             >
               {hods.length}
+            </span>
+          </button>
+
+          {/* Tab 4 Button: MGs */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('mgs')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 cursor-pointer ${
+              activeTab === 'mgs'
+                ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30 ring-2 ring-purple-500'
+                : isDark
+                ? 'bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700'
+                : 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-300'
+            }`}
+            style={{
+              backgroundColor: activeTab === 'mgs' ? '#7c3aed' : (isDark ? '#1e293b' : '#f1f5f9'),
+              color: activeTab === 'mgs' ? '#ffffff' : (isDark ? '#e2e8f0' : '#0f172a'),
+              borderColor: activeTab === 'mgs' ? '#6d28d9' : (isDark ? '#334155' : '#cbd5e1')
+            }}
+          >
+            <Briefcase className="w-4 h-4 shrink-0" />
+            <span style={{ color: activeTab === 'mgs' ? '#ffffff' : (isDark ? '#e2e8f0' : '#0f172a') }}>
+              {t('4. MGs (المدراء العامون)', '4. MGs')}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-black ${
+                activeTab === 'mgs'
+                  ? 'bg-white text-purple-900'
+                  : isDark
+                  ? 'bg-slate-700 text-slate-200'
+                  : 'bg-slate-200 text-slate-900 border border-slate-300'
+              }`}
+              style={{
+                backgroundColor: activeTab === 'mgs' ? '#ffffff' : (isDark ? '#334155' : '#e2e8f0'),
+                color: activeTab === 'mgs' ? '#7c3aed' : (isDark ? '#f1f5f9' : '#0f172a')
+              }}
+            >
+              {mgs.length}
             </span>
           </button>
         </div>
@@ -904,6 +1177,40 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
               <Plus className="w-4 h-4" />
               <span>{t('إضافة رئيس قسم (HOD)', 'Add HOD')}</span>
             </button>
+          )}
+
+          {activeTab === 'mgs' && (
+            <>
+              <button
+                type="button"
+                onClick={() => openRotationModal('matrix')}
+                disabled={mgs.length === 0}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
+                  mgs.length === 0
+                    ? 'opacity-45 cursor-not-allowed bg-slate-200 dark:bg-slate-800 text-slate-500 border-slate-300 dark:border-slate-700'
+                    : isDark
+                    ? 'bg-purple-500/20 border-purple-500/40 text-purple-200 hover:bg-purple-500/30 cursor-pointer'
+                    : 'bg-purple-50 border-purple-300 text-purple-900 hover:bg-purple-100 cursor-pointer'
+                }`}
+                title={t('تدوير الأقسام بين المدراء العامين بسلاسة', 'Rotate or swap supervised departments between General Managers')}
+              >
+                <ArrowLeftRight className="w-4 h-4" />
+                <span>{t('تدوير الأقسام (Rotation)', 'Rotate Departments')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingMg(null);
+                  setMgForm({ badge_no: '', mg_name: '', mg_position: 'General Manager', departments: [], notes: '' });
+                  setCustomDeptInput('');
+                  setIsMgModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-600/25 transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t('إضافة مدير عام (MG)', 'Add MG')}</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1315,6 +1622,156 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                               color: isDark ? '#fb7185' : '#be123c'
                             }}
                             title={t('حذف رئيس القسم', 'Delete HOD')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: MGs (General Managers) Table */}
+      {activeTab === 'mgs' && (
+        <div className={`rounded-2xl border overflow-hidden shadow-sm ${
+          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+        }`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right rtl:text-right ltr:text-left text-xs sm:text-sm">
+              <thead className={`border-b font-bold ${
+                isDark ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-slate-100 text-slate-800 border-slate-300'
+              }`}>
+                <tr>
+                  <th className="py-3.5 px-4 w-12">#</th>
+                  <th className="py-3.5 px-4">{t('رقم الباج', 'Badge No')}</th>
+                  <th className="py-3.5 px-4">{t('اسم المدير العام', 'MG Name')}</th>
+                  <th className="py-3.5 px-4">{t('المنصب الوظيفي', 'MG Position')}</th>
+                  <th className="py-3.5 px-4">{t('الأقسام التابعة (Supervised Departments)', 'Supervised Departments')}</th>
+                  <th className="py-3.5 px-4 text-center">{t('الإجراءات', 'Actions')}</th>
+                </tr>
+              </thead>
+              <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500 font-medium">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-600" />
+                      <span>{t('جاري تحميل قائمة المدراء العامين...', 'Loading General Managers (MGs)...')}</span>
+                    </td>
+                  </tr>
+                ) : filteredMgs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500">
+                      <Briefcase className="w-8 h-8 mx-auto mb-2 opacity-50 text-purple-600" />
+                      <p className={`font-bold text-sm ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                        {t('لا يوجد مدراء عامون مسجلون حالياً', 'No General Managers (MGs) found')}
+                      </p>
+                      <p className={`text-xs mt-1 font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        {t('اضغط على "إضافة مدير عام (MG)" لإضافة مدير عام وتعيين الأقسام التابعة لإشرافه.', 'Click "Add MG" to register a General Manager and assign supervised departments.')}
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMgs.map((mg, idx) => (
+                    <tr
+                      key={mg.id || idx}
+                      className={`transition-colors ${
+                        isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-500">{idx + 1}</td>
+                      <td className="py-3.5 px-4">
+                        <span className={`px-2 py-1 rounded-md text-xs font-mono font-bold border ${
+                          isDark ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-purple-50 text-purple-800 border-purple-200'
+                        }`}>
+                          {mg.badge_no}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 font-bold">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                            isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'
+                          }`}>
+                            {(mg.mg_name || 'M').charAt(0)}
+                          </div>
+                          <span className={isDark ? 'text-slate-100' : 'text-slate-900'}>{mg.mg_name}</span>
+                        </div>
+                      </td>
+                      <td className={`py-3.5 px-4 font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                        {mg.mg_position || '—'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {mg.departments && mg.departments.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {mg.departments.map(dept => (
+                              <span
+                                key={dept}
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  isDark
+                                    ? 'bg-purple-500/15 text-purple-200 border-purple-500/30'
+                                    : 'bg-purple-50 text-purple-900 border-purple-200'
+                                }`}
+                              >
+                                <Building2 className="w-3 h-3 opacity-75" />
+                                <span>{dept}</span>
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs italic text-slate-400">
+                            {t('لا توجد أقسام معينة', 'No departments assigned')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMg(mg);
+                              setMgForm({
+                                badge_no: mg.badge_no,
+                                mg_name: mg.mg_name,
+                                mg_position: mg.mg_position || '',
+                                departments: Array.isArray(mg.departments) ? [...mg.departments] : [],
+                                notes: mg.notes || ''
+                              });
+                              setCustomDeptInput('');
+                              setIsMgModalOpen(true);
+                            }}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-150 cursor-pointer shadow-xs border hover:scale-105 active:scale-95"
+                            style={{
+                              backgroundColor: isDark ? 'rgba(14, 165, 233, 0.2)' : '#e0f2fe',
+                              borderColor: isDark ? 'rgba(56, 189, 248, 0.4)' : '#7dd3fc',
+                              color: isDark ? '#38bdf8' : '#0369a1'
+                            }}
+                            title={t('تعديل المدير العام والأقسام', 'Edit MG & Departments')}
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (mg.id) {
+                                setDeleteConfirmation({
+                                  isOpen: true,
+                                  type: 'mg',
+                                  id: mg.id,
+                                  title: `${mg.mg_name} (${mg.badge_no})`
+                                });
+                              }
+                            }}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-150 cursor-pointer shadow-xs border hover:scale-105 active:scale-95"
+                            style={{
+                              backgroundColor: isDark ? 'rgba(244, 63, 94, 0.2)' : '#ffe4e6',
+                              borderColor: isDark ? 'rgba(251, 113, 133, 0.4)' : '#fca5a5',
+                              color: isDark ? '#fb7185' : '#be123c'
+                            }}
+                            title={t('حذف المدير العام', 'Delete MG')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1829,6 +2286,449 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Modal: Add/Edit General Manager (MG) & Supervised Departments */}
+      {isMgModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className={`relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${
+            isDark ? 'bg-[#0f172a] border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className={`shrink-0 flex items-center justify-between p-4 sm:p-5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                  isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'
+                }`}>
+                  <Briefcase className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold">
+                    {editingMg
+                      ? t('تعديل المدير العام والأقسام التابعة له', 'Edit General Manager (MG) & Departments')
+                      : t('إضافة مدير عام جديد (MG)', 'Add New General Manager (MG)')}
+                  </h3>
+                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    {t('أدخل رقم الباج للتعبئة التلقائية ثم اختر الأقسام التابعة لإشراف هذا المدير العام', 'Enter Badge No to auto-fill details, then assign supervised departments')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMgModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMg} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold mb-1">
+                    {t('رقم الباج (Badge No) *', 'Badge No *')}
+                  </label>
+                  <input
+                    type="text"
+                    value={mgForm.badge_no}
+                    onChange={e => handleMgBadgeChange(e.target.value)}
+                    placeholder="e.g. 10000001"
+                    className={`w-full px-3.5 py-2 rounded-xl text-sm border font-mono font-bold ${
+                      isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                    }`}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">
+                    {t('المنصب الوظيفي (MG Position)', 'MG Position')}
+                  </label>
+                  <input
+                    type="text"
+                    value={mgForm.mg_position}
+                    onChange={e => setMgForm(prev => ({ ...prev, mg_position: e.target.value }))}
+                    placeholder="e.g. General Manager, Deputy GM"
+                    className={`w-full px-3.5 py-2 rounded-xl text-sm border font-semibold ${
+                      isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  {t('اسم المدير العام (MG Name) *', 'MG Name *')}
+                </label>
+                <input
+                  type="text"
+                  value={mgForm.mg_name}
+                  onChange={e => setMgForm(prev => ({ ...prev, mg_name: e.target.value }))}
+                  placeholder={t('الاسم الكامل للمدير العام', 'Full General Manager Name')}
+                  className={`w-full px-3.5 py-2 rounded-xl text-sm border font-semibold ${
+                    isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                  }`}
+                  required
+                />
+              </div>
+
+              {/* Department Multi-Select with conflict / rotation awareness */}
+              <div className={`p-3.5 rounded-xl border space-y-3 ${
+                isDark ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-bold">
+                      {t('الأقسام التابعة لإشرافه (Supervised Departments)', 'Supervised Departments')}
+                    </label>
+                    <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      {t(
+                        'اختر الأقسام التابعة لهذا المدير العام. في حال كان القسم تابعاً لمدير عام آخر سيتم نقله تلقائياً عند الحفظ.',
+                        'Select departments overseen by this MG. Departments assigned to another MG will seamlessly transfer on save.'
+                      )}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-purple-600 text-white shrink-0">
+                    {mgForm.departments.length} {t('قسم', 'selected')}
+                  </span>
+                </div>
+
+                {/* Add custom department inline */}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={customDeptInput}
+                    onChange={e => setCustomDeptInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = customDeptInput.trim();
+                        if (val && !mgForm.departments.some(d => d.toLowerCase() === val.toLowerCase())) {
+                          setMgForm(prev => ({ ...prev, departments: [...prev.departments, val] }));
+                        }
+                        setCustomDeptInput('');
+                      }
+                    }}
+                    placeholder={t('إضافة اسم قسم جديد (اختياري) ثم اضغط إضافة...', 'Add custom department name (optional)...')}
+                    className={`flex-1 px-3 py-1.5 rounded-lg text-xs border font-medium ${
+                      isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const val = customDeptInput.trim();
+                      if (val && !mgForm.departments.some(d => d.toLowerCase() === val.toLowerCase())) {
+                        setMgForm(prev => ({ ...prev, departments: [...prev.departments, val] }));
+                      }
+                      setCustomDeptInput('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white cursor-pointer"
+                  >
+                    {t('إضافة قسم', 'Add')}
+                  </button>
+                </div>
+
+                {/* Interactive Department Chips */}
+                <div className="max-h-52 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
+                  {allDepartments.length === 0 ? (
+                    <p className="text-xs text-slate-400 col-span-2 py-4 text-center">
+                      {t('لا توجد أقسام مسجلة بعد، يمكنك إضافة اسم القسم أعلاه.', 'No departments found yet. You can add one above.')}
+                    </p>
+                  ) : (
+                    allDepartments.map(dept => {
+                      const isSelected = mgForm.departments.some(d => d.toLowerCase() === dept.toLowerCase());
+                      const otherOwner = mgs.find(
+                        m => m.id !== editingMg?.id && (m.departments || []).some(d => d.toLowerCase() === dept.toLowerCase())
+                      );
+                      return (
+                        <button
+                          key={dept}
+                          type="button"
+                          onClick={() => {
+                            setMgForm(prev => {
+                              const exists = prev.departments.some(d => d.toLowerCase() === dept.toLowerCase());
+                              return {
+                                ...prev,
+                                departments: exists
+                                  ? prev.departments.filter(d => d.toLowerCase() !== dept.toLowerCase())
+                                  : [...prev.departments, dept]
+                              };
+                            });
+                          }}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-start ${
+                            isSelected
+                              ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
+                              : isDark
+                              ? 'bg-slate-900 border-slate-700 text-slate-200 hover:border-purple-500/50'
+                              : 'bg-white border-slate-200 text-slate-800 hover:border-purple-400'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate">{dept}</div>
+                            {otherOwner && (
+                              <div className={`text-[10px] truncate ${isSelected ? 'text-purple-100' : 'text-amber-600 dark:text-amber-400'}`}>
+                                {isSelected
+                                  ? t(`سيُنقل من: ${otherOwner.mg_name}`, `Will transfer from: ${otherOwner.mg_name}`)
+                                  : t(`حالياً: ${otherOwner.mg_name}`, `Current: ${otherOwner.mg_name}`)}
+                              </div>
+                            )}
+                          </div>
+                          <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
+                            isSelected
+                              ? 'bg-white text-purple-700 border-white'
+                              : isDark
+                              ? 'border-slate-600'
+                              : 'border-slate-300'
+                          }`}>
+                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className={`flex items-center justify-end gap-2 pt-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+                <button
+                  type="button"
+                  onClick={() => setIsMgModalOpen(false)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                    isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {t('إلغاء', 'Cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-md cursor-pointer"
+                >
+                  {editingMg ? t('حفظ التعديلات', 'Save Changes') : t('إضافة المدير العام', 'Add MG')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Modal: Smooth Department Rotation between General Managers (MGs) */}
+      {isRotationModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className={`relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${
+            isDark ? 'bg-[#0f172a] border-slate-700 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className={`shrink-0 flex items-center justify-between p-4 sm:p-5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                  isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'
+                }`}>
+                  <ArrowLeftRight className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold">
+                    {t('تدوير الأقسام بين المدراء العامين (MG Rotation)', 'Department Rotation Between General Managers')}
+                  </h3>
+                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    {t('قم بإعادة توزيع الأقسام أو التبادل الكامل بين المدراء العامين بمرونة وسلاسة', 'Smoothly reassign departments or swap full portfolios between General Managers')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRotationModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Rotation Mode Switcher */}
+            <div className={`px-5 pt-4 flex items-center gap-2 border-b pb-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              <button
+                type="button"
+                onClick={() => setRotationMode('matrix')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  rotationMode === 'matrix'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : isDark
+                    ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {t('توزيع الأقسام حسب القسم (Rotation Matrix)', 'Reassign by Department')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRotationMode('swap')}
+                disabled={mgs.length < 2}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  mgs.length < 2
+                    ? 'opacity-45 cursor-not-allowed bg-slate-200 dark:bg-slate-800 text-slate-400'
+                    : rotationMode === 'swap'
+                    ? 'bg-purple-600 text-white shadow-sm cursor-pointer'
+                    : isDark
+                    ? 'bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer'
+                }`}
+              >
+                {t('تبادل كامل بين مديرين عامين (Quick Swap)', 'Quick Swap Between 2 MGs')}
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              {rotationMode === 'matrix' ? (
+                <>
+                  {/* Live summary chips per MG */}
+                  <div className="flex flex-wrap gap-2">
+                    {mgs.map(m => {
+                      const count = Object.values(rotationDeptMap).filter(v => v === String(m.id)).length;
+                      return (
+                        <div
+                          key={m.id}
+                          className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                            isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-purple-50 border-purple-200 text-purple-900'
+                          }`}
+                        >
+                          <span>{m.mg_name}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-purple-600 text-white font-mono text-[11px]">{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Department -> MG Dropdown List */}
+                  <div className={`rounded-xl border divide-y ${isDark ? 'border-slate-800 divide-slate-800' : 'border-slate-200 divide-slate-200'}`}>
+                    {allDepartments.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-400">
+                        {t('لا توجد أقسام متاحة للتدوير', 'No departments available for rotation')}
+                      </div>
+                    ) : (
+                      allDepartments.map(dept => (
+                        <div key={dept} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
+                            <Building2 className="w-4 h-4 text-purple-500 shrink-0" />
+                            <span>{dept}</span>
+                          </div>
+                          <select
+                            value={rotationDeptMap[dept] || ''}
+                            onChange={e => setRotationDeptMap(prev => ({ ...prev, [dept]: e.target.value }))}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold border min-w-[220px] ${
+                              isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                            }`}
+                          >
+                            <option value="">{t('— غير معيّن (Unassigned) —', '— Unassigned —')}</option>
+                            {mgs.map(m => (
+                              <option key={m.id} value={String(m.id)}>
+                                {m.mg_name} ({m.badge_no})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              ) : (
+                /* Quick Swap View */
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* MG A */}
+                    <div className={`p-4 rounded-xl border space-y-3 ${isDark ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+                      <label className="block text-xs font-bold text-purple-600 dark:text-purple-400">
+                        {t('المدير العام الأول (MG 1)', 'First General Manager (MG 1)')}
+                      </label>
+                      <select
+                        value={swapMgA}
+                        onChange={e => setSwapMgA(e.target.value)}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-bold border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      >
+                        {mgs.map(m => (
+                          <option key={m.id} value={String(m.id)}>
+                            {m.mg_name} ({m.badge_no})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(mgs.find(m => String(m.id) === swapMgA)?.departments || []).map(d => (
+                          <span key={d} className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-600/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
+                            {d}
+                          </span>
+                        ))}
+                        {(mgs.find(m => String(m.id) === swapMgA)?.departments || []).length === 0 && (
+                          <span className="text-xs text-slate-400 italic">{t('لا توجد أقسام حالياً', 'No departments currently')}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* MG B */}
+                    <div className={`p-4 rounded-xl border space-y-3 ${isDark ? 'bg-slate-800/60 border-slate-700' : 'bg-slate-50 border-slate-200'}`}>
+                      <label className="block text-xs font-bold text-purple-600 dark:text-purple-400">
+                        {t('المدير العام الثاني (MG 2)', 'Second General Manager (MG 2)')}
+                      </label>
+                      <select
+                        value={swapMgB}
+                        onChange={e => setSwapMgB(e.target.value)}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-bold border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      >
+                        {mgs.map(m => (
+                          <option key={m.id} value={String(m.id)}>
+                            {m.mg_name} ({m.badge_no})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(mgs.find(m => String(m.id) === swapMgB)?.departments || []).map(d => (
+                          <span key={d} className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-600/15 text-teal-700 dark:text-teal-300 border border-teal-500/30">
+                            {d}
+                          </span>
+                        ))}
+                        {(mgs.find(m => String(m.id) === swapMgB)?.departments || []).length === 0 && (
+                          <span className="text-xs text-slate-400 italic">{t('لا توجد أقسام حالياً', 'No departments currently')}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className={`shrink-0 flex items-center justify-end gap-2 p-4 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+              <button
+                type="button"
+                onClick={() => setIsRotationModalOpen(false)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {t('إلغاء', 'Cancel')}
+              </button>
+              {rotationMode === 'matrix' ? (
+                <button
+                  type="button"
+                  disabled={isRotating}
+                  onClick={handleSaveRotationMatrix}
+                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{isRotating ? t('جاري الحفظ...', 'Saving...') : t('حفظ التدوير', 'Save Rotation')}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isRotating || !swapMgA || !swapMgB || swapMgA === swapMgB}
+                  onClick={handleSwapMgs}
+                  className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                  <span>{isRotating ? t('جاري التبادل...', 'Swapping...') : t('تبادل الأقسام الآن', 'Swap All Departments')}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
