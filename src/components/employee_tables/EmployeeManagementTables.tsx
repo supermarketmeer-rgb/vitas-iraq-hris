@@ -51,6 +51,7 @@ export interface AttendanceExceptionRecord {
   system_id?: string;
   notes?: string;
   is_active?: number | boolean;
+  exception_type?: 'partial' | 'permanent';
   created_at?: string;
   updated_at?: string;
 }
@@ -152,7 +153,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     job_title_en: '',
     system_id: '',
     notes: '',
-    is_active: 1
+    is_active: 1,
+    exception_type: 'partial' as 'partial' | 'permanent'
   });
 
   const [hodForm, setHodForm] = useState({
@@ -618,11 +620,12 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       const data = filteredExceptions.map(e => ({
         'Badge No': e.badge_no,
         'Employee Code': e.employee_code || '',
-        'المكتب': e.office_name,
-        'العنوان الوظيفي': e.job_title,
-        'مسؤول القرض / الاسم': e.loan_officer_name,
+        'نوع الاستثناء / Exception Type': e.exception_type === 'permanent' ? 'دائمي — دوام كامل دائماً (Permanent Full)' : 'جزئي — ساعات دوام (Partial Hours)',
+        'المكتب / Office': e.office_name,
+        'العنوان الوظيفي / Job Title': e.job_title,
+        'اسم الموظف / Employee Name': e.loan_officer_name,
         'وقت الحضور الى المكتب': e.arrival_time,
-        'اسباب عدم الحضور في الوقت المحدد': e.reason,
+        'أسباب الاستثناء / Reason': e.reason,
         'القاعدة لنظام تايم شيت': e.timesheet_rule,
         'الاسم (EN)': e.name_en,
         'العنوان الوظيفي (EN)': e.job_title_en,
@@ -1154,7 +1157,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                   job_title_en: '',
                   system_id: '',
                   notes: '',
-                  is_active: 1
+                  is_active: 1,
+                  exception_type: 'partial'
                 });
                 setIsExceptionModalOpen(true);
               }}
@@ -1350,11 +1354,12 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                   <th className="py-3.5 px-3">#</th>
                   <th className="py-3.5 px-3">Badge No</th>
                   <th className="py-3.5 px-3">Employee Code</th>
+                  <th className="py-3.5 px-3">{t('نوع الاستثناء', 'Exception Type')}</th>
                   <th className="py-3.5 px-3">{t('المكتب', 'Office')}</th>
                   <th className="py-3.5 px-3">{t('العنوان الوظيفي', 'Job Title')}</th>
-                  <th className="py-3.5 px-3">{t('مسؤول القرض / الاسم', 'Loan Officer / Name')}</th>
-                  <th className="py-3.5 px-3">{t('وقت الحضور الى المكتب', 'Arrival Time')}</th>
-                  <th className="py-3.5 px-3">{t('اسباب عدم الحضور في الوقت المحدد', 'Reason')}</th>
+                  <th className="py-3.5 px-3">{t('اسم الموظف', 'Employee Name')}</th>
+                  <th className="py-3.5 px-3">{t('وقت الحضور / الدوام', 'Schedule / Arrival')}</th>
+                  <th className="py-3.5 px-3">{t('أسباب الاستثناء', 'Reason')}</th>
                   <th className="py-3.5 px-3">{t('القاعدة لنظام تايم شيت', 'Timesheet Rule')}</th>
                   <th className="py-3.5 px-3">{t('رقم الهوية بالنظام', 'System ID')}</th>
                   <th className="py-3.5 px-3 text-center">{t('الإجراءات', 'Actions')}</th>
@@ -1363,22 +1368,22 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
               <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
                 {isLoading ? (
                   <tr>
-                    <td colSpan={11} className="py-12 text-center text-slate-500 font-medium">
+                    <td colSpan={12} className="py-12 text-center text-slate-500 font-medium">
                       <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-600" />
                       <span>{t('جاري تحميل جدول الاستثناءات...', 'Loading attendance exceptions...')}</span>
                     </td>
                   </tr>
                 ) : filteredExceptions.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-12 text-center text-slate-500">
+                    <td colSpan={12} className="py-12 text-center text-slate-500">
                       <Clock className="w-8 h-8 mx-auto mb-2 opacity-50 text-amber-600" />
                       <p className={`font-bold text-sm ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                         {t('جدول الاستثناءات فارغ ومجهز للإدخال', 'Attendance exceptions table is empty and ready for data entry')}
                       </p>
                       <p className={`text-xs mt-1 max-w-lg mx-auto font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                         {t(
-                          'تم إنشاء الجدول بأعمدته المطلوبة وربطه بنظام الدوام والتايمشيت. عند إضافة Badge No سيتم سحب اسم الموظف وعنوانه وفرعه ورقم الهوية تلقائياً.',
-                          'Table schema is created and linked to timesheet code. Adding a Badge No auto-populates employee data.'
+                          'يشمل جميع العناوين الوظيفية (المدراء العامون GMs، مسؤولو القروض، وأي موظف آخر) مع دعم الاستثناء الجزئي لساعات الدوام والاستثناء الدائمي (دوام كامل دائماً).',
+                          'Supports all job titles (GMs, Loan Officers, and any other role) with both Partial Hours and Permanent Full Attendance exceptions.'
                         )}
                       </p>
                       <button
@@ -1386,6 +1391,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                           setEditingException(null);
                           setExceptionForm({
                             badge_no: '',
+                            employee_code: '',
                             office_name: '',
                             job_title: '',
                             loan_officer_name: '',
@@ -1396,7 +1402,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                             job_title_en: '',
                             system_id: '',
                             notes: '',
-                            is_active: 1
+                            is_active: 1,
+                            exception_type: 'partial'
                           });
                           setIsExceptionModalOpen(true);
                         }}
@@ -1429,6 +1436,23 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                         }`}>
                           {exc.employee_code || '—'}
                         </span>
+                      </td>
+                      <td className="py-3 px-3">
+                        {exc.exception_type === 'permanent' ? (
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                            isDark ? 'bg-purple-500/20 text-purple-200 border-purple-500/40' : 'bg-purple-50 text-purple-900 border-purple-300'
+                          }`}>
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>{t('دائمي (دوام كامل)', 'Permanent (Full)')}</span>
+                          </span>
+                        ) : (
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                            isDark ? 'bg-amber-500/20 text-amber-200 border-amber-500/40' : 'bg-amber-50 text-amber-900 border-amber-300'
+                          }`}>
+                            <Clock className="w-3 h-3" />
+                            <span>{t('جزئي (ساعات دوام)', 'Partial Hours')}</span>
+                          </span>
+                        )}
                       </td>
                       <td className={`py-3 px-3 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{exc.office_name || '—'}</td>
                       <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{exc.job_title || '—'}</td>
@@ -1467,7 +1491,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                                 job_title_en: exc.job_title_en || '',
                                 system_id: exc.system_id || '',
                                 notes: exc.notes || '',
-                                is_active: exc.is_active ? 1 : 0
+                                is_active: exc.is_active ? 1 : 0,
+                                exception_type: exc.exception_type === 'permanent' ? 'permanent' : 'partial'
                               });
                               setIsExceptionModalOpen(true);
                             }}
@@ -1956,6 +1981,76 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
             <form onSubmit={handleSaveException} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 profile-scrollbar">
+                {/* Exception Type Selector: Partial Hours vs Permanent Full Attendance (e.g. GMs) */}
+                <div>
+                  <label className="block text-xs font-bold mb-2">
+                    {t('نوع الاستثناء (Exception Type) *', 'Exception Type *')}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExceptionForm(prev => ({
+                          ...prev,
+                          exception_type: 'partial',
+                          arrival_time:
+                            prev.arrival_time === 'معفى من البصمة — دوام كامل دائماً' ? '' : prev.arrival_time,
+                          timesheet_rule:
+                            prev.timesheet_rule === 'استثناء دائمي: يُحتسب دوام كامل دائماً بغض النظر عن البصمة أو الحضور (مثل المدراء العامين GMs)'
+                              ? 'يحسب وقت الحضور مع الاجازات و يعتبر الفرق الغير مبرر كله كعمل خارج المكتب'
+                              : prev.timesheet_rule
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-start transition-all cursor-pointer flex items-start gap-2.5 ${
+                        exceptionForm.exception_type !== 'permanent'
+                          ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500'
+                          : isDark
+                          ? 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
+                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <Clock className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold">
+                          {t('استثناء جزئي (ساعات دوام)', 'Partial Hours Exception')}
+                        </div>
+                        <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          {t('جزء من ساعات الدوام أو بصمة دخول فقط / عمل ميداني', 'Part of working hours, check-in only, or field schedule')}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExceptionForm(prev => ({
+                          ...prev,
+                          exception_type: 'permanent',
+                          arrival_time: prev.arrival_time || 'معفى من البصمة — دوام كامل دائماً',
+                          timesheet_rule: 'استثناء دائمي: يُحتسب دوام كامل دائماً بغض النظر عن البصمة أو الحضور (مثل المدراء العامين GMs)'
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-start transition-all cursor-pointer flex items-start gap-2.5 ${
+                        exceptionForm.exception_type === 'permanent'
+                          ? 'bg-purple-500/15 border-purple-500 ring-1 ring-purple-500'
+                          : isDark
+                          ? 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
+                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-purple-500 mt-0.5 shrink-0" />
+                      <div>
+                        <div className="text-xs font-bold">
+                          {t('استثناء دائمي (دوام كامل دائماً)', 'Permanent Full Attendance')}
+                        </div>
+                        <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          {t('يُحتسب له دوام كامل دائماً بغض النظر عن الحضور أو البصمة (مثل GMs)', 'Always counted as full attendance regardless of punches (e.g. GMs)')}
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Badge No with Auto-complete */}
                   <div>
@@ -1971,7 +2066,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                       list="employees-badge-list"
                       value={exceptionForm.badge_no}
                       onChange={e => handleExceptionBadgeChange(e.target.value)}
-                      placeholder="e.g. V134 or Mansour-LO-V1360"
+                      placeholder="e.g. 10000001 or V134"
                       className={`w-full px-3.5 py-2 rounded-xl text-sm border font-mono font-bold ${
                         isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
                       }`}
@@ -2000,26 +2095,26 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
 
                   {/* Office Name / المكتب */}
                   <div>
-                    <label className="block text-xs font-bold mb-1">المكتب (Office Name)</label>
+                    <label className="block text-xs font-bold mb-1">{t('المكتب (Office Name)', 'Office Name')}</label>
                     <input
                       type="text"
                       value={exceptionForm.office_name}
                       onChange={e => setExceptionForm(prev => ({ ...prev, office_name: e.target.value }))}
-                      placeholder="e.g. المنصور, الوحده, الناصريه, الحله"
+                      placeholder="e.g. المنصور, الوحدة, الناصرية, الحلة"
                       className={`w-full px-3.5 py-2 rounded-xl text-sm border font-semibold ${
                         isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
                       }`}
                     />
                   </div>
 
-                  {/* Loan Officer Name / مسوؤل القرض / الاسم */}
+                  {/* Employee Name (Arabic) */}
                   <div>
-                    <label className="block text-xs font-bold mb-1">مسؤول القرض / الاسم (العربي)</label>
+                    <label className="block text-xs font-bold mb-1">{t('اسم الموظف (العربي)', 'Employee Name (Arabic)')}</label>
                     <input
                       type="text"
                       value={exceptionForm.loan_officer_name}
                       onChange={e => setExceptionForm(prev => ({ ...prev, loan_officer_name: e.target.value }))}
-                      placeholder="e.g. حسام صباح غضب"
+                      placeholder={t('الاسم الكامل للموظف بالعربية', 'Full Employee Name (Arabic)')}
                       className={`w-full px-3.5 py-2 rounded-xl text-sm border font-semibold ${
                         isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
                       }`}
@@ -2028,7 +2123,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
 
                   {/* Name EN */}
                   <div>
-                    <label className="block text-xs font-bold mb-1">الاسم بالإنكليزية (Name EN)</label>
+                    <label className="block text-xs font-bold mb-1">{t('الاسم بالإنكليزية (Name EN)', 'Employee Name (English)')}</label>
                     <input
                       type="text"
                       value={exceptionForm.name_en}
@@ -2042,12 +2137,12 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
 
                   {/* Job Title / العنوان الوظيفي */}
                   <div>
-                    <label className="block text-xs font-bold mb-1">العنوان الوظيفي (Job Title)</label>
+                    <label className="block text-xs font-bold mb-1">{t('العنوان الوظيفي (Job Title)', 'Job Title')}</label>
                     <input
                       type="text"
                       value={exceptionForm.job_title}
                       onChange={e => setExceptionForm(prev => ({ ...prev, job_title: e.target.value }))}
-                      placeholder="e.g. مسؤول القروض, مسؤول استحصال"
+                      placeholder={t('مثال: مدير عام (GM)، مسؤول قروض، سائق، مدقق...', 'e.g. General Manager (GM), Loan Officer, Driver, Auditor...')}
                       className={`w-full px-3.5 py-2 rounded-xl text-sm border font-semibold ${
                         isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
                       }`}

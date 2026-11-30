@@ -6965,17 +6965,21 @@ app.get('/api/payroll/attendance-summary', async (req, res) => {
         "SELECT DATE_FORMAT(holiday_date, '%Y-%m-%d') AS h_date FROM company_holidays WHERE holiday_date >= ? AND holiday_date <= ?",
         [effectiveStart, effectiveEnd]
       ).catch(() => []),
-      query('SELECT employee_id, badge_no FROM attendance_exceptions').catch(() => [])
+      query(
+        'SELECT employee_id, badge_no, employee_code, system_id, exception_type, is_active FROM attendance_exceptions WHERE COALESCE(is_active, 1) = 1'
+      ).catch(() => query('SELECT employee_id, badge_no FROM attendance_exceptions').catch(() => []))
     ]);
 
     // Build holiday set
     const holidaySet = new Set((holidayRows || []).map(h => h.h_date).filter(Boolean));
 
-    // Build biometric-exempt employee set
+    // Build biometric-exempt employee set (Permanent Full Attendance e.g. GMs & Active Attendance Exceptions)
     const exemptSet = new Set();
     (excRows || []).forEach(ex => {
       if (ex.employee_id) exemptSet.add(String(ex.employee_id).trim().toLowerCase());
       if (ex.badge_no) exemptSet.add(String(ex.badge_no).trim().toLowerCase());
+      if (ex.employee_code) exemptSet.add(String(ex.employee_code).trim().toLowerCase());
+      if (ex.system_id) exemptSet.add(String(ex.system_id).trim().toLowerCase());
     });
 
     // Build working days list (Sun-Thu, excluding Fri=5, Sat=6, and company_holidays)
@@ -9602,11 +9606,24 @@ app.delete('/api/direct-supervisors/:id', async (req, res) => {
   }
 });
 
-// 2. Attendance Exceptions
+// 2. Attendance Exceptions (Supports Partial Hours & Permanent Full Attendance e.g. GMs)
+let excTypeColChecked = false;
+async function ensureExceptionTypeColumn() {
+  if (excTypeColChecked) return;
+  try {
+    await query("ALTER TABLE attendance_exceptions ADD COLUMN exception_type VARCHAR(30) DEFAULT 'partial'");
+  } catch {}
+  excTypeColChecked = true;
+}
+
 app.get('/api/attendance-exceptions', async (req, res) => {
   try {
+    await ensureExceptionTypeColumn();
     const rows = await query('SELECT * FROM attendance_exceptions ORDER BY id DESC');
-    res.json(rows);
+    res.json(rows.map(r => ({
+      ...r,
+      exception_type: r.exception_type || 'partial'
+    })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -9614,20 +9631,23 @@ app.get('/api/attendance-exceptions', async (req, res) => {
 
 app.post('/api/attendance-exceptions', async (req, res) => {
   try {
+    await ensureExceptionTypeColumn();
     const {
       badge_no, employee_code, office_name, job_title, loan_officer_name,
       arrival_time, reason, timesheet_rule, name_en,
-      job_title_en, system_id, notes, is_active = 1
+      job_title_en, system_id, notes, is_active = 1, exception_type = 'partial'
     } = req.body;
 
     if (!badge_no) {
       return res.status(400).json({ error: 'Badge number is required' });
     }
 
+    const cleanType = exception_type === 'permanent' ? 'permanent' : 'partial';
+
     const result = await query(
       `INSERT INTO attendance_exceptions 
-       (badge_no, employee_code, office_name, job_title, loan_officer_name, arrival_time, reason, timesheet_rule, name_en, job_title_en, system_id, notes, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (badge_no, employee_code, office_name, job_title, loan_officer_name, arrival_time, reason, timesheet_rule, name_en, job_title_en, system_id, notes, is_active, exception_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         badge_no.trim(),
         employee_code ? employee_code.trim() : null,
@@ -9641,10 +9661,11 @@ app.post('/api/attendance-exceptions', async (req, res) => {
         job_title_en || null,
         system_id || null,
         notes || null,
-        is_active ? 1 : 0
+        is_active ? 1 : 0,
+        cleanType
       ]
     );
-    res.status(201).json({ success: true, id: result.insertId, message: 'Attendance exception added successfully' });
+    res.status(201).json({ success: true, id: result.insertId, exception_type: cleanType, message: 'Attendance exception added successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -9652,16 +9673,19 @@ app.post('/api/attendance-exceptions', async (req, res) => {
 
 app.put('/api/attendance-exceptions/:id', async (req, res) => {
   try {
+    await ensureExceptionTypeColumn();
     const {
       badge_no, employee_code, office_name, job_title, loan_officer_name,
       arrival_time, reason, timesheet_rule, name_en,
-      job_title_en, system_id, notes, is_active
+      job_title_en, system_id, notes, is_active, exception_type = 'partial'
     } = req.body;
+
+    const cleanType = exception_type === 'permanent' ? 'permanent' : 'partial';
 
     await query(
       `UPDATE attendance_exceptions 
        SET badge_no = ?, employee_code = ?, office_name = ?, job_title = ?, loan_officer_name = ?, arrival_time = ?,
-           reason = ?, timesheet_rule = ?, name_en = ?, job_title_en = ?, system_id = ?, notes = ?, is_active = ?
+           reason = ?, timesheet_rule = ?, name_en = ?, job_title_en = ?, system_id = ?, notes = ?, is_active = ?, exception_type = ?
        WHERE id = ?`,
       [
         badge_no?.trim(),
@@ -9677,10 +9701,11 @@ app.put('/api/attendance-exceptions/:id', async (req, res) => {
         system_id || null,
         notes || null,
         is_active !== undefined ? (is_active ? 1 : 0) : 1,
+        cleanType,
         req.params.id
       ]
     );
-    res.json({ success: true, message: 'Attendance exception updated successfully' });
+    res.json({ success: true, exception_type: cleanType, message: 'Attendance exception updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
