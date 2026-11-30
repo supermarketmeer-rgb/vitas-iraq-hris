@@ -9558,11 +9558,91 @@ app.post('/api/routing/run-acceptance-tests', async (req, res) => {
 
 // ─── Direct Supervisors, Attendance Exceptions, and HODs APIs ───────────────────
 
-// 1. Direct Supervisors
+// 1. Direct Supervisors (Auto-populated from employees table: supervisor_name & admin_supervisor_name)
 app.get('/api/direct-supervisors', async (req, res) => {
   try {
-    const rows = await query('SELECT * FROM direct_supervisors ORDER BY supervisor_name ASC');
-    res.json(rows);
+    const [existingRows, allEmps] = await Promise.all([
+      query('SELECT * FROM direct_supervisors ORDER BY supervisor_name ASC').catch(() => []),
+      query('SELECT id, employee_id, badge_no, full_name_ar, full_name_en, position, position_ar, position_en, supervisor_name, admin_supervisor_name FROM employees').catch(() => [])
+    ]);
+
+    const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const isInvalidSup = (s) => {
+      const v = norm(s);
+      return !v || v === 'n/a' || v === 'na' || v === '-' || v === 'none' || v === 'غير محدد' || v === 'لا يوجد' || v === 'null';
+    };
+
+    // Build employee lookup by AR name, EN name, badge_no, employee_id
+    const empByKey = new Map();
+    for (const e of allEmps) {
+      if (e.full_name_ar) empByKey.set(norm(e.full_name_ar), e);
+      if (e.full_name_en) empByKey.set(norm(e.full_name_en), e);
+      if (e.badge_no) empByKey.set(norm(e.badge_no), e);
+      if (e.employee_id) empByKey.set(norm(e.employee_id), e);
+    }
+
+    // Track already-stored supervisors by badge_no and normalized name
+    const existingBadges = new Set();
+    const existingNames = new Set();
+    for (const r of existingRows) {
+      if (r.badge_no) existingBadges.add(norm(r.badge_no));
+      if (r.supervisor_name) existingNames.add(norm(r.supervisor_name));
+    }
+
+    // Collect all distinct supervisors referenced in employees table
+    const supNamesSet = new Map(); // normName -> rawName
+    for (const e of allEmps) {
+      if (!isInvalidSup(e.supervisor_name)) {
+        const k = norm(e.supervisor_name);
+        if (!supNamesSet.has(k)) supNamesSet.set(k, String(e.supervisor_name).trim());
+      }
+      if (!isInvalidSup(e.admin_supervisor_name)) {
+        const k = norm(e.admin_supervisor_name);
+        if (!supNamesSet.has(k)) supNamesSet.set(k, String(e.admin_supervisor_name).trim());
+      }
+    }
+
+    // Auto-insert any supervisor from employees table not yet in direct_supervisors
+    let insertedAny = false;
+    for (const [normKey, rawName] of supNamesSet.entries()) {
+      const matchedEmp = empByKey.get(normKey) || allEmps.find(e =>
+        (e.full_name_ar && (norm(e.full_name_ar).includes(normKey) || normKey.includes(norm(e.full_name_ar)))) ||
+        (e.full_name_en && (norm(e.full_name_en).includes(normKey) || normKey.includes(norm(e.full_name_en))))
+      );
+
+      const badge = String(matchedEmp?.badge_no || matchedEmp?.employee_id || matchedEmp?.id || '—').trim();
+      const displayName = String(matchedEmp?.full_name_en || matchedEmp?.full_name_ar || rawName).trim();
+      const altName = String(matchedEmp?.full_name_ar || rawName).trim();
+      const pos = String(matchedEmp?.position_en || matchedEmp?.position || matchedEmp?.position_ar || '').trim();
+
+      if (
+        (badge !== '—' && existingBadges.has(norm(badge))) ||
+        existingNames.has(norm(displayName)) ||
+        existingNames.has(norm(altName)) ||
+        existingNames.has(normKey)
+      ) {
+        continue;
+      }
+
+      try {
+        await query(
+          'INSERT INTO direct_supervisors (badge_no, supervisor_name, supervisor_position) VALUES (?, ?, ?)',
+          [badge, displayName, pos]
+        );
+        if (badge !== '—') existingBadges.add(norm(badge));
+        existingNames.add(norm(displayName));
+        existingNames.add(norm(altName));
+        existingNames.add(normKey);
+        insertedAny = true;
+      } catch (insErr) {
+        // Ignore duplicate/constraint errors during auto-sync
+      }
+    }
+
+    const finalRows = insertedAny
+      ? await query('SELECT * FROM direct_supervisors ORDER BY supervisor_name ASC')
+      : existingRows;
+    res.json(finalRows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
