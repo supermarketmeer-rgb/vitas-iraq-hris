@@ -1987,8 +1987,9 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                     {t('نوع الاستثناء (Exception Type) *', 'Exception Type *')}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() =>
                         setExceptionForm(prev => ({
                           ...prev,
@@ -2001,27 +2002,46 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                               : prev.timesheet_rule
                         }))
                       }
-                      className={`p-3 rounded-xl border text-start transition-all cursor-pointer flex items-start gap-2.5 ${
+                      className="p-3 rounded-xl border-2 text-start transition-all cursor-pointer flex items-start gap-2.5"
+                      style={
                         exceptionForm.exception_type !== 'permanent'
-                          ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500'
-                          : isDark
-                          ? 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
-                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-                      }`}
+                          ? {
+                              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#fef3c7',
+                              borderColor: isDark ? '#f59e0b' : '#d97706'
+                            }
+                          : {
+                              backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                              borderColor: isDark ? '#334155' : '#cbd5e1'
+                            }
+                      }
                     >
-                      <Clock className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                      <Clock
+                        className="w-4 h-4 mt-0.5 shrink-0"
+                        style={{ color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fbbf24' : '#b45309') : (isDark ? '#94a3b8' : '#64748b') }}
+                      />
                       <div>
-                        <div className="text-xs font-bold">
+                        <div
+                          className="text-xs font-extrabold"
+                          style={{
+                            color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fde68a' : '#78350f') : (isDark ? '#f1f5f9' : '#0f172a')
+                          }}
+                        >
                           {t('استثناء جزئي (ساعات دوام)', 'Partial Hours Exception')}
                         </div>
-                        <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        <div
+                          className="text-[11px] font-medium mt-0.5"
+                          style={{
+                            color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fef3c7' : '#92400e') : (isDark ? '#94a3b8' : '#475569')
+                          }}
+                        >
                           {t('جزء من ساعات الدوام أو بصمة دخول فقط / عمل ميداني', 'Part of working hours, check-in only, or field schedule')}
                         </div>
                       </div>
-                    </button>
+                    </div>
 
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       onClick={() =>
                         setExceptionForm(prev => ({
                           ...prev,
@@ -2030,24 +2050,42 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                           timesheet_rule: 'استثناء دائمي: يُحتسب دوام كامل دائماً بغض النظر عن البصمة أو الحضور (مثل المدراء العامين GMs)'
                         }))
                       }
-                      className={`p-3 rounded-xl border text-start transition-all cursor-pointer flex items-start gap-2.5 ${
+                      className="p-3 rounded-xl border-2 text-start transition-all cursor-pointer flex items-start gap-2.5"
+                      style={
                         exceptionForm.exception_type === 'permanent'
-                          ? 'bg-purple-500/15 border-purple-500 ring-1 ring-purple-500'
-                          : isDark
-                          ? 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
-                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
-                      }`}
+                          ? {
+                              backgroundColor: isDark ? 'rgba(168, 85, 247, 0.18)' : '#f3e8ff',
+                              borderColor: isDark ? '#a855f7' : '#7c3aed'
+                            }
+                          : {
+                              backgroundColor: isDark ? '#1e293b' : '#f8fafc',
+                              borderColor: isDark ? '#334155' : '#cbd5e1'
+                            }
+                      }
                     >
-                      <CheckCircle2 className="w-4 h-4 text-purple-500 mt-0.5 shrink-0" />
+                      <CheckCircle2
+                        className="w-4 h-4 mt-0.5 shrink-0"
+                        style={{ color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#c084fc' : '#6d28d9') : (isDark ? '#94a3b8' : '#64748b') }}
+                      />
                       <div>
-                        <div className="text-xs font-bold">
+                        <div
+                          className="text-xs font-extrabold"
+                          style={{
+                            color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#e9d5ff' : '#4c1d95') : (isDark ? '#f1f5f9' : '#0f172a')
+                          }}
+                        >
                           {t('استثناء دائمي (دوام كامل دائماً)', 'Permanent Full Attendance')}
                         </div>
-                        <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        <div
+                          className="text-[11px] font-medium mt-0.5"
+                          style={{
+                            color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#f3e8ff' : '#5b21b6') : (isDark ? '#94a3b8' : '#475569')
+                          }}
+                        >
                           {t('يُحتسب له دوام كامل دائماً بغض النظر عن الحضور أو البصمة (مثل GMs)', 'Always counted as full attendance regardless of punches (e.g. GMs)')}
                         </div>
                       </div>
-                    </button>
+                    </div>
                   </div>
                 </div>
 
