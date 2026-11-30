@@ -2935,19 +2935,20 @@ app.post('/api/employees/batch-import', async (req, res) => {
     // 7. Lightning-Fast Batch Bulk Insert into Local DB & Cloud DB (50 rows per query)
     const BATCH_SIZE = 50;
 
-    // Columns present in both Local and Cloud
+    // Columns present in both Local and Cloud (filtered dynamically by employeeTableColumns)
     const commonEmpCols = [
       'employee_id', 'badge_no', 'waid', 'full_name_ar', 'full_name_en', 'email', 'personal_email',
       'phone', 'emergency_phone', 'dob', 'years_of_employment', 'years_in_position', 'exit_date',
-      'gender', 'marital_status', 'nationality', 'department', 'position_ar', 'position_en',
+      'gender', 'marital_status', 'nationality', 'graduation_degree', 'department', 'department_en', 'position_ar', 'position_en',
       'branch', 'branch_en', 'supervisor_name', 'admin_supervisor_name', 'work_location', 'work_scope', 'salary', 'basic_salary',
       'transportation_fixed', 'fixed_bonus', 'phone_allowance', 'certificate_allowance',
-      'written_basic_salary_ar', 'bank_name', 'iban', 'national_id', 'passport_no', 'passport_expiry',
+      'written_basic_salary_ar', 'bank_name', 'iban', 'is_ss_tax_exempt', 'ss_tax_exemption_reason',
+      'national_id', 'passport_no', 'passport_expiry',
       'spouse_name', 'spouse_employed_here', 'children_details', 'original_start_date',
       'contract_start_date', 'contract_end_date', 'probation_end_date', 'term_of_contract', 'grade',
       'status', 'mobile', 'position', 'location_en', 'location_ar', 'emergency_mobile',
       'management_tier', 'branch_vs_mo', 'perf_rating', 'admin_line', 'position_level_1',
-      'position_level_2', 'microfin_position', 'second_citizenship', 'termination_reason'
+      'position_level_2', 'microfin_position', 'second_citizenship', 'termination_reason', 'photo_url'
     ];
 
     const localCols = commonEmpCols.filter(col => employeeTableColumns.size === 0 || employeeTableColumns.has(col));

@@ -1293,6 +1293,8 @@ export const SettingsSecurityView: React.FC = () => {
           'إجمالي الراتب الكلي': Number(emp.salary || emp.totalCalculatedSalary) || 0,
           'اسم المصرف': sanitizeCellText(emp.bankName || emp.bank_name || ''),
           'رقم IBAN': sanitizeCellText(emp.iban || ''),
+          'غير خاضع للضمان والضريبة': (emp.isSsTaxExempt || emp.is_ss_tax_exempt) ? 'نعم' : 'لا',
+          'سبب الإعفاء': sanitizeCellText(emp.ssTaxExemptionReason || emp.ss_tax_exemption_reason || ''),
           'البطاقة الوطنية': sanitizeCellText(emp.nationalId || emp.national_id || ''),
           'رقم جواز السفر': sanitizeCellText(emp.passportNo || emp.passport_no || ''),
           'تاريخ نفاذ الجواز': sanitizeCellText(emp.passportExpiry || emp.passport_expiry || ''),
@@ -1354,6 +1356,7 @@ export const SettingsSecurityView: React.FC = () => {
           'Job Title (English)': 'Senior Credit Officer',
           'Branch (Arabic)': 'فرع بغداد - الكرادة',
           'Branch (English)': 'Baghdad Branch - Karrada',
+          'Work Location': 'بغداد - الكرادة',
           'Branch vs Main Office': 'Branch',
           'Work Scope': 'Field Job',
           'Management Tier': 'Middle Management',
@@ -1363,7 +1366,8 @@ export const SettingsSecurityView: React.FC = () => {
           'Microfin Position': 'Senior Credit Officer',
           'Performance Rating': 85,
           'Grade': 'G-4 الدرجة الرابعة',
-          'Supervisor Name': 'أحمد جاسم المحمداوي',
+          'Technical Supervisor': 'أحمد جاسم المحمداوي',
+          'Administrative Supervisor': 'أحمد جاسم المحمداوي',
           'Date of Birth': '1990-01-01',
           'Gender': 'ذكر',
           'Marital Status': 'متأهل',
@@ -1392,6 +1396,8 @@ export const SettingsSecurityView: React.FC = () => {
           'Certificate Allowance': 100000,
           'Bank Name': 'مصرف بغداد',
           'IBAN': 'IQ98 BAKI 0000 1234 5678 9012',
+          'SS Tax Exempt': 'لا',
+          'Exemption Reason': '',
           'Photo URL': 'https://example.com/photo1.jpg',
           'Spouse Name': 'فاطمة علي',
           'Spouse Employed Here': 'لا',
@@ -1427,6 +1433,7 @@ export const SettingsSecurityView: React.FC = () => {
           'Job Title (English)': 'Senior Accountant',
           'Branch (Arabic)': 'الفرع الرئيسي - بغداد',
           'Branch (English)': 'Head Office - Baghdad',
+          'Work Location': 'بغداد - المركز',
           'Branch vs Main Office': 'Main Office',
           'Work Scope': 'Office Job',
           'Management Tier': 'Non Management',
@@ -1436,7 +1443,8 @@ export const SettingsSecurityView: React.FC = () => {
           'Microfin Position': 'Senior Accountant',
           'Performance Rating': 90,
           'Grade': 'G-3 الدرجة الثالثة',
-          'Supervisor Name': 'حسن كمال الدين',
+          'Technical Supervisor': 'حسن كمال الدين',
+          'Administrative Supervisor': 'حسن كمال الدين',
           'Date of Birth': '1993-04-15',
           'Gender': 'أنثى',
           'Marital Status': 'متأهل',
@@ -1465,6 +1473,8 @@ export const SettingsSecurityView: React.FC = () => {
           'Certificate Allowance': 150000,
           'Bank Name': 'المصرف العراقي للتجارة TBI',
           'IBAN': 'IQ98 TRIQ 0000 9876 5432 1098',
+          'SS Tax Exempt': 'لا',
+          'Exemption Reason': '',
           'Photo URL': '',
           'Spouse Name': 'عمر خالد',
           'Spouse Employed Here': 'نعم',
@@ -2396,7 +2406,8 @@ export const SettingsSecurityView: React.FC = () => {
             const nationalId = getVal(row, ['National ID', 'nationalId', 'national_id', 'البطاقة الوطنية', 'الرقم الوطني', 'رقم الهوية الوطنية']);
             const passportNo = getVal(row, ['Passport Number', 'Passport No', 'passportNo', 'passport_no', 'رقم جواز السفر', 'رقم الجواز', 'جواز السفر']);
             const passportExpiry = parseExcelDate(getVal(row, ['Passport Expiry', 'passportExpiry', 'تاريخ نفاذ الجواز']));
-            const photoUrl = getVal(row, ['Photo URL', 'photoUrl', 'رابط الصورة']);
+            const rawPhotoUrl = getVal(row, ['Photo URL', 'photoUrl', 'رابط الصورة']);
+            const photoUrl = rawPhotoUrl && rawPhotoUrl.includes('[صورة مخزنة') ? '' : rawPhotoUrl;
 
             const spouseName = getVal(row, ['Spouse Name', 'spouseName', 'اسم الزوج/الزوجة']);
             const rawSpouseEmployed = getVal(row, ['Spouse Employed Here', 'spouseEmployedHere', 'الزوج يعمل بالشركة']);
