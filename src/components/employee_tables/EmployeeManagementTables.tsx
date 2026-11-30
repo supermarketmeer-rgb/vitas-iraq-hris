@@ -2007,7 +2007,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                         exceptionForm.exception_type !== 'permanent'
                           ? {
                               backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#fef3c7',
-                              borderColor: isDark ? '#f59e0b' : '#d97706'
+                              borderColor: '#00ff88',
+                              boxShadow: '0 0 0 2px rgba(0, 255, 136, 0.35), 0 0 14px rgba(0, 255, 136, 0.55)'
                             }
                           : {
                               backgroundColor: isDark ? '#1e293b' : '#f8fafc',
@@ -2055,7 +2056,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                         exceptionForm.exception_type === 'permanent'
                           ? {
                               backgroundColor: isDark ? 'rgba(168, 85, 247, 0.18)' : '#f3e8ff',
-                              borderColor: isDark ? '#a855f7' : '#7c3aed'
+                              borderColor: '#00ff88',
+                              boxShadow: '0 0 0 2px rgba(0, 255, 136, 0.35), 0 0 14px rgba(0, 255, 136, 0.55)'
                             }
                           : {
                               backgroundColor: isDark ? '#1e293b' : '#f8fafc',
