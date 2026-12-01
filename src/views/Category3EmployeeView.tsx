@@ -400,14 +400,60 @@ export const Category3EmployeeView: React.FC = () => {
     return tokens.every(token => normHaystack.includes(token));
   };
 
+  // Helper: identify resigned / terminated / inactive employees
+  const isEmployeeResigned = (emp: any): boolean => {
+    if (!emp) return false;
+    const st = String(emp.status || '').trim().toLowerCase();
+    if (st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('مستقيل') || st.includes('منته')) {
+      return true;
+    }
+    const ex = String(emp.exitDate || emp.exit_date || emp.resignationDate || '').trim();
+    return Boolean(ex && ex !== '0000-00-00' && ex !== 'null' && ex !== 'undefined');
+  };
+
+  // Directory status tab: Active staff (default) vs Resigned staff archive
+  const [directoryStatusFilter, setDirectoryStatusFilter] = useState<'active' | 'resigned'>('active');
+
+  const workingEmployees = useMemo(() => activeEmployees.filter(e => !isEmployeeResigned(e)), [activeEmployees]);
+  const resignedEmployees = useMemo(() => activeEmployees.filter(e => isEmployeeResigned(e)), [activeEmployees]);
+
+  // One-click Re-hire / Restore resigned employee back to Active status with all historical data intact
+  const handleRehireEmployee = async (emp: any) => {
+    const empName = getEmpFullName(emp);
+    const ok = window.confirm(
+      language === 'ar'
+        ? `هل تريد إعادة توظيف واسترجاع الموظف "${empName}" إلى قائمة الموظفين النشطين مع كامل بياناته؟`
+        : `Re-hire and restore "${empName}" back to Active employees with all their existing records?`
+    );
+    if (!ok) return;
+    try {
+      await updateEmployee(emp.id, {
+        ...emp,
+        status: 'Active',
+        exitDate: '',
+        exit_date: null,
+        terminationReason: '',
+        termination_reason: ''
+      });
+      alert(
+        language === 'ar'
+          ? `تم استرجاع وإعادة توظيف "${empName}" بنجاح.`
+          : `"${empName}" has been restored to Active staff successfully.`
+      );
+    } catch (err: any) {
+      alert(err?.message || (language === 'ar' ? 'فشل استرجاع الموظف' : 'Failed to restore employee'));
+    }
+  };
+
   // Filter employees based on search query (البادج، الاسم، المكتب، العنوان الوظيفي، القسم)
   const filteredEmployees = useMemo(() => {
-    if (!searchQuery.trim()) return activeEmployees;
-    return activeEmployees.filter(emp => {
+    const pool = directoryStatusFilter === 'resigned' ? resignedEmployees : workingEmployees;
+    if (!searchQuery.trim()) return pool;
+    return pool.filter(emp => {
       const haystack = getEmpSearchHaystack(emp);
       return matchSearchTokens(haystack, searchQuery);
     });
-  }, [activeEmployees, searchQuery]);
+  }, [workingEmployees, resignedEmployees, directoryStatusFilter, searchQuery]);
 
   // Filter employees for profile search box with full Arabic/English search support & multi-token matching
   const matchingProfileEmployees = useMemo(() => {
@@ -2188,7 +2234,34 @@ export const Category3EmployeeView: React.FC = () => {
     { id: 7, title: t('التدريبات والسجل الإداري', 'Trainings & Record'), icon: 'history_edu', desc: t('الدورات والإنذارات والحالة', 'Courses, Warnings & Status') },
   ];
 
+  // Re-fetch branches & settings whenever opening Branches & Locations or Add/Edit Employee so all 15+ offices are always live
+  useEffect(() => {
+    if (activeModuleId === 'emp-branches' || activeModuleId === 'emp-add' || activeModuleId === 'emp-edit' || activeModuleId === 'emp-directory' || activeModuleId === 'emp-hr-directory') {
+      api.getBranches().then((locationsData: any) => {
+        if (!Array.isArray(locationsData)) return;
+        const normalizedBranches = locationsData.map((b: any) => {
+          const raw = b.name_ar || b.name || b.name_en || '';
+          const ar = getBranchName(raw, null, 'ar');
+          const en = getBranchName(b.name_en || raw, null, 'en');
+          return {
+            ...b,
+            name_ar: ar,
+            name_en: en,
+            name: ar || en
+          };
+        });
+        setLocations(normalizedBranches);
+        setBranchLocations(normalizedBranches);
+      }).catch(() => {});
+    }
+  }, [activeModuleId, employees.length]);
+
   const filteredBranches = branchLocations.filter(branch => {
+    // Exclude Lebanon from Iraq Branch & Field Location Management (Lebanon has its own Regional Office module)
+    const combinedBranch = `${branch.name || ''} ${branch.name_ar || ''} ${branch.name_en || ''} ${branch.city || ''}`.toLowerCase();
+    if (combinedBranch.includes('lebanon') || combinedBranch.includes('لبنان') || combinedBranch.includes('beirut') || combinedBranch.includes('بيروت')) {
+      return false;
+    }
     if (!branchSearchQuery.trim()) return true;
     const q = branchSearchQuery.toLowerCase().trim();
     return (
@@ -2383,18 +2456,56 @@ export const Category3EmployeeView: React.FC = () => {
             </div>
           </div>
 
-          {/* Directory Toolbar: Count & View Switcher */}
+          {/* Directory Toolbar: Count, Active/Resigned Switcher & View Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className={`flex items-center gap-2 font-bold ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
-              <span className={`material-symbols-outlined text-base ${theme === 'dark' ? 'text-teal-400' : 'text-teal-600'}`}>
-                badge
-              </span>
-              <span>{t('سجل الموظفين المسجلين', 'Registered Employee Directory')}</span>
-              <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${
-                theme === 'dark' ? 'bg-[#06080d] text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-200'
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className={`flex items-center gap-2 font-bold ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                <span className={`material-symbols-outlined text-base ${theme === 'dark' ? 'text-teal-400' : 'text-teal-600'}`}>
+                  badge
+                </span>
+                <span>
+                  {directoryStatusFilter === 'resigned'
+                    ? t('أرشيف الموظفين المستقيلين', 'Resigned Employees Archive')
+                    : t('سجل الموظفين المسجلين', 'Registered Employee Directory')}
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${
+                  directoryStatusFilter === 'resigned'
+                    ? (theme === 'dark' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-rose-50 text-rose-700 border border-rose-200')
+                    : (theme === 'dark' ? 'bg-[#06080d] text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-200')
+                }`}>
+                  {filteredEmployees.length} / {directoryStatusFilter === 'resigned' ? resignedEmployees.length : workingEmployees.length}
+                </span>
+              </div>
+
+              {/* Active vs Resigned Toggle */}
+              <div className={`flex items-center p-0.5 rounded-xl border ${
+                theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
               }`}>
-                {isBranchManager ? filteredEmployees.length : `${filteredEmployees.length} / ${employees.length}`}
-              </span>
+                <button
+                  type="button"
+                  onClick={() => setDirectoryStatusFilter('active')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    directoryStatusFilter === 'active'
+                      ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
+                      : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                >
+                  <span>{t('النشطون', 'Active')}</span>
+                  <span className="font-mono text-[10px] opacity-80">({workingEmployees.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectoryStatusFilter('resigned')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    directoryStatusFilter === 'resigned'
+                      ? (theme === 'dark' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-rose-700 shadow-xs')
+                      : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
+                  }`}
+                >
+                  <span>{t('المستقيلون', 'Resigned')}</span>
+                  <span className="font-mono text-[10px] opacity-80">({resignedEmployees.length})</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-3">
@@ -2537,14 +2648,14 @@ export const Category3EmployeeView: React.FC = () => {
                           </div>
                         </td>
 
-                        {/* Employee ID Badge */}
+                        {/* Badge No (V...) */}
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <span className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs border ${
                             theme === 'dark'
                               ? 'bg-[#06080d] text-teal-400 border-teal-500/30'
                               : 'bg-teal-50 text-teal-800 border-teal-200/90 shadow-2xs'
                           }`}>
-                            {emp.employeeId || '-'}
+                            {emp.badgeNo || emp.badge_no || emp.employeeId || '-'}
                           </span>
                         </td>
 
@@ -2636,6 +2747,22 @@ export const Category3EmployeeView: React.FC = () => {
                         {/* Actions */}
                         <td className="py-3 px-4 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1">
+                            {/* Re-hire / Restore button for Resigned Staff */}
+                            {directoryStatusFilter === 'resigned' && canWrite() && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleRehireEmployee(emp);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center gap-1"
+                                title={t('إعادة توظيف واسترجاع الموظف مع كافة بياناته', 'Re-hire & Restore employee with all historical records')}
+                              >
+                                <span className="material-symbols-outlined text-sm">settings_backup_restore</span>
+                                <span>{t('إعادة توظيف', 'Re-hire')}</span>
+                              </button>
+                            )}
                             {/* View Profile Icon (Dark Background, Teal Icon) */}
                             <button
                               type="button"
@@ -2749,7 +2876,7 @@ export const Category3EmployeeView: React.FC = () => {
                               ? 'bg-[#06080d] text-teal-400 border-teal-500/30'
                               : 'bg-teal-50 text-teal-800 border-teal-200 shadow-2xs'
                           }`}>
-                            {emp.employeeId || '-'}
+                            {emp.badgeNo || emp.badge_no || emp.employeeId || '-'}
                           </span>
                         </div>
                         <p className={`text-xs font-semibold mt-0.5 ${theme === 'dark' ? 'text-teal-400' : 'text-teal-700'}`}>

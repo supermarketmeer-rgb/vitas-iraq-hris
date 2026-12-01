@@ -9666,7 +9666,26 @@ app.get('/api/direct-supervisors', async (req, res) => {
     const finalRows = insertedAny
       ? await query('SELECT * FROM direct_supervisors ORDER BY supervisor_name ASC')
       : existingRows;
-    res.json(finalRows);
+
+    // Also merge active Lebanon supervisors so cross-border Iraq <-> Lebanon supervision stays 100% active
+    const lebSups = await query(
+      "SELECT id, employee_id, badge_no, name, name_en, job_title, job_title_en FROM lebanon_employees WHERE (is_supervisor = 1 OR can_supervise_iraq = 1) AND status = 'Active'"
+    ).catch(() => []);
+    const merged = [...finalRows];
+    const seenFinal = new Set(merged.map(r => norm(r.supervisor_name)));
+    for (const l of (lebSups || [])) {
+      const lName = String(l.name_en || l.name || '').trim();
+      if (lName && !seenFinal.has(norm(lName))) {
+        seenFinal.add(norm(lName));
+        merged.push({
+          id: `LBN-${l.id || l.employee_id}`,
+          badge_no: l.badge_no || l.employee_id || 'LBN',
+          supervisor_name: lName,
+          supervisor_position: `${l.job_title_en || l.job_title || 'Regional Supervisor'} (Lebanon)`
+        });
+      }
+    }
+    res.json(merged);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

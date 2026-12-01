@@ -84,17 +84,52 @@ export const SupervisorCombobox: React.FC<SupervisorComboboxProps> = ({
     return { displayName, displayPos };
   };
 
-  // Load supervisors from API with fallback
+  // Load supervisors from API (both Iraq & Lebanon regional supervisors) with fallback
   const loadSupervisors = async () => {
     try {
       setIsLoading(true);
-      const res = await fetch('/api/direct-supervisors');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setSupervisors(data);
-          return;
+      const [supRes, lebRes] = await Promise.all([
+        fetch('/api/direct-supervisors').catch(() => null),
+        fetch('/api/regional/lebanon/supervisors').catch(() => null)
+      ]);
+      const combined: DirectSupervisor[] = [];
+      const seenNames = new Set<string>();
+
+      if (supRes && supRes.ok) {
+        const data = await supRes.json();
+        if (Array.isArray(data)) {
+          data.forEach((s: any) => {
+            const k = String(s.supervisor_name || '').trim().toLowerCase();
+            if (k && !seenNames.has(k)) {
+              seenNames.add(k);
+              combined.push(s);
+            }
+          });
         }
+      }
+
+      if (lebRes && lebRes.ok) {
+        const lebData = await lebRes.json();
+        if (Array.isArray(lebData)) {
+          lebData.forEach((l: any) => {
+            const name = String(l.name_en || l.name || '').trim();
+            const k = name.toLowerCase();
+            if (k && !seenNames.has(k)) {
+              seenNames.add(k);
+              combined.push({
+                id: l.id || l.employee_id,
+                badge_no: l.badge_no || l.employee_id || 'LBN',
+                supervisor_name: name,
+                supervisor_position: `${l.job_title_en || l.job_title || 'Regional Supervisor'} (Lebanon)`
+              });
+            }
+          });
+        }
+      }
+
+      if (combined.length > 0) {
+        setSupervisors(combined);
+        return;
       }
     } catch (e) {
       console.warn('Could not load supervisors from API, using fallback:', e);
