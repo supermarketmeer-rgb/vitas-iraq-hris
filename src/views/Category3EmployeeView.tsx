@@ -2472,7 +2472,6 @@ export const Category3EmployeeView: React.FC = () => {
                     <th className="py-3 px-3 text-center w-12 font-bold">#</th>
                     <th className="py-3 px-4 font-bold">{t('الموظف', 'Employee')}</th>
                     <th className="py-3 px-3 font-bold text-center whitespace-nowrap">{t('كود الموظف', 'Badge / ID')}</th>
-                    <th className="py-3 px-3 font-bold text-center whitespace-nowrap">{t('معرف الحوافز (WAID)', 'WAID')}</th>
                     <th className="py-3 px-4 font-bold whitespace-nowrap">{t('المسمى الوظيفي', 'Job Title')}</th>
                     <th className="py-3 px-4 font-bold whitespace-nowrap">{t('القسم / الإدارة', 'Department')}</th>
                     <th className="py-3 px-4 font-bold whitespace-nowrap">{t('الفرع والموقع', 'Branch Location')}</th>
@@ -2547,21 +2546,6 @@ export const Category3EmployeeView: React.FC = () => {
                           }`}>
                             {emp.employeeId || '-'}
                           </span>
-                        </td>
-
-                        {/* WAID Badge */}
-                        <td className="py-3 px-3 text-center whitespace-nowrap">
-                          {(emp.waid || emp.wa_id) ? (
-                            <span className={`px-2 py-0.5 rounded-lg font-mono font-bold text-xs border ${
-                              theme === 'dark'
-                                ? 'bg-teal-600/20 text-teal-300 border-teal-500/30'
-                                : 'bg-teal-50 text-teal-800 border-teal-200'
-                            }`}>
-                              {emp.waid || emp.wa_id}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 font-mono text-xs">-</span>
-                          )}
                         </td>
 
                         {/* Job Title */}
@@ -2767,15 +2751,6 @@ export const Category3EmployeeView: React.FC = () => {
                           }`}>
                             {emp.employeeId || '-'}
                           </span>
-                          {(emp.waid || emp.wa_id) && (
-                            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                              theme === 'dark'
-                                ? 'bg-teal-600/20 text-teal-300 border-teal-500/20'
-                                : 'bg-teal-50 text-teal-700 border-teal-200 shadow-2xs'
-                            }`} title="WAID - Incentives ID">
-                              WAID: {emp.waid || emp.wa_id}
-                            </span>
-                          )}
                         </div>
                         <p className={`text-xs font-semibold mt-0.5 ${theme === 'dark' ? 'text-teal-400' : 'text-teal-700'}`}>
                           {getEmpJobTitle(emp)}
@@ -2936,12 +2911,6 @@ export const Category3EmployeeView: React.FC = () => {
                         <span>{t('البريد الإلكتروني:', 'Email:')}</span>
                         <span className={`font-mono text-[11px] ${theme === 'dark' ? 'text-slate-200' : 'text-slate-900'}`}>{emp.email || '-'}</span>
                       </p>
-                      {(emp.waid || emp.wa_id) && (
-                        <p className="flex justify-between">
-                          <span>{t('معرف الحوافز:', 'WAID:')}</span>
-                          <span className={`font-mono font-bold text-[11px] ${theme === 'dark' ? 'text-teal-300' : 'text-teal-700'}`}>{emp.waid || emp.wa_id}</span>
-                        </p>
-                      )}
                     </div>
                   </div>
 
@@ -3111,12 +3080,6 @@ export const Category3EmployeeView: React.FC = () => {
                       <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-700'} font-mono font-bold shadow-xs flex items-center gap-1`}>
                         <span className={`text-[9px] ${isDark ? 'text-indigo-400/80' : 'text-indigo-600/80'} font-sans font-semibold`}>{t('الباج:', 'Badge:')}</span>
                         {badgeNo}
-                      </span>
-                    )}
-                    {waid && (
-                      <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-teal-600/20 border-teal-500/30 text-teal-300' : 'bg-teal-50 border-teal-200 text-teal-700'} font-mono font-bold shadow-xs flex items-center gap-1`}>
-                        <span className={`text-[9px] ${isDark ? 'text-teal-400/80' : 'text-teal-600/80'} font-sans font-semibold`}>WAID:</span>
-                        {waid}
                       </span>
                     )}
                     <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-purple-600/20 border-purple-500/30 text-purple-400' : 'bg-purple-50 border-purple-200 text-purple-700'} font-bold shadow-xs truncate max-w-[130px]`}>
@@ -5021,13 +4984,6 @@ export const Category3EmployeeView: React.FC = () => {
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0 ms-2">
-                              {(emp.waid || emp.wa_id) && (
-                                <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                                  isDark ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-teal-600 text-white border border-teal-700'
-                                }`} title="WAID">
-                                  W:{emp.waid || emp.wa_id}
-                                </span>
-                              )}
                               <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${
                                 isDark ? 'text-blue-400 bg-teal-600/20 border-teal-500/30' : 'text-white bg-teal-600 border-teal-700'
                               }`}>
@@ -5184,12 +5140,6 @@ export const Category3EmployeeView: React.FC = () => {
                         <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-indigo-600/20 border-indigo-500/30 text-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-700'} font-mono font-bold shadow-xs flex items-center gap-1`}>
                           <span className={`text-[9px] ${isDark ? 'text-indigo-400/80' : 'text-indigo-600/80'} font-sans font-semibold`}>{t('الباج:', 'Badge:')}</span>
                           {selectedEmployee.badgeNo || selectedEmployee.badge_no}
-                        </span>
-                      )}
-                      {(selectedEmployee.waid || selectedEmployee.wa_id) && (
-                        <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-teal-600/20 border-teal-500/30 text-teal-300' : 'bg-teal-50 border-teal-200 text-teal-700'} font-mono font-bold shadow-xs flex items-center gap-1`}>
-                          <span className={`text-[9px] ${isDark ? 'text-teal-400/80' : 'text-teal-600/80'} font-sans font-semibold`}>WAID:</span>
-                          {selectedEmployee.waid || selectedEmployee.wa_id}
                         </span>
                       )}
                       <span className={`px-2 py-0.5 rounded-full ${isDark ? 'bg-purple-600/20 border-purple-500/30 text-purple-400' : 'bg-purple-50 border-purple-200 text-purple-700'} font-bold shadow-xs`}>

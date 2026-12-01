@@ -4603,15 +4603,6 @@ export const Category5PayrollView: React.FC = () => {
                             <td className="p-2.5">
                               <span className="font-bold block text-xs">{empName}</span>
                               <div className="flex items-center gap-2 mt-0.5">
-                                {empWaid ? (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                                    WAID (SystemID): {empWaid}
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 bg-white/5 border border-white/10">
-                                    {t('بدون معرف حوافز', 'No WAID')}
-                                  </span>
-                                )}
                                 <span className="text-[10px] font-mono text-slate-400">
                                   VTS-{empBadge}
                                 </span>

@@ -3182,11 +3182,6 @@ const DataTable: React.FC<DataTableProps> = ({
                       {item.employee_id}
                     </span>
                   )}
-                  {item.waid && (
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-teal-600/20 text-teal-300 font-mono font-bold whitespace-nowrap border border-teal-500/20" title="WAID - Incentives ID">
-                      WAID: {item.waid}
-                    </span>
-                  )}
                   {item.department && (
                     <span className={`text-xs flex items-center gap-1 whitespace-nowrap ${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'}`}>
                       <span className="material-symbols-outlined text-[13px] opacity-70">business</span>
