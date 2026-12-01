@@ -232,9 +232,7 @@ export const SettingsSecurityView: React.FC = () => {
       }));
 
       setLocations(normalizedBranches);
-      if (normalizedBranches.length > 0) {
-        try { localStorage.setItem('vitas_locations', JSON.stringify(normalizedBranches)); } catch {}
-      }
+      try { localStorage.setItem('vitas_locations', JSON.stringify(normalizedBranches)); } catch {}
       const rawPositions = Array.isArray(positionsData) ? positionsData : [];
       const normalizedPositions = rawPositions.map((p: any) => ({
         ...p,
@@ -621,18 +619,21 @@ export const SettingsSecurityView: React.FC = () => {
         // Optimistically update local state immediately by ID and all matching name aliases
         const idStr = String(id);
         if (tab === 'locations') {
-          const item = locations.find(x => String(x.id) === idStr);
+          const baseList = locations.length > 0 ? locations : deduplicatedLocations;
+          const item = baseList.find(x => String(x.id) === idStr);
           const aliasSet = new Set();
           if (item) {
             if (item.name) aliasSet.add(item.name.trim().toLowerCase());
             if (item.name_ar) aliasSet.add(item.name_ar.trim().toLowerCase());
             if (item.name_en) aliasSet.add(item.name_en.trim().toLowerCase());
           }
-          setLocations(prev => prev.filter(x => {
+          const nextLocations = baseList.filter(x => {
             if (String(x.id) === idStr) return false;
             const k = (x.name_ar || x.name || x.name_en || '').trim().toLowerCase();
             return !aliasSet.has(k);
-          }));
+          });
+          setLocations(nextLocations);
+          try { localStorage.setItem('vitas_locations', JSON.stringify(nextLocations)); } catch {}
         } else if (tab === 'positions') {
           const item = positions.find(x => String(x.id) === idStr);
           const aliasSet = new Set();
@@ -671,7 +672,7 @@ export const SettingsSecurityView: React.FC = () => {
 
         switch (tab) {
           case 'locations':
-            await api.deleteBranch(idStr);
+            await api.deleteBranch(encodeURIComponent(idStr));
             break;
           case 'positions':
             await api.deletePosition(idStr);
