@@ -25,6 +25,57 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useApp } from '../../context/AppContext';
+import { getDepartmentName } from '../../utils/orgDictionary';
+
+const EXTRA_DEPT_EN_MAP: Record<string, string> = {
+  'اداره المخاطر': 'Risk Management',
+  'ادارة المخاطر': 'Risk Management',
+  'إدارة المخاطر': 'Risk Management',
+  'الامن': 'Security',
+  'الأمن': 'Security',
+  'الائتمان': 'Credit',
+  'قسم الائتمان': 'Credit',
+  'الاستحصال والتحصيل': 'Collection & Recovery',
+  'الامتثال': 'Compliance',
+  'قسم الامتثال': 'Compliance',
+  'التدقيق الداخلي': 'Internal Audit',
+  'التسويق': 'Marketing',
+  'التسويق والعلاقات العامه': 'Marketing & PR',
+  'التسويق والعلاقات العامة': 'Marketing & PR',
+  'الحسابات': 'Accounting',
+  'الحسبابات': 'Accounting',
+  'الماليه والمحاسبه': 'Finance & Accounting',
+  'المالية والمحاسبة': 'Finance & Accounting',
+  'الموارد البشريه': 'Human Resources',
+  'الموارد البشرية': 'Human Resources',
+  'تكنولوجيا المعلومات': 'Information Technology',
+  'المشتريات والتسهيلات': 'Procurement & Facilities',
+  'الخزينه': 'Treasury',
+  'الخزينة': 'Treasury',
+  'قسم الخزينه': 'Treasury',
+  'قسم الخزينة': 'Treasury',
+  'العمليات': 'Operations',
+  'العمليات واداره الفروع': 'Operations & Branch Management',
+  'العمليات وإدارة الفروع': 'Operations & Branch Management',
+  'الشؤون القانونيه': 'Legal Affairs',
+  'الشؤون القانونية': 'Legal Affairs',
+  'الشؤون الاداريه': 'Administration',
+  'الشؤون الإدارية': 'Administration',
+  'الاداره العامه': 'General Management',
+  'الإدارة العامة': 'General Management',
+  'نظم المعلومات الاداريه': 'MIS',
+  'نظم المعلومات الإدارية': 'MIS',
+};
+
+function normalizeArDeptKey(s: string): string {
+  return String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ');
+}
 
 // Interfaces
 export interface DirectSupervisorRecord {
@@ -99,6 +150,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const [exceptions, setExceptions] = useState<AttendanceExceptionRecord[]>([]);
   const [hods, setHods] = useState<HODRecord[]>([]);
   const [mgs, setMgs] = useState<MGRecord[]>([]);
+  const [officialDepartments, setOfficialDepartments] = useState<any[]>([]);
 
   // Loading & Action States
   const [isLoading, setIsLoading] = useState(false);
@@ -188,11 +240,12 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [supRes, excRes, hodRes, mgRes] = await Promise.all([
+      const [supRes, excRes, hodRes, mgRes, deptRes] = await Promise.all([
         fetch('/api/direct-supervisors').catch(() => null),
         fetch('/api/attendance-exceptions').catch(() => null),
         fetch('/api/department-heads').catch(() => null),
-        fetch('/api/mgs').catch(() => null)
+        fetch('/api/mgs').catch(() => null),
+        fetch('/api/settings/departments').catch(() => null)
       ]);
 
       if (supRes && supRes.ok) {
@@ -210,6 +263,10 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       if (mgRes && mgRes.ok) {
         const mgData = await mgRes.json();
         setMgs(Array.isArray(mgData) ? mgData : []);
+      }
+      if (deptRes && deptRes.ok) {
+        const deptData = await deptRes.json();
+        setOfficialDepartments(Array.isArray(deptData) ? deptData : []);
       }
     } catch (e) {
       console.error('Error fetching data:', e);
@@ -580,17 +637,51 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     );
   }, [mgs, searchTerm]);
 
-  // All unique departments across employees + currently assigned to MGs
-  const allDepartments = useMemo(() => {
-    const set = new Set<string>();
-    employees.forEach(emp => {
-      const dep = String(emp.department || emp.department_en || emp.department_ar || '').trim();
-      if (dep) set.add(dep);
+  // Convert any Arabic/mixed department name to its clean English name for MGs screen
+  const toEnglishDepartment = (raw: string): string => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    // If already clean English (no Arabic chars), return as-is
+    if (!/[\u0600-\u06FF]/.test(trimmed)) return trimmed;
+
+    const normKey = normalizeArDeptKey(trimmed);
+    // 1. Check official departments registry from DB
+    const matched = officialDepartments.find(d => {
+      const kAr = normalizeArDeptKey(d.name_ar || d.name || '');
+      const kEn = normalizeArDeptKey(d.name_en || '');
+      return (kAr && kAr === normKey) || (kEn && kEn === normKey);
     });
-    mgs.forEach(m => (m.departments || []).forEach(d => d && set.add(d.trim())));
-    mgForm.departments.forEach(d => d && set.add(d.trim()));
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [employees, mgs, mgForm.departments]);
+    if (matched?.name_en && !/[\u0600-\u06FF]/.test(matched.name_en)) {
+      return String(matched.name_en).trim();
+    }
+
+    // 2. Check explicit Arabic -> English department map
+    if (EXTRA_DEPT_EN_MAP[trimmed]) return EXTRA_DEPT_EN_MAP[trimmed];
+    if (EXTRA_DEPT_EN_MAP[normKey]) return EXTRA_DEPT_EN_MAP[normKey];
+
+    // 3. Fallback to orgDictionary
+    const dictEn = getDepartmentName(trimmed, 'en');
+    if (dictEn && !/[\u0600-\u06FF]/.test(dictEn)) return dictEn.trim();
+    return trimmed;
+  };
+
+  // All unique English departments across official registry, employees, and MGs
+  const allDepartments = useMemo(() => {
+    const byLower = new Map<string, string>();
+    const addDept = (raw: any) => {
+      const en = toEnglishDepartment(String(raw || ''));
+      if (!en) return;
+      const key = en.toLowerCase();
+      if (!byLower.has(key)) byLower.set(key, en);
+    };
+
+    officialDepartments.forEach(d => addDept(d.name_en || d.name_ar || d.name));
+    employees.forEach(emp => addDept(emp.departmentEn || emp.department_en || emp.department || emp.department_ar));
+    mgs.forEach(m => (m.departments || []).forEach(d => addDept(d)));
+    mgForm.departments.forEach(d => addDept(d));
+
+    return Array.from(byLower.values()).sort((a, b) => a.localeCompare(b));
+  }, [officialDepartments, employees, mgs, mgForm.departments]);
 
   // Unique Offices for filtering
   const uniqueOffices = useMemo(() => {
@@ -1742,7 +1833,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                                 }`}
                               >
                                 <Building2 className="w-3 h-3 opacity-75" />
-                                <span>{dept}</span>
+                                <span>{toEnglishDepartment(dept)}</span>
                               </span>
                             ))}
                           </div>
