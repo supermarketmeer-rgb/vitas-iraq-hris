@@ -1316,8 +1316,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
           isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
         }`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-right rtl:text-right ltr:text-left text-xs sm:text-sm">
-              <thead className={`border-b font-bold ${
+            <table className="w-full text-right rtl:text-right ltr:text-left text-xs">
+              <thead className={`border-b font-bold whitespace-nowrap ${
                 isDark ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-slate-100 text-slate-800 border-slate-300'
               }`}>
                 <tr>
@@ -1437,8 +1437,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
           isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
         }`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-right rtl:text-right ltr:text-left text-xs sm:text-sm">
-              <thead className={`border-b font-bold ${
+            <table className="w-full text-right rtl:text-right ltr:text-left text-xs">
+              <thead className={`border-b font-bold whitespace-nowrap ${
                 isDark ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-slate-100 text-slate-800 border-slate-300'
               }`}>
                 <tr>
@@ -1545,24 +1545,24 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                           </span>
                         )}
                       </td>
-                      <td className={`py-3 px-3 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{exc.office_name || '—'}</td>
-                      <td className={`py-3 px-3 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{exc.job_title || '—'}</td>
-                      <td className="py-3 px-3">
-                        <div className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{exc.loan_officer_name || '—'}</div>
+                      <td className={`py-2.5 px-3 font-semibold whitespace-nowrap ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{exc.office_name || '—'}</td>
+                      <td className={`py-2.5 px-3 font-medium whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{exc.job_title || '—'}</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className={`font-bold text-xs ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{exc.loan_officer_name || '—'}</div>
                         {exc.name_en && <div className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{exc.name_en}</div>}
                       </td>
-                      <td className={`py-3 px-3 font-bold ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>{exc.arrival_time || '—'}</td>
-                      <td className={`py-3 px-3 max-w-[200px] truncate font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`} title={exc.reason}>
+                      <td className={`py-2.5 px-3 max-w-[180px] truncate font-semibold text-xs ${isDark ? 'text-amber-300' : 'text-amber-700'}`} title={exc.arrival_time}>{exc.arrival_time || '—'}</td>
+                      <td className={`py-2.5 px-3 max-w-[180px] truncate font-medium text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`} title={exc.reason}>
                         {exc.reason || '—'}
                       </td>
-                      <td className="py-3 px-3 max-w-[220px]">
-                        <span className={`px-2 py-1 rounded-lg text-[11px] font-semibold border block truncate ${
+                      <td className="py-2.5 px-3 max-w-[200px]">
+                        <span className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border block truncate ${
                           isDark ? 'bg-slate-800 text-teal-300 border-slate-700' : 'bg-teal-50 text-teal-800 border-teal-200'
                         }`} title={exc.timesheet_rule}>
                           {exc.timesheet_rule || '—'}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono font-bold text-xs text-slate-500">{exc.system_id || '—'}</td>
+                      <td className="py-2.5 px-3 max-w-[140px] truncate font-mono font-semibold text-[11px] text-slate-500" title={exc.system_id}>{exc.system_id || '—'}</td>
                       <td className="py-3 px-3 text-center">
                         <div className="flex items-center justify-center gap-2">
                           <button
@@ -1636,8 +1636,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
           isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
         }`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-right rtl:text-right ltr:text-left text-xs sm:text-sm">
-              <thead className={`border-b font-bold ${
+            <table className="w-full text-right rtl:text-right ltr:text-left text-xs">
+              <thead className={`border-b font-bold whitespace-nowrap ${
                 isDark ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-slate-100 text-slate-800 border-slate-300'
               }`}>
                 <tr>
@@ -1758,8 +1758,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
           isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
         }`}>
           <div className="overflow-x-auto">
-            <table className="w-full text-right rtl:text-right ltr:text-left text-xs sm:text-sm">
-              <thead className={`border-b font-bold ${
+            <table className="w-full text-right rtl:text-right ltr:text-left text-xs">
+              <thead className={`border-b font-bold whitespace-nowrap ${
                 isDark ? 'bg-slate-800 text-slate-200 border-slate-700' : 'bg-slate-100 text-slate-800 border-slate-300'
               }`}>
                 <tr>
