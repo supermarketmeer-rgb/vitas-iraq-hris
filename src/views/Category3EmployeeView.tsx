@@ -104,9 +104,15 @@ export const Category3EmployeeView: React.FC = () => {
     return role === 'Super Admin' || role === 'HR Manager' || username === 'admin' || username === 'hrmanager' || currentUser?.id === 1 || currentUser?.id === '1';
   }, [currentUser]);
 
-  // Active employees list: Super Admin/HR see all; Branch Manager, Supervisor and Employee see scopedEmployees
+  // Active Iraqi employees list (strictly excludes Lebanon regional office staff, who live in Regional Office - Lebanon)
+  const isLebanonStaff = (e: any): boolean => {
+    const loc = `${e?.branch || ''} ${e?.branchEn || ''} ${e?.location_ar || ''} ${e?.location_en || ''}`.toLowerCase();
+    return loc.includes('lebanon') || loc.includes('لبنان') || loc.includes('beirut') || loc.includes('بيروت');
+  };
+
   const activeEmployees = useMemo(() => {
-    return isSuperAdminOrHR ? employees : scopedEmployees;
+    const base = isSuperAdminOrHR ? employees : scopedEmployees;
+    return base.filter(e => !isLebanonStaff(e));
   }, [isSuperAdminOrHR, scopedEmployees, employees]);
 
   // Selected employee for profile view
