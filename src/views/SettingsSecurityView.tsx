@@ -241,14 +241,10 @@ export const SettingsSecurityView: React.FC = () => {
         name: p.name || p.name_ar || p.name_en || p.title || ''
       }));
       setPositions(normalizedPositions);
-      if (normalizedPositions.length > 0) {
-        try { localStorage.setItem('vitas_positions', JSON.stringify(normalizedPositions)); } catch {}
-      }
+      try { localStorage.setItem('vitas_positions', JSON.stringify(normalizedPositions)); } catch {}
       const validDepts = Array.isArray(departmentsData) ? departmentsData : [];
       setDepartments(validDepts);
-      if (validDepts.length > 0) {
-        try { localStorage.setItem('vitas_departments', JSON.stringify(validDepts)); } catch {}
-      }
+      try { localStorage.setItem('vitas_departments', JSON.stringify(validDepts)); } catch {}
       setContractTypes(Array.isArray(contractTypesData) ? contractTypesData : []);
       setStatusChanges(Array.isArray(statusChangesData) ? statusChangesData : []);
       setTrainings(Array.isArray(trainingsData) ? trainingsData : []);
@@ -650,18 +646,21 @@ export const SettingsSecurityView: React.FC = () => {
             return !aliasSet.has(k);
           }));
         } else if (tab === 'departments') {
-          const item = departments.find(x => String(x.id) === idStr);
+          const baseDepts = departments.length > 0 ? departments : deduplicatedDepartments;
+          const item = baseDepts.find(x => String(x.id) === idStr);
           const aliasSet = new Set();
           if (item) {
             if (item.name) aliasSet.add(item.name.trim().toLowerCase());
             if (item.name_ar) aliasSet.add(item.name_ar.trim().toLowerCase());
             if (item.name_en) aliasSet.add(item.name_en.trim().toLowerCase());
           }
-          setDepartments(prev => prev.filter(x => {
+          const nextDepts = baseDepts.filter(x => {
             if (String(x.id) === idStr) return false;
             const k = (x.name_ar || x.name || x.name_en || '').trim().toLowerCase();
             return !aliasSet.has(k);
-          }));
+          });
+          setDepartments(nextDepts);
+          try { localStorage.setItem('vitas_departments', JSON.stringify(nextDepts)); } catch {}
         } else if (tab === 'contract-types') {
           setContractTypes(prev => prev.filter(item => String(item.id) !== idStr));
         } else if (tab === 'status-changes') {
@@ -675,10 +674,10 @@ export const SettingsSecurityView: React.FC = () => {
             await api.deleteBranch(encodeURIComponent(idStr));
             break;
           case 'positions':
-            await api.deletePosition(idStr);
+            await api.deletePosition(encodeURIComponent(idStr));
             break;
           case 'departments':
-            await api.deleteDepartment(idStr);
+            await api.deleteDepartment(encodeURIComponent(idStr));
             break;
           case 'contract-types':
             await api.deleteContractType(idStr);

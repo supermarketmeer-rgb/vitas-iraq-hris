@@ -5168,35 +5168,7 @@ app.patch('/api/departments/:id/manager-location', async (req, res) => {
 // Settings - Departments CRUD
 app.get(['/api/settings/departments', '/api/departments'], async (req, res) => {
   try {
-    let results = await query('SELECT * FROM departments ORDER BY sort_order ASC, name_ar ASC, id ASC');
-    
-    // Auto-seed default corporate departments if table is empty
-    if (!results || results.length === 0) {
-      const defaultDepartments = [
-        { name_ar: 'قسم الائتمان', name_en: 'Credit Department', sort: 1 },
-        { name_ar: 'المالية والمحاسبة', name_en: 'Finance & Accounting', sort: 2 },
-        { name_ar: 'قسم الخزينة', name_en: 'Treasury Department', sort: 3 },
-        { name_ar: 'الموارد البشرية', name_en: 'Human Resources', sort: 4 },
-        { name_ar: 'تكنولوجيا المعلومات', name_en: 'Information Technology', sort: 5 },
-        { name_ar: 'نظم المعلومات الإدارية (MIS)', name_en: 'Management Information Systems (MIS)', sort: 6 },
-        { name_ar: 'الاستحصال والتحصيل', name_en: 'Collection & Recovery', sort: 7 },
-        { name_ar: 'قسم الامتثال', name_en: 'Compliance Department', sort: 8 },
-        { name_ar: 'المخاطر والامتثال', name_en: 'Risk & Compliance', sort: 9 },
-        { name_ar: 'التدقيق الداخلي', name_en: 'Internal Audit', sort: 10 },
-        { name_ar: 'المشتريات والتسهيلات', name_en: 'Procurement & Facilities', sort: 11 },
-        { name_ar: 'التسويق والعلاقات العامة', name_en: 'Marketing & PR', sort: 12 },
-        { name_ar: 'العمليات وإدارة الفروع', name_en: 'Operations & Branch Management', sort: 13 },
-        { name_ar: 'قسم الأمن', name_en: 'Security Department', sort: 14 }
-      ];
-
-      for (const d of defaultDepartments) {
-        await query(
-          'INSERT INTO departments (name_en, name_ar, name, status, sort_order) VALUES (?, ?, ?, ?, ?)',
-          [d.name_en, d.name_ar, d.name_ar, 'Active', d.sort]
-        ).catch(() => {});
-      }
-      results = await query('SELECT * FROM departments ORDER BY sort_order ASC, name_ar ASC, id ASC');
-    }
+    const results = await query('SELECT * FROM departments ORDER BY sort_order ASC, name_ar ASC, id ASC');
 
     const employees = await query('SELECT id, department, branch, status FROM employees').catch(() => []);
     const branches = await query('SELECT id, name, name_ar, name_en, status FROM branches').catch(() => []);
@@ -5355,26 +5327,65 @@ app.put(['/api/settings/departments/:id', '/api/departments/:id'], async (req, r
 
 app.delete(['/api/settings/departments/:id', '/api/departments/:id'], async (req, res) => {
   try {
-    const { id } = req.params;
-    const deptRows = await query('SELECT id, name, name_ar, name_en FROM departments WHERE id = ? OR name = ? OR name_ar = ? OR name_en = ?', [id, id, id, id]).catch(() => []);
+    const id = decodeURIComponent(String(req.params.id || '')).trim();
+    const cleanDept = (s) => String(s || '').trim().replace(/^(قسم|دائرة|إدارة)\s+/, '').trim().toLowerCase();
+
+    const allDepts = await query('SELECT id, name, name_ar, name_en FROM departments').catch(() => []);
+    const targetRows = (allDepts || []).filter(d =>
+      String(d.id) === id ||
+      String(d.name || '').trim().toLowerCase() === id.toLowerCase() ||
+      String(d.name_ar || '').trim().toLowerCase() === id.toLowerCase() ||
+      String(d.name_en || '').trim().toLowerCase() === id.toLowerCase()
+    );
+
+    const targetNormKeys = new Set();
     const names = [id];
-    deptRows.forEach(d => {
-      if (d.id) names.push(String(d.id));
-      if (d.name) names.push(d.name);
-      if (d.name_ar) names.push(d.name_ar);
-      if (d.name_en) names.push(d.name_en);
+    const idsToDelete = new Set();
+
+    targetRows.forEach(d => {
+      if (d.id != null) idsToDelete.add(d.id);
+      if (d.name) { names.push(d.name); targetNormKeys.add(cleanDept(d.name)); }
+      if (d.name_ar) { names.push(d.name_ar); targetNormKeys.add(cleanDept(d.name_ar)); }
+      if (d.name_en) { names.push(d.name_en); targetNormKeys.add(cleanDept(d.name_en)); }
     });
+
+    // Also include any hidden duplicate rows that share the same normalized name key
+    if (targetNormKeys.size > 0) {
+      for (const d of (allDepts || [])) {
+        const keys = [cleanDept(d.name), cleanDept(d.name_ar), cleanDept(d.name_en)].filter(Boolean);
+        if (keys.some(k => targetNormKeys.has(k))) {
+          if (d.id != null) idsToDelete.add(d.id);
+          if (d.name) names.push(d.name);
+          if (d.name_ar) names.push(d.name_ar);
+          if (d.name_en) names.push(d.name_en);
+        }
+      }
+    }
+
+    const uniqueIds = [...idsToDelete];
     const uniqueNames = [...new Set(names.filter(Boolean))];
-    const placeholders = uniqueNames.map(() => '?').join(',');
 
-    await query(`DELETE FROM departments WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]);
-    executeCloudQuery(`DELETE FROM departments WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => {});
+    if (uniqueIds.length > 0) {
+      const idPh = uniqueIds.map(() => '?').join(',');
+      await query(`DELETE FROM departments WHERE id IN (${idPh})`, uniqueIds);
+      executeCloudQuery(`DELETE FROM departments WHERE id IN (${idPh})`, uniqueIds).catch(() => {});
+    }
 
-    await query(`UPDATE employees SET department = NULL WHERE department IN (${placeholders})`, uniqueNames).catch(() => {});
+    if (uniqueNames.length > 0) {
+      const placeholders = uniqueNames.map(() => '?').join(',');
+      await query(
+        `DELETE FROM departments WHERE name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
+        [...uniqueNames, ...uniqueNames, ...uniqueNames]
+      ).catch(() => {});
+      executeCloudQuery(
+        `DELETE FROM departments WHERE name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
+        [...uniqueNames, ...uniqueNames, ...uniqueNames]
+      ).catch(() => {});
 
-    res.json({ success: true, id });
+      await query(`UPDATE employees SET department = NULL WHERE department IN (${placeholders})`, uniqueNames).catch(() => {});
+    }
+
+    res.json({ success: true, id, deletedIds: uniqueIds });
   } catch (err) {
     console.error('Error in DELETE /api/settings/departments:', err);
     res.status(500).json({ error: err.message });
