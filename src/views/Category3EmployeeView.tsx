@@ -1603,17 +1603,26 @@ export const Category3EmployeeView: React.FC = () => {
     setShowBranchModal(true);
   };
 
+  const normalizeBranchText = (s: any): string =>
+    String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ');
+
   const getBranchAssignedCount = (branch: any): number => {
     if (!branch) return 0;
-    const aliases = [branch.name, branch.name_ar, branch.name_en]
-      .map((s: any) => String(s || '').trim().toLowerCase())
+    const aliases = [branch.name, branch.name_ar, branch.name_en, branch.governorate_ar, branch.governorate_en]
+      .map(normalizeBranchText)
       .filter(Boolean);
     if (aliases.length === 0) return 0;
-    return employees.filter((e: any) => {
+    return activeEmployees.filter((e: any) => {
       const empBranches = [e.branch, e.branchEn, e.location_ar, e.location_en]
-        .map((s: any) => String(s || '').trim().toLowerCase())
+        .map(normalizeBranchText)
         .filter(Boolean);
-      return empBranches.some((eb: string) => aliases.some((al: string) => eb === al || eb.includes(al)));
+      return empBranches.some((eb: string) => aliases.some((al: string) => eb === al || eb.includes(al) || al.includes(eb)));
     }).length;
   };
 
@@ -5905,7 +5914,7 @@ export const Category3EmployeeView: React.FC = () => {
                   {filteredBranches.map((branch, idx) => {
                     const bName = language === 'ar' ? (branch.name || branch.name_ar || branch.name_en) : (branch.name_en || branch.name || branch.name_ar);
                     const subName = language === 'ar' ? (branch.name_en || '') : (branch.name_ar || branch.name || '');
-                    const assignedCount = employees.filter(e => e.branch && (e.branch.includes(branch.name || '') || e.branch.includes(branch.name_en || '') || e.branch.includes(branch.name_ar || ''))).length;
+                    const assignedCount = getBranchAssignedCount(branch);
                     return (
                       <tr
                         key={branch.id}
