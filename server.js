@@ -5554,7 +5554,19 @@ app.get('/api/settings/contract-types', async (req, res) => {
       FROM contract_types ct
       ORDER BY clause_count DESC, ct.sort_order ASC, ct.id DESC
     `);
-    res.json(results);
+    // Deduplicate by normalized name_en / name_ar, keeping the best populated row (highest clause_count)
+    const seen = new Set();
+    const uniqueTypes = [];
+    for (const ct of (results || [])) {
+      const keyEn = String(ct.name_en || '').trim().toLowerCase();
+      const keyAr = String(ct.name_ar || '').trim().toLowerCase();
+      const dedupKey = keyEn || keyAr;
+      if (!dedupKey || seen.has(dedupKey) || (keyAr && seen.has(keyAr))) continue;
+      if (keyEn) seen.add(keyEn);
+      if (keyAr) seen.add(keyAr);
+      uniqueTypes.push(ct);
+    }
+    res.json(uniqueTypes);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
