@@ -686,8 +686,16 @@ export const Category5PayrollView: React.FC = () => {
     // Exchange rate for payroll calculations and policy allowances
     const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
 
-    // Remove duplicates based on employee ID to prevent duplicate payroll entries
+    // Include only employees whose Employee Status is Active (even if they have an Exit Date).
+    // Employees disappear from Payroll only when their status is changed away from Active.
+    const isPayrollStatusActive = (emp: any): boolean => {
+      const st = String(emp.status || 'Active').trim().toLowerCase();
+      return st === '' || st === 'active' || st === 'نشط' || st === 'فعال';
+    };
+
+    // Remove duplicates based on employee ID and keep only Active-status employees
     const uniqueEmployees = employees.filter((emp, index, self) =>
+      isPayrollStatusActive(emp) &&
       index === self.findIndex(e => String(e.id) === String(emp.id))
     );
     
