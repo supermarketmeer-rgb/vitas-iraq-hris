@@ -149,15 +149,41 @@ export const normalizeEmpCode = (val: any): string => {
 
 export const matchesEmp = (recordEmpId: any, targetEmp: any): boolean => {
   if (!recordEmpId || !targetEmp) return false;
-  const targetCode = normalizeEmpCode(targetEmp.employeeId || targetEmp.badgeNo || targetEmp.badge_no || targetEmp.id || '');
-  const targetNum = String(targetEmp.id || '').trim();
   const recCode = normalizeEmpCode(recordEmpId);
+  if (!recCode) return false;
 
-  return recCode === targetCode ||
-    recCode === `VIT-${targetNum.padStart(4, '0')}` ||
-    recCode === targetNum ||
-    (recCode && targetCode.includes(recCode)) ||
-    (recCode && recCode.includes(targetCode));
+  const candidates = new Set<string>();
+  const addCand = (v: any) => {
+    const n = normalizeEmpCode(v);
+    if (n) candidates.add(n);
+  };
+  addCand(targetEmp.employeeId);
+  addCand(targetEmp.employee_id);
+  addCand(targetEmp.badgeNo);
+  addCand(targetEmp.badge_no);
+  addCand(targetEmp.id);
+  const targetNum = String(targetEmp.id || '').trim();
+  if (targetNum) candidates.add(`VIT-${targetNum.padStart(4, '0')}`);
+
+  return candidates.has(recCode);
+};
+
+export const syncStatusChangesFromServer = async (): Promise<StatusChangeRecord[] | null> => {
+  try {
+    const settings = await api.getAppSettings();
+    if (Array.isArray(settings)) {
+      const found = settings.find((s: any) => s && s.setting_key === STORAGE_KEY_STATUS);
+      if (found && found.setting_value) {
+        const parsed = JSON.parse(found.setting_value);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          try { localStorage.setItem(STORAGE_KEY_STATUS, JSON.stringify(parsed)); } catch {}
+          window.dispatchEvent(new CustomEvent('vitas_status_changes_updated', { detail: parsed }));
+          return parsed;
+        }
+      }
+    }
+  } catch (e) {}
+  return null;
 };
 
 // ======================== STATUS CHANGES ========================
@@ -180,7 +206,13 @@ export const getStatusChangesList = (): StatusChangeRecord[] => {
 export const getEmployeeStatusChanges = (employee: any): StatusChangeRecord[] => {
   if (!employee) return [];
   const all = getStatusChangesList();
-  const matched = all.filter(sc => matchesEmp(sc.employee_id, employee) || (sc.employee_name && (sc.employee_name === employee.fullName || sc.employee_name === employee.fullNameEn)));
+  const empNameAr = String(employee.fullName || employee.full_name_ar || '').trim().toLowerCase();
+  const empNameEn = String(employee.fullNameEn || employee.full_name_en || '').trim().toLowerCase();
+  const matched = all.filter(sc => {
+    if (matchesEmp(sc.employee_id, employee)) return true;
+    const scName = String(sc.employee_name || '').trim().toLowerCase();
+    return Boolean(scName && ((empNameAr && scName === empNameAr) || (empNameEn && scName === empNameEn)));
+  });
 
   // If no records found for this employee, synthesize their first position + current position baseline
   if (matched.length === 0) {
@@ -240,6 +272,25 @@ export const saveStatusChangeRecord = (record: StatusChangeRecord): StatusChange
   persistToServer(STORAGE_KEY_STATUS, updated);
   window.dispatchEvent(new CustomEvent('vitas_status_changes_updated', { detail: updated }));
   return updated;
+};
+
+export const saveStatusChangeBatch = (records: StatusChangeRecord[]): StatusChangeRecord[] => {
+  const existing = getStatusChangesList();
+  const keyOf = (r: StatusChangeRecord) =>
+    `${normalizeEmpCode(r.employee_id)}|${String(r.start_date || '').trim()}|${String(r.position || '').trim().toLowerCase()}|${String(r.end_date || '').trim()}`;
+  const seen = new Set(existing.map(keyOf));
+  const merged = [...existing];
+  for (const r of records) {
+    const k = keyOf(r);
+    if (!seen.has(k)) {
+      seen.add(k);
+      merged.push(r);
+    }
+  }
+  localStorage.setItem(STORAGE_KEY_STATUS, JSON.stringify(merged));
+  persistToServer(STORAGE_KEY_STATUS, merged);
+  window.dispatchEvent(new CustomEvent('vitas_status_changes_updated', { detail: merged }));
+  return merged;
 };
 
 export const deleteStatusChangeRecord = (id: string | number): StatusChangeRecord[] => {

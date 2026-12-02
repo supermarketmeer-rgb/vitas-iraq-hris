@@ -7,7 +7,9 @@ import {
   getStatusChangesList,
   getEmployeeStatusChanges,
   saveStatusChangeRecord,
-  deleteStatusChangeRecord
+  saveStatusChangeBatch,
+  deleteStatusChangeRecord,
+  syncStatusChangesFromServer
 } from '../utils/statusTrainingWarningHelper';
 
 interface StatusChangeTableProps {
@@ -55,6 +57,7 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
 
   useEffect(() => {
     loadData();
+    syncStatusChangesFromServer().then(() => loadData()).catch(() => {});
     const handleUpdate = () => loadData();
     window.addEventListener('vitas_status_changes_updated', handleUpdate);
     return () => window.removeEventListener('vitas_status_changes_updated', handleUpdate);
@@ -191,17 +194,18 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
         const ws = wb.Sheets[wb.SheetNames[0]];
         const json = XLSX.utils.sheet_to_json(ws) as any[];
 
+        const batch: StatusChangeRecord[] = [];
         json.forEach((row, idx) => {
-          const empId = row['Employee ID'] || row['employee_id'] || row['الرقم الوظيفي'] || '';
-          const empName = row['Employee Name'] || row['employee_name'] || row['اسم الموظف'] || '';
-          const sDate = row['Start Date'] || row['start_date'] || row['تاريخ البدء'] || '';
-          const pos = row['Position'] || row['position'] || row['المسمى الوظيفي'] || '';
+          const empId = String(row['Employee ID'] || row['employee_id'] || row['الرقم الوظيفي'] || '').trim();
+          const empName = String(row['Employee Name'] || row['employee_name'] || row['اسم الموظف'] || '').trim();
+          const sDate = String(row['Start Date'] || row['start_date'] || row['تاريخ البدء'] || '').trim();
+          const pos = String(row['Position'] || row['position'] || row['المسمى الوظيفي'] || '').trim();
           const sal = row['Basic Salary'] || row['basic_salary'] || row['الراتب الأساسي'] || 0;
-          const eDate = row['End Date'] || row['end_date'] || row['تاريخ الانتهاء'] || '';
-          const notes = row['Notes'] || row['notes'] || '';
+          const eDate = String(row['End Date'] || row['end_date'] || row['تاريخ الانتهاء'] || '').trim();
+          const notes = String(row['Notes'] || row['notes'] || '').trim();
 
-          if (sDate && pos) {
-            saveStatusChangeRecord({
+          if (pos && (empId || empName)) {
+            batch.push({
               id: `sc-import-${Date.now()}-${idx}`,
               employee_id: empId,
               employee_name: empName,
@@ -213,6 +217,9 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
             });
           }
         });
+        if (batch.length > 0) {
+          saveStatusChangeBatch(batch);
+        }
         alert(isAr ? 'تم استيراد سجلات تغيير الحالة بنجاح' : 'Status changes imported successfully');
       } catch (err) {
         console.error(err);
