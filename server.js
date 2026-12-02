@@ -1610,9 +1610,12 @@ const loadEmployeeColumns = async () => {
     await query("ALTER TABLE employees ADD COLUMN waid VARCHAR(50) NULL AFTER badge_no").catch(() => {});
     
     // Ensure all report-specific columns exist
+    await query("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => {});
+    await query("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN management_tier VARCHAR(50) DEFAULT 'Non Management'").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN branch_vs_mo VARCHAR(20) DEFAULT 'Branch'").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN perf_rating DECIMAL(3,1) DEFAULT NULL").catch(() => {});
+    await query("ALTER TABLE employees ADD COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
+    await query("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN admin_line VARCHAR(100) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN position_level_1 VARCHAR(100) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN position_level_2 VARCHAR(100) DEFAULT NULL").catch(() => {});
@@ -1621,6 +1624,9 @@ const loadEmployeeColumns = async () => {
     await query("ALTER TABLE employees ADD COLUMN termination_reason VARCHAR(255) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => {});
     await query("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => {});
+    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => {});
+    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => {});
     executeCloudQuery("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => {});
     executeCloudQuery("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => {});
 
@@ -1838,6 +1844,17 @@ const formatDateStr = (val) => {
   return str;
 };
 
+const normalizeEmployeeStatus = (val) => {
+  const s = String(val || '').trim().toLowerCase();
+  if (!s || s === 'active' || s === 'نشط' || s === 'فعال') return 'Active';
+  if (s === 'on leave' || s === 'في إجازة' || s === 'في اجازة') return 'On Leave';
+  if (s === 'onboarding' || s === 'تحت التعيين') return 'Onboarding';
+  if (s.includes('terminat') || s.includes('inact') || s.includes('resign') || s.includes('غير نشط') || s.includes('مستقيل') || s.includes('منته')) {
+    return 'Terminated';
+  }
+  return 'Active';
+};
+
 const formatEmployeeRow = (row) => {
   let childrenList = [];
   try {
@@ -1873,7 +1890,11 @@ const formatEmployeeRow = (row) => {
                    row.marital_status === 'divorced' ? 'مطلق' : 
                    row.marital_status === 'widow' ? 'أرمل' : 'غير محدد',
     nationality: row.nationality || 'عراقي',
+    secondCitizenship: row.second_citizenship || '',
+    second_citizenship: row.second_citizenship || '',
     department: row.department || 'غير محدد',
+    departmentEn: row.department_en || '',
+    department_en: row.department_en || '',
     jobTitle: row.position_ar || row.position || 'غير محدد',
     jobTitleEn: row.position_en || row.position || 'N/A',
     position: row.position_ar || row.position || 'غير محدد',
@@ -1927,9 +1948,23 @@ const formatEmployeeRow = (row) => {
     is_ss_tax_exempt: row.is_ss_tax_exempt,
     ssTaxExemptionReason: row.ss_tax_exemption_reason || '',
     ss_tax_exemption_reason: row.ss_tax_exemption_reason || '',
-    status: row.status === 'Active' || row.status === 'active' ? 'Active' : 
-           row.status === 'Inactive' || row.status === 'inactive' ? 'On Leave' : 
-           row.status === 'Onboarding' || row.status === 'onboarding' ? 'Onboarding' : 'Active',
+    managementTier: row.management_tier || 'Non Management',
+    management_tier: row.management_tier || 'Non Management',
+    branchVsMo: row.branch_vs_mo || 'Branch',
+    branch_vs_mo: row.branch_vs_mo || 'Branch',
+    perfRating: (row.perf_rating !== null && row.perf_rating !== undefined && row.perf_rating !== '') ? Number(row.perf_rating) : '',
+    perf_rating: (row.perf_rating !== null && row.perf_rating !== undefined && row.perf_rating !== '') ? Number(row.perf_rating) : null,
+    adminLine: row.admin_line || '',
+    admin_line: row.admin_line || '',
+    positionLevel1: row.position_level_1 || '',
+    position_level_1: row.position_level_1 || '',
+    positionLevel2: row.position_level_2 || '',
+    position_level_2: row.position_level_2 || '',
+    microfinPosition: row.microfin_position || '',
+    microfin_position: row.microfin_position || '',
+    terminationReason: row.termination_reason || '',
+    termination_reason: row.termination_reason || '',
+    status: normalizeEmployeeStatus(row.status),
     joinDate: formatDateStr(row.original_start_date || row.contract_original_start || row.contract_start_date)
   };
 };
@@ -2167,9 +2202,7 @@ function buildEmployeeCandidateData(data, sMap = {}) {
   const trainingsRecord = typeof data.employeeTrainings === 'object' && data.employeeTrainings ? JSON.stringify(data.employeeTrainings) : (data.trainingsRecord || data.trainings_record || data.trainings_json || null);
   const warningsRecord = data.warningsRecord || data.warnings_record || data.warnings_json || null;
 
-  const statusVal = data.status === 'Active' || data.status === 'active' ? 'active' :
-                   data.status === 'On Leave' || data.status === 'inactive' ? 'inactive' :
-                   data.status === 'Onboarding' || data.status === 'onboarding' ? 'onboarding' : 'active';
+  const statusVal = normalizeEmployeeStatus(data.status);
 
   const candidateData = {
     employee_id: employeeId,
@@ -2232,7 +2265,7 @@ function buildEmployeeCandidateData(data, sMap = {}) {
     warnings_record: warningsRecord,
     management_tier: data.management_tier || data.managementTier || data.tier || 'Non Management',
     branch_vs_mo: data.branch_vs_mo || data.branchVsMo || data.branchVsMO || (branch && (branch.toLowerCase().includes('main') || branch.toLowerCase().includes('hq') || branch.includes('العامة')) ? 'Main Office' : 'Branch'),
-    perf_rating: data.perf_rating !== undefined && data.perf_rating !== null && data.perf_rating !== '' ? Number(data.perf_rating || data.perfRating) : null,
+    perf_rating: (() => { const v = data.perf_rating !== undefined ? data.perf_rating : data.perfRating; return (v !== undefined && v !== null && String(v).trim() !== '' && !isNaN(Number(v))) ? Number(v) : null; })(),
     admin_line: data.admin_line || data.adminLine || null,
     position_level_1: data.position_level_1 || data.positionLevel1 || data.position1 || null,
     position_level_2: data.position_level_2 || data.positionLevel2 || data.position2 || null,
@@ -2409,9 +2442,7 @@ app.post('/api/employees', async (req, res) => {
     const trainingsRecord = typeof data.employeeTrainings === 'object' && data.employeeTrainings ? JSON.stringify(data.employeeTrainings) : (data.trainingsRecord || data.trainings_record || data.trainings_json || null);
     const warningsRecord = data.warningsRecord || data.warnings_record || data.warnings_json || null;
 
-    const statusVal = data.status === 'Active' || data.status === 'active' ? 'active' :
-                     data.status === 'On Leave' || data.status === 'inactive' ? 'inactive' :
-                     data.status === 'Onboarding' || data.status === 'onboarding' ? 'onboarding' : 'active';
+    const statusVal = normalizeEmployeeStatus(data.status);
 
     // Candidate fields mapping
     const candidateData = {
@@ -2473,7 +2504,7 @@ app.post('/api/employees', async (req, res) => {
       warnings_record: warningsRecord,
       management_tier: data.management_tier || data.managementTier || data.tier || 'Non Management',
       branch_vs_mo: data.branch_vs_mo || data.branchVsMo || data.branchVsMO || (branch && (branch.toLowerCase().includes('main') || branch.toLowerCase().includes('hq') || branch.includes('العامة')) ? 'Main Office' : 'Branch'),
-      perf_rating: data.perf_rating !== undefined && data.perf_rating !== null && data.perf_rating !== '' ? Number(data.perf_rating || data.perfRating) : null,
+      perf_rating: (() => { const v = data.perf_rating !== undefined ? data.perf_rating : data.perfRating; return (v !== undefined && v !== null && String(v).trim() !== '' && !isNaN(Number(v))) ? Number(v) : null; })(),
       admin_line: data.admin_line || data.adminLine || null,
       position_level_1: data.position_level_1 || data.positionLevel1 || data.position1 || null,
       position_level_2: data.position_level_2 || data.positionLevel2 || data.position2 || null,
