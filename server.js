@@ -2467,6 +2467,7 @@ app.post('/api/employees', async (req, res) => {
       marital_status: maritalVal,
       nationality: nationality,
       department: department,
+      department_en: data.departmentEn || data.department_en || null,
       position: positionAr,
       position_ar: positionAr,
       position_en: positionEn,
