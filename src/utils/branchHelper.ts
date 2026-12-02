@@ -461,17 +461,22 @@ export function filterEmployeesForUser(employees: any[], user?: any, role?: stri
     return employees;
   }
 
-  // 2b. Data Entry & HR Officer bypass (need company-wide access to enter/edit employee data)
+  // 2b. Data Entry, HR Officer & HR Management Staff bypass (need company-wide access to manage/enter employee data)
   if (
     currentRole === 'Data Entry' ||
     currentRole === 'HR Officer' ||
     currentRole === 'HR Staff' ||
+    currentRole.includes('مدخل بيانات') ||
+    currentRole.includes('الموارد البشرية') ||
+    currentRole.includes('التوظيف') ||
     jobTitleStr.includes('data entry') ||
     jobTitleStr.includes('مدخل بيانات') ||
     jobTitleStr.includes('hr officer') ||
     jobTitleStr.includes('ضابط موارد') ||
     jobTitleStr.includes('موظف موارد بشرية') ||
+    jobTitleStr.includes('التوظيف') ||
     jobTitleStr.includes('hr-') ||
+    (!isBranchManager(user, role) && (user?.can_manage_employees === 1 || user?.can_manage_employees === true)) ||
     // HR Officer role pattern: "HR Officer-HR-N"
     /^hr officer/i.test(String(user?.job_title || user?.jobTitle || ''))
   ) {

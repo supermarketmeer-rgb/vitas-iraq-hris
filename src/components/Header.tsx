@@ -10,6 +10,8 @@ import { api } from '../api/client';
 import { SystemHelpGuideModal } from './SystemHelpGuideModal';
 import {
   getEmployeeLocalizedName,
+  getLocalizedJobTitle,
+  transliterateArabicNameToEnglish,
   localizeNotificationTitle,
   localizeNotificationMessage,
   localizeTimestamp
@@ -266,6 +268,14 @@ export const Header: React.FC = () => {
       r.toLowerCase().includes('hr officer')
     ) {
       return lang === 'en' ? 'HR Officer' : 'مسؤول موارد بشرية';
+    }
+    if (
+      r === 'مدير التوظيف والتدريب' ||
+      r.includes('التوظيف والتدريب') ||
+      r.toLowerCase().includes('recruitment & training') ||
+      r.toLowerCase().includes('recruiting & training')
+    ) {
+      return lang === 'en' ? 'Recruitment & Training Manager' : 'مدير التوظيف والتدريب';
     }
     // If English requested and string still contains Arabic, translate via job titles dict or transliteration
     if (lang === 'en' && /[\u0600-\u06FF]/.test(r)) {
