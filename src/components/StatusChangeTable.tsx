@@ -20,6 +20,25 @@ interface StatusChangeTableProps {
   isCompact?: boolean;
 }
 
+const formatStatusDate = (val: any): string => {
+  if (val === null || val === undefined) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  if (!str) return '';
+  if (str.toLowerCase().includes('present') || str.includes('الحالي')) return str;
+  if (/^\d{5}(\.\d+)?$/.test(str)) {
+    const num = Number(str);
+    if (num >= 20000 && num <= 80000) {
+      const d = new Date(Math.round((num - 25569) * 86400 * 1000));
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    }
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  return str;
+};
+
 export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
   employee,
   employees = [],
@@ -92,10 +111,10 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
     setEditingRecord(rec);
     setFormEmployeeId(rec.employee_id);
     setFormEmployeeName(rec.employee_name);
-    setFormStartDate(rec.start_date);
+    setFormStartDate(formatStatusDate(rec.start_date));
     setFormPosition(rec.position);
     setFormSalary(rec.basic_salary);
-    setFormEndDate(rec.end_date);
+    setFormEndDate(formatStatusDate(rec.end_date));
     setFormNotes(rec.notes || '');
     setShowModal(true);
   };
@@ -166,10 +185,10 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
     const exportData = records.map(r => ({
       'Employee ID': r.employee_id,
       'Employee Name': r.employee_name,
-      'Start Date': r.start_date,
+      'Start Date': formatStatusDate(r.start_date),
       'Position': r.position,
       'Basic Salary': r.basic_salary,
-      'End Date': r.end_date,
+      'End Date': formatStatusDate(r.end_date),
       'Notes': r.notes || ''
     }));
     await exportFormattedExcelFromJson(
@@ -198,10 +217,10 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
         json.forEach((row, idx) => {
           const empId = String(row['Employee ID'] || row['employee_id'] || row['الرقم الوظيفي'] || '').trim();
           const empName = String(row['Employee Name'] || row['employee_name'] || row['اسم الموظف'] || '').trim();
-          const sDate = String(row['Start Date'] || row['start_date'] || row['تاريخ البدء'] || '').trim();
+          const sDate = formatStatusDate(row['Start Date'] || row['start_date'] || row['تاريخ البدء'] || '');
           const pos = String(row['Position'] || row['position'] || row['المسمى الوظيفي'] || '').trim();
           const sal = row['Basic Salary'] || row['basic_salary'] || row['الراتب الأساسي'] || 0;
-          const eDate = String(row['End Date'] || row['end_date'] || row['تاريخ الانتهاء'] || '').trim();
+          const eDate = formatStatusDate(row['End Date'] || row['end_date'] || row['تاريخ الانتهاء'] || '');
           const notes = String(row['Notes'] || row['notes'] || '').trim();
 
           if (pos && (empId || empName)) {
@@ -353,7 +372,7 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
                       </td>
                     )}
                     <td className="py-2 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 text-start">
-                      {rec.start_date}
+                      {formatStatusDate(rec.start_date) || '-'}
                       {index === 0 && (
                         <span className="ms-1.5 px-1.5 py-0.2 rounded text-[9px] bg-blue-500/20 text-blue-400 border border-blue-500/30">
                           {isAr ? 'أول وظيفة' : '1st Position'}
@@ -373,7 +392,7 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
                         </span>
                       ) : (
                         <span className="font-mono text-slate-500 dark:text-slate-400">
-                          {rec.end_date}
+                          {formatStatusDate(rec.end_date)}
                         </span>
                       )}
                     </td>
@@ -390,10 +409,16 @@ export const StatusChangeTable: React.FC<StatusChangeTableProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDelete(rec.id)}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-red-600 dark:text-rose-400 hover:bg-red-500/10 cursor-pointer"
+                          style={{ color: isDark ? '#fb7185' : '#dc2626', WebkitTextFillColor: isDark ? '#fb7185' : '#dc2626' }}
                           title={isAr ? 'حذف' : 'Delete'}
                         >
-                          <span className="material-symbols-outlined text-sm">delete</span>
+                          <span
+                            className="material-symbols-outlined text-sm"
+                            style={{ color: isDark ? '#fb7185' : '#dc2626', WebkitTextFillColor: isDark ? '#fb7185' : '#dc2626' }}
+                          >
+                            delete
+                          </span>
                         </button>
                       </div>
                     </td>
