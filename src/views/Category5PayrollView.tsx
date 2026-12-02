@@ -686,11 +686,11 @@ export const Category5PayrollView: React.FC = () => {
     // Exchange rate for payroll calculations and policy allowances
     const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
 
-    // Include only employees whose Employee Status is Active (even if they have an Exit Date).
-    // Employees disappear from Payroll only when their status is changed away from Active.
+    // Include employees whose Employee Status is Active or On Leave (even if they have an Exit Date).
+    // Employees disappear from Payroll only when their status is changed to Terminated / Inactive / Resigned, etc.
     const isPayrollStatusActive = (emp: any): boolean => {
       const st = String(emp.status || 'Active').trim().toLowerCase();
-      return st === '' || st === 'active' || st === 'نشط' || st === 'فعال';
+      return st === '' || st === 'active' || st === 'نشط' || st === 'فعال' || st === 'on leave' || st === 'في إجازة';
     };
 
     // Remove duplicates based on employee ID and keep only Active-status employees
