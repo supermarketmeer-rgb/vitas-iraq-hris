@@ -4102,12 +4102,12 @@ export const Category3EmployeeView: React.FC = () => {
                     <label className="block text-black font-semibold text-[11px] mb-1">{t('تقييم الأداء الأخير (Perf Rating)', 'Last Review Perf Rating')}</label>
                     <input
                       type="number"
-                      step="0.1"
-                      min="1"
+                      step="0.01"
+                      min="0"
                       max="100"
                       value={perfRating}
                       onChange={e => setPerfRating(e.target.value)}
-                      placeholder={t('مثال: 85% أو 4.5 من 5', 'e.g. 85 or 4.5 out of 5')}
+                      placeholder={t('مثال: 79.38', 'e.g. 79.38')}
                       className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500 font-mono"
                     />
                   </div>
