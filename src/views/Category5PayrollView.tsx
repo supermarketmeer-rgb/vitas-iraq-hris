@@ -693,9 +693,27 @@ export const Category5PayrollView: React.FC = () => {
       return st === '' || st === 'active' || st === 'نشط' || st === 'فعال' || st === 'on leave' || st === 'في إجازة';
     };
 
-    // Remove duplicates based on employee ID and keep only Active-status employees
+    // Consultants (مستشار / Consultant) remain in Employee Directory but are excluded from Payroll
+    const isConsultantEmployee = (emp: any): boolean => {
+      const titles = [
+        emp.jobTitle,
+        emp.jobTitleEn,
+        emp.position,
+        emp.position_ar,
+        emp.position_en,
+        emp.microfinPosition,
+        emp.microfin_position
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return titles.includes('consultant') || titles.includes('مستشار');
+    };
+
+    // Remove duplicates based on employee ID, keep only Active/On Leave non-consultant employees
     const uniqueEmployees = employees.filter((emp, index, self) =>
       isPayrollStatusActive(emp) &&
+      !isConsultantEmployee(emp) &&
       index === self.findIndex(e => String(e.id) === String(emp.id))
     );
     
