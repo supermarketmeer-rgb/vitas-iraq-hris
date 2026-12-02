@@ -181,8 +181,8 @@ export const Login: React.FC = () => {
         }
       } catch (authErr: any) {
         // If the user is a preset manager, branch manager, or employee, allow falling through to local handlers
+        // NOTE: Never bypass backend rejection for 'admin' — admin password must strictly match the DB password.
         const isPresetOrEmployee = 
-          cleanUser === 'admin' ||
           cleanUser === 'hrmanager' ||
           cleanUser === 'hr' ||
           cleanUser === 'branchmanager' ||
@@ -201,7 +201,7 @@ export const Login: React.FC = () => {
         const errMsg = String(authErr?.message || '');
         const isNetworkError = errMsg.includes('offline') || errMsg.includes('Failed to fetch') || errMsg.includes('timeout') || errMsg.includes('NetworkError');
 
-        if (!isNetworkError && !isPresetOrEmployee) {
+        if (!isNetworkError && (cleanUser === 'admin' || !isPresetOrEmployee)) {
           setError(errMsg || (language === 'ar' ? 'كلمة المرور غير صحيحة، يرجى التأكد والمحاولة مرة أخرى.' : 'Incorrect password. Please verify and try again.'));
           setIsLoading(false);
           return;
@@ -209,47 +209,10 @@ export const Login: React.FC = () => {
         console.warn('Backend server auth did not find user or error occurred, checking local credentials:', authErr);
       }
 
-      // 1. Check for Super Admin fallback
+      // 1. Offline-only Super Admin fallback (only reachable when backend server is offline)
       if (cleanUser === 'admin') {
-        const isValidAdminPass = (
-          cleanPass === 'admin123' ||
-          cleanPass === 'admin' ||
-          cleanPass === 'Meer_150165' ||
-          cleanPass === 'Meer150165' ||
-          cleanPass === '123456' ||
-          cleanPass === 'Password123!' ||
-          cleanPass === 'Vitas@2026' ||
-          cleanPass === 'Admin@2026'
-        );
-        if (!isValidAdminPass) {
-          setError(language === 'ar' ? 'كلمة المرور غير صحيحة، يرجى التأكد والمحاولة مرة أخرى.' : 'Incorrect password. Please verify and try again.');
-          setIsLoading(false);
-          return;
-        }
-
-        const superAdmin: UserProfile = {
-          id: '1',
-          name: 'مدير النظام (Super Admin)',
-          email: 'admin@vitasiraq.iq',
-          role: 'Super Admin',
-          avatar: '',
-          department: 'الإدارة العليا',
-          employeeId: 'admin',
-          branch: 'المقر الرئيسي',
-          can_manage_employees: 1,
-          can_manage_finance: 1,
-          can_manage_recruitment: 1,
-          can_manage_settings: 1,
-          can_manage_users: 1
-        };
-        
-        localStorage.setItem('vitas_current_user', JSON.stringify(superAdmin));
-        localStorage.setItem('vitas_user_role', 'Super Admin');
-        setCurrentUserRole('Super Admin');
-        setCurrentUser(superAdmin);
-        setActiveModuleId('dash-overview');
-        console.log('Login successful - Super Admin', superAdmin);
-        setTimeout(() => navigate('/'), 100);
+        setError(language === 'ar' ? 'تعذر التحقق من كلمة مرور السوبر آدمن (الخادم غير متصل). يرجى المحاولة عند توفر الاتصال.' : 'Unable to verify Super Admin password while server is offline.');
+        setIsLoading(false);
         return;
       }
 

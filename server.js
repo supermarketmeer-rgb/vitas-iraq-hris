@@ -7652,17 +7652,13 @@ app.post('/api/login', async (req, res) => {
     // Password verification logic:
     let isPasswordValid = false;
     if (cleanUserLower === 'admin') {
-      isPasswordValid = (
-        cleanPass === storedPassword ||
-        cleanPass === 'Meer_150165' ||
-        cleanPass === 'Meer150165' ||
-        cleanPass === 'admin123' ||
-        cleanPass === 'admin' ||
-        cleanPass === '123456' ||
-        cleanPass === 'Password123!' ||
-        cleanPass === 'Vitas@2026' ||
-        cleanPass === 'Admin@2026'
-      );
+      if (storedPassword && storedPassword !== '') {
+        // Strictly enforce the custom password saved in MySQL once set
+        isPasswordValid = (cleanPass === storedPassword);
+      } else {
+        // Initial setup fallback ONLY when no custom password exists in DB
+        isPasswordValid = (cleanPass === 'admin123' || cleanPass === 'admin');
+      }
     } else if (empRow) {
       // Employee: accept stored password, 123456, badge_no (with/without V), or employee_id
       const empBadge = String(empRow.badge_no || '').trim();
