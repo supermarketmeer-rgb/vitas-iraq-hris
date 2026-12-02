@@ -7485,11 +7485,18 @@ app.get('/api/settings/app/:key', async (req, res) => {
   }
 });
 
+let appSettingsLongtextReady = false;
 app.put('/api/settings/app/:key', async (req, res) => {
   try {
     const { setting_value } = req.body;
     const key = req.params.key;
     const strVal = String(setting_value ?? '');
+
+    if (!appSettingsLongtextReady && strVal.length > 60000) {
+      await query('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => {});
+      executeCloudQuery('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => {});
+      appSettingsLongtextReady = true;
+    }
     
     // Check if setting exists
     const existing = await query('SELECT * FROM app_settings WHERE setting_key = ?', [key]);
