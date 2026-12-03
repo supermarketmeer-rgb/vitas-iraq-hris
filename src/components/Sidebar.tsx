@@ -298,8 +298,8 @@ export const Sidebar: React.FC = () => {
   const permittedCategories = CATEGORY_GROUPS
     .filter(cat => {
       if (cat.id === 'cat-1-auth') return false;
-      // Requirement: Completely hide Risk, Compliance and Security for Branch Manager
-      if (isBranchManager && (cat.id === 'cat-9-risk' || cat.titleEn.toLowerCase().includes('risk'))) {
+      // Default scope for Branch Manager (only when no explicit per-user permissions are configured)
+      if (isBranchManager && !userPerms.hasExplicitPerms && (cat.id === 'cat-9-risk' || cat.titleEn.toLowerCase().includes('risk'))) {
         return false;
       }
       return true;
@@ -308,8 +308,8 @@ export const Sidebar: React.FC = () => {
       const filteredModules = cat.modules.filter(m => {
         if (m.hidden) return false;
 
-        // Specific scope for Branch Manager
-        if (isBranchManager) {
+        // Default scope for Branch Manager (only when no explicit per-user permissions are configured)
+        if (isBranchManager && !userPerms.hasExplicitPerms) {
           // Category 2: Dashboard & Executive -> ONLY System Overview, ESS, and Saved Reports
           if (cat.id === 'cat-2-dash') {
             const allowedBranchDashModules = ['dash-overview', 'dash-ess', 'sys-dynamic-reports'];

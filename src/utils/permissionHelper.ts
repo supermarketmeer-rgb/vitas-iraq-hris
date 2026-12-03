@@ -317,7 +317,7 @@ export function isModuleAuthorized(
     currentRole === 'مدير مكتب' ||
     currentRole.includes('Branch Manager');
 
-  if (isBranchManagerRole) {
+  if (isBranchManagerRole && !perms.hasExplicitPerms) {
     // 1. Completely hide Risk, Compliance and Security
     if (catId === 'cat-9-risk' || moduleId.startsWith('risk-') || moduleId.startsWith('sec-')) {
       return false;
@@ -339,7 +339,7 @@ export function isModuleAuthorized(
     currentRole.includes('Supervisor') ||
     currentRole.includes('مشرف');
 
-  if (isSupervisorRole) {
+  if (isSupervisorRole && !perms.hasExplicitPerms) {
     // 1. Completely hide Risk, Compliance and Security
     if (catId === 'cat-9-risk' || moduleId.startsWith('risk-') || moduleId.startsWith('sec-')) {
       return false;
