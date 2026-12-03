@@ -53,8 +53,12 @@ export const EarnedLeavesView: React.FC<EarnedLeavesViewProps> = ({
   const isAr = lang === 'ar';
   const safeAppSettings = appSettings || {};
 
-  // Strictly filter out Lebanon employees
-  const employees = useMemo(() => (rawEmployees || []).filter(e => !isLebanonEmployee(e)), [rawEmployees]);
+  // Strictly filter out Lebanon and Terminated/Resigned/Inactive employees
+  const employees = useMemo(() => (rawEmployees || []).filter((e: any) => {
+    if (!e || isLebanonEmployee(e) || e.isTerminated === true) return false;
+    const st = String(e.status || 'Active').trim().toLowerCase();
+    return !(st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته'));
+  }), [rawEmployees]);
 
   // Configurable parameters
   const defaultWorkHours = (() => {

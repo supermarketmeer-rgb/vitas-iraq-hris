@@ -127,8 +127,12 @@ const BRANCH_EN_MAP: Record<string, string> = {
 export const syncWithAppEmployees = (appEmployees: any[], appSettings?: Record<string, string>) => {
   if (!Array.isArray(appEmployees) || appEmployees.length === 0) return;
 
-  // Strictly exclude Lebanon employees from Attendance Module per institutional policy
-  const iraqEmployees = appEmployees.filter(emp => !isLebanonEmployee(emp));
+  // Strictly exclude Lebanon and Terminated/Resigned/Inactive employees from Attendance Module per institutional policy
+  const iraqEmployees = appEmployees.filter(emp => {
+    if (!emp || isLebanonEmployee(emp) || emp.isTerminated === true) return false;
+    const st = String(emp.status || 'Active').trim().toLowerCase();
+    return !(st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته'));
+  });
   if (iraqEmployees.length === 0) return;
 
   const today = new Date().toISOString().split('T')[0];

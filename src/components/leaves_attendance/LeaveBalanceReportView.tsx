@@ -41,7 +41,7 @@ export const LeaveBalanceReportView: React.FC<LeaveBalanceReportViewProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
-  const [selectedStatus, setSelectedStatus] = useState('ALL');
+  const [selectedStatus, setSelectedStatus] = useState('Active');
   const [sortField, setSortField] = useState<keyof LeaveBalanceRow>('sn');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [pageSize, setPageSize] = useState<number>(50);

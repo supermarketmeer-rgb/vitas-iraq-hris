@@ -47,8 +47,14 @@ export const Category4LeaveView: React.FC = () => {
   } = useApp();
   const lang: Language = (language === 'en' ? 'en' : 'ar') as Language;
 
-  // Strictly filter out Lebanon employees from Attendance & Leaves Module
-  const employees = useMemo(() => filterIraqEmployees(rawEmployees || []), [rawEmployees]);
+  // Strictly filter out Lebanon and Terminated/Resigned/Inactive employees from Attendance & Leaves Module
+  const employees = useMemo(() => {
+    return filterIraqEmployees(rawEmployees || []).filter((e: any) => {
+      if (!e || e.isTerminated === true) return false;
+      const st = String(e.status || 'Active').trim().toLowerCase();
+      return !(st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته'));
+    });
+  }, [rawEmployees]);
 
   const isSuperAdminOrHR =
     currentUserRole === 'Super Admin' ||
