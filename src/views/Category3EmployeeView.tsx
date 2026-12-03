@@ -678,8 +678,9 @@ export const Category3EmployeeView: React.FC = () => {
   };
 
   const selectedEmployee = useMemo(() => {
+    const defaultEmp = workingEmployees[0] || activeEmployees[0] || null;
     if (!activeEmployees || activeEmployees.length === 0) return null;
-    if (!selectedEmpId) return activeEmployees[0];
+    if (!selectedEmpId) return defaultEmp;
     const targetStr = String(selectedEmpId).toLowerCase().trim();
 
     // 1. Strict match on unique Primary Key ID
@@ -700,14 +701,15 @@ export const Category3EmployeeView: React.FC = () => {
     );
     if (byBadge) return byBadge;
 
-    return activeEmployees[0];
-  }, [activeEmployees, selectedEmpId]);
+    return defaultEmp;
+  }, [activeEmployees, workingEmployees, selectedEmpId]);
 
   useEffect(() => {
     setAvatarImgError(false);
 
-    if (activeEmployees.length > 0) {
-      const activeId = selectedEmpId != null ? selectedEmpId : (activeEmployees[0]?.id || activeEmployees[0]?.employeeId);
+    const defaultPool = workingEmployees.length > 0 ? workingEmployees : activeEmployees;
+    if (defaultPool.length > 0) {
+      const activeId = selectedEmpId != null ? selectedEmpId : (defaultPool[0]?.id || defaultPool[0]?.employeeId);
       const targetStr = activeId != null ? String(activeId).toLowerCase().trim() : '';
       const hasIdChanged = targetStr !== lastSelectedEmpIdRef.current;
       const hasLangChanged = language !== lastLanguageRef.current;
@@ -720,7 +722,7 @@ export const Category3EmployeeView: React.FC = () => {
         if (!isProfileSearchFocusedRef.current && !isSearchDropdownOpen) {
           const found = activeEmployees.find(e => e.id != null && String(e.id).toLowerCase().trim() === targetStr) ||
             activeEmployees.find(e => (e.employeeId && String(e.employeeId).toLowerCase().trim() === targetStr) || (e.employee_id && String(e.employee_id).toLowerCase().trim() === targetStr)) ||
-            activeEmployees[0];
+            defaultPool[0];
 
           if (found) {
             setProfileSearchQuery(getEmpFullName(found));
@@ -728,7 +730,7 @@ export const Category3EmployeeView: React.FC = () => {
         }
       }
     }
-  }, [selectedEmpId, activeEmployees, language, isSearchDropdownOpen]);
+  }, [selectedEmpId, activeEmployees, workingEmployees, language, isSearchDropdownOpen]);
 
   // Click outside listener for the profile search dropdown
   useEffect(() => {
@@ -5194,11 +5196,11 @@ export const Category3EmployeeView: React.FC = () => {
                 }`}>
                 {(profileSearchQuery || '').trim()
                   ? (language === 'ar'
-                    ? `النتائج: ${matchingProfileEmployees.length} من ${activeEmployees.length}`
-                    : `Results: ${matchingProfileEmployees.length} of ${activeEmployees.length}`)
+                    ? `النتائج: ${matchingProfileEmployees.length} من ${workingEmployees.length}`
+                    : `Results: ${matchingProfileEmployees.length} of ${workingEmployees.length}`)
                   : (language === 'ar'
-                    ? `إجمالي الموظفين: ${activeEmployees.length}`
-                    : `Total Employees: ${activeEmployees.length}`)}
+                    ? `إجمالي الموظفين: ${workingEmployees.length}`
+                    : `Total Employees: ${workingEmployees.length}`)}
               </span>
             </div>
           </div>
