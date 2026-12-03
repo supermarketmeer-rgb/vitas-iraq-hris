@@ -123,13 +123,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
     setCurrentPage(1);
   }, [searchTerm, selectedStatus, lateOnly, earlyOnly, missingOnly, overtimeOnly, dateFrom, dateTo]);
 
-  const totalCount = validRecords.length;
-  const presentCount = validRecords.filter(
+  const totalCount = filteredRecords.length;
+  const presentCount = filteredRecords.filter(
     (r) => r.status === 'present' || r.status === 'late' || r.status === 'early_leave'
   ).length;
-  const lateCount = validRecords.filter((r) => r.late_minutes > 0 || r.status === 'late').length;
-  const missingCount = validRecords.filter((r) => r.status === 'missing_punch').length;
-  const totalOvertimeMins = validRecords.reduce((acc, r) => acc + (r.overtime_minutes || 0), 0);
+  const lateCount = filteredRecords.filter((r) => r.late_minutes > 0 || r.status === 'late').length;
+  const missingCount = filteredRecords.filter((r) => r.status === 'missing_punch').length;
+  const totalOvertimeMins = filteredRecords.reduce((acc, r) => acc + (r.overtime_minutes || 0), 0);
 
   const totalPages = Math.ceil(filteredRecords.length / pageSize) || 1;
   const paginatedRecords = filteredRecords.slice(
