@@ -22,7 +22,6 @@ import {
 } from '../utils/overtimePolicy';
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
 import { getDepartmentName } from '../utils/orgDictionary';
-import { formatWorkLocation, inferWorkLocationFromBranchName } from '../data/iraqLocations';
 
 interface EmployeeAdjustment {
   absenceDays?: number;
@@ -673,32 +672,15 @@ export const Category5PayrollView: React.FC = () => {
     return approvalRequests.find(r => r.id === selectedClaimId) || approvalRequests[0];
   }, [approvalRequests, selectedClaimId]);
 
-  // Resolve Employee Work Location (matching Employee Directory "Employee Work Location (Governorate / District)")
-  const resolveEmployeeWorkLocation = (emp: any): { ar: string; en: string } => {
-    const rawLoc = String(
-      emp.workLocation ||
-      emp.work_location ||
-      inferWorkLocationFromBranchName(emp.branch || emp.location_ar || '')?.ar ||
-      emp.branch ||
-      emp.location_ar ||
-      ''
-    ).trim();
-    const ar = formatWorkLocation(rawLoc, 'ar') || emp.branch || emp.location_ar || 'السليمانية';
-    const en = formatWorkLocation(rawLoc, 'en') || emp.branchEn || emp.location_en || emp.branch || 'Sulaymaniya';
-    return { ar, en };
-  };
-
-  // Branch list (excluding Lebanon) — matches Employee Work Location
+  // Branch list (excluding Lebanon)
   const branchesList = useMemo(() => {
     const set = new Set<string>();
     employees.forEach(e => {
-      if (isLebanonEmployee(e)) return;
-      const wl = resolveEmployeeWorkLocation(e);
-      const label = language === 'en' ? wl.en : wl.ar;
-      if (label) set.add(label);
+      if (e.branch) set.add(e.branch);
+      if (e.location_ar) set.add(e.location_ar);
     });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-  }, [employees, language]);
+    return Array.from(set).filter(b => b && !isLebanonEmployee({ branch: b }));
+  }, [employees]);
 
   // Compute live payroll rows for all employees (Matching XAMPP/vitasiraq_hris_db & hrms_pro_db `payroll_finalized_rows` schema 100%)
   const computedPayrollRows = useMemo(() => {
@@ -1152,8 +1134,6 @@ export const Category5PayrollView: React.FC = () => {
         }
       }
 
-      const resolvedWorkLoc = resolveEmployeeWorkLocation(emp);
-
       return {
         // Core Identity
         id: emp.id,
@@ -1161,9 +1141,8 @@ export const Category5PayrollView: React.FC = () => {
         badge_no: emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id,
         waid: emp.waid || emp.wa_id || '',
         system_id: emp.waid || emp.wa_id || '',
-        branch: resolvedWorkLoc.en,
-        location_ar: resolvedWorkLoc.ar,
-        location_en: resolvedWorkLoc.en,
+        location_ar: emp.branch || emp.location_ar || 'السليمانية',
+        location_en: emp.branchEn || emp.location_en || emp.branch || 'Sulaymaniya',
         employee_name_ar: emp.fullName || emp.full_name_ar,
         employee_name_en: emp.fullNameEn || emp.full_name_en || emp.fullName || emp.full_name_ar,
         position_ar: emp.jobTitle || emp.position_ar || emp.position,
@@ -1606,11 +1585,7 @@ export const Category5PayrollView: React.FC = () => {
   // Function to open office email modal with auto-populated emails for Manager & Credit Assistant
   const handleOpenEmailModal = (officeName: string) => {
     const targetOffice = officeName === 'All' ? 'جميع الفروع والمكاتب' : officeName;
-    const officeEmps = employees.filter(e => {
-      if (officeName === 'All') return true;
-      const wl = resolveEmployeeWorkLocation(e);
-      return e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName || wl.ar === officeName || wl.en === officeName;
-    });
+    const officeEmps = employees.filter(e => officeName === 'All' || e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName);
 
     // Find Manager
     const manager = officeEmps.find(e => {
@@ -1664,8 +1639,7 @@ export const Category5PayrollView: React.FC = () => {
         row.employee_id.toLowerCase().includes(q) ||
         row.badge_no.toLowerCase().includes(q) ||
         row.department.toLowerCase().includes(q) ||
-        row.location_ar.toLowerCase().includes(q) ||
-        row.location_en.toLowerCase().includes(q)
+        row.location_ar.toLowerCase().includes(q)
       );
       return matchBranch && matchQuery;
     });
