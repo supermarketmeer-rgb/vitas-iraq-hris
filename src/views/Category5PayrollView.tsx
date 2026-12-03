@@ -165,7 +165,21 @@ export const Category5PayrollView: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
   const [selectedBranch, setSelectedBranch] = useState<string>('All');
+  const [dbBranches, setDbBranches] = useState<Array<{ id?: string; name?: string; name_ar?: string; name_en?: string }>>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Load official Office Names from Branches table
+  useEffect(() => {
+    let cancelled = false;
+    api.getBranches()
+      .then((res: any) => {
+        if (cancelled) return;
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (list.length > 0) setDbBranches(list);
+      })
+      .catch(() => { });
+    return () => { cancelled = true; };
+  }, []);
   const [viewMode, setViewMode] = useState<'summary' | 'detailed'>('detailed');
 
   // Fast High-Performance Table Pagination
@@ -672,15 +686,72 @@ export const Category5PayrollView: React.FC = () => {
     return approvalRequests.find(r => r.id === selectedClaimId) || approvalRequests[0];
   }, [approvalRequests, selectedClaimId]);
 
-  // Branch list (excluding Lebanon)
+  // Resolve official Office Name (AR / EN) from the Branches table
+  const resolveOfficialBranchOfficeName = (emp: any): { ar: string; en: string } => {
+    const candidates = [
+      emp.branch,
+      emp.branchEn,
+      emp.branch_en,
+      emp.location_ar,
+      emp.location_en,
+    ]
+      .map(v => String(v || '').trim())
+      .filter(Boolean);
+
+    if (dbBranches.length > 0 && candidates.length > 0) {
+      const norm = (s: string) => s.toLowerCase().replace(/[\s_]+/g, ' ').trim();
+      const normCandidates = candidates.map(norm);
+
+      // 1. Exact match against Branches table (id, name, name_ar, name_en)
+      let matched = dbBranches.find(b => {
+        const bKeys = [b.id, b.name, b.name_ar, b.name_en].map(v => norm(String(v || ''))).filter(Boolean);
+        return normCandidates.some(c => bKeys.includes(c));
+      });
+
+      // 2. Fallback: suffix / token match (e.g. "Babylon - Hilla" -> "Hilla", "Karbala - Hindia" -> "Hindia")
+      if (!matched) {
+        const sortedBranches = [...dbBranches].sort((a, b) => {
+          const lenA = Math.max(String(a.name_ar || a.name || '').length, String(a.name_en || '').length);
+          const lenB = Math.max(String(b.name_ar || b.name || '').length, String(b.name_en || '').length);
+          return lenB - lenA;
+        });
+        matched = sortedBranches.find(b => {
+          const bKeys = [b.name, b.name_ar, b.name_en].map(v => norm(String(v || ''))).filter(k => k.length >= 3);
+          return normCandidates.some(c => {
+            const parts = c.split(/[-–/]+/).map(p => p.trim()).filter(Boolean);
+            if (parts.length > 1) {
+              const lastPart = parts[parts.length - 1];
+              if (bKeys.some(k => lastPart === k || lastPart.includes(k) || k.includes(lastPart))) return true;
+            }
+            return bKeys.some(k => c.includes(k) || k.includes(c));
+          });
+        });
+      }
+
+      if (matched) {
+        const ar = String(matched.name_ar || matched.name || matched.name_en || '').trim();
+        const en = String(matched.name_en || matched.name || matched.name_ar || '').trim();
+        if (ar || en) return { ar: ar || en, en: en || ar };
+      }
+    }
+
+    return {
+      ar: emp.branch || emp.location_ar || 'السليمانية',
+      en: emp.branchEn || emp.branch_en || emp.location_en || emp.branch || 'Sulaymaniya',
+    };
+  };
+
+  // Branch list (excluding Lebanon) — taken from Branches table Office Name
   const branchesList = useMemo(() => {
     const set = new Set<string>();
     employees.forEach(e => {
-      if (e.branch) set.add(e.branch);
-      if (e.location_ar) set.add(e.location_ar);
+      if (isLebanonEmployee(e)) return;
+      const official = resolveOfficialBranchOfficeName(e);
+      const label = language === 'en' ? official.en : official.ar;
+      if (label && !isLebanonEmployee({ branch: label })) set.add(label);
     });
-    return Array.from(set).filter(b => b && !isLebanonEmployee({ branch: b }));
-  }, [employees]);
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+  }, [employees, dbBranches, language]);
 
   // Compute live payroll rows for all employees (Matching XAMPP/vitasiraq_hris_db & hrms_pro_db `payroll_finalized_rows` schema 100%)
   const computedPayrollRows = useMemo(() => {
@@ -1134,6 +1205,8 @@ export const Category5PayrollView: React.FC = () => {
         }
       }
 
+      const officialBranch = resolveOfficialBranchOfficeName(emp);
+
       return {
         // Core Identity
         id: emp.id,
@@ -1141,8 +1214,9 @@ export const Category5PayrollView: React.FC = () => {
         badge_no: emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id,
         waid: emp.waid || emp.wa_id || '',
         system_id: emp.waid || emp.wa_id || '',
-        location_ar: emp.branch || emp.location_ar || 'السليمانية',
-        location_en: emp.branchEn || emp.location_en || emp.branch || 'Sulaymaniya',
+        branch: officialBranch.en,
+        location_ar: officialBranch.ar,
+        location_en: officialBranch.en,
         employee_name_ar: emp.fullName || emp.full_name_ar,
         employee_name_en: emp.fullNameEn || emp.full_name_en || emp.fullName || emp.full_name_ar,
         position_ar: emp.jobTitle || emp.position_ar || emp.position,
@@ -1239,7 +1313,7 @@ export const Category5PayrollView: React.FC = () => {
         release_note: (emp as any).release_note || null
       };
     });
-  }, [employees, adjustments, onHoldOverrides, selectedYear, selectedMonth, appSettings, attendanceSummary]);
+  }, [employees, dbBranches, adjustments, onHoldOverrides, selectedYear, selectedMonth, appSettings, attendanceSummary]);
 
   // On Hold employees list
   const onHoldEmployees = useMemo(() => {
@@ -1585,7 +1659,11 @@ export const Category5PayrollView: React.FC = () => {
   // Function to open office email modal with auto-populated emails for Manager & Credit Assistant
   const handleOpenEmailModal = (officeName: string) => {
     const targetOffice = officeName === 'All' ? 'جميع الفروع والمكاتب' : officeName;
-    const officeEmps = employees.filter(e => officeName === 'All' || e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName);
+    const officeEmps = employees.filter(e => {
+      if (officeName === 'All') return true;
+      const official = resolveOfficialBranchOfficeName(e);
+      return e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName || official.ar === officeName || official.en === officeName;
+    });
 
     // Find Manager
     const manager = officeEmps.find(e => {
@@ -1639,7 +1717,8 @@ export const Category5PayrollView: React.FC = () => {
         row.employee_id.toLowerCase().includes(q) ||
         row.badge_no.toLowerCase().includes(q) ||
         row.department.toLowerCase().includes(q) ||
-        row.location_ar.toLowerCase().includes(q)
+        row.location_ar.toLowerCase().includes(q) ||
+        row.location_en.toLowerCase().includes(q)
       );
       return matchBranch && matchQuery;
     });
