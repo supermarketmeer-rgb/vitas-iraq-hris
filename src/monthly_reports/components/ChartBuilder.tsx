@@ -215,12 +215,13 @@ export const ChartBuilder: React.FC<ChartBuilderProps> = ({
     }
 
     if (cfg.type === 'bar') {
+      const barHeight = Math.max(260, chartData.length * 28 + 40);
       return (
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 20, left: 40, bottom: 10 }}>
+        <ResponsiveContainer width="100%" height={barHeight}>
+          <BarChart data={chartData} layout="vertical" margin={{ top: 10, right: 20, left: 10, bottom: 10 }}>
             <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
-            <XAxis type="number" tickFormatter={(val) => isCurrency ? `${Math.round(val / 1000000)}M` : formatNumber(val)} tick={{ fontSize: 10 }} />
-            <YAxis dataKey="label" type="category" tick={{ fontSize: 10 }} width={80} />
+            <XAxis type="number" tickFormatter={(val) => isCurrency ? `${Math.round(val / 1000000)}M` : formatNumber(val)} tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.8 }} />
+            <YAxis dataKey="label" type="category" interval={0} tick={{ fontSize: 11, fill: 'currentColor', opacity: 0.9 }} width={135} />
             <Tooltip formatter={formatTooltipVal} />
             <Bar dataKey="value" fill="#4F46E5" radius={[0, 4, 4, 0]}>
               {chartData.map((entry, index) => (
