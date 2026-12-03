@@ -409,8 +409,9 @@ export const Category3EmployeeView: React.FC = () => {
   // Helper: identify resigned / terminated / inactive employees
   const isEmployeeResigned = (emp: any): boolean => {
     if (!emp) return false;
+    if (emp.isTerminated === true) return true;
     const st = String(emp.status || '').trim().toLowerCase();
-    if (st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('مستقيل') || st.includes('منته')) {
+    if (st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته')) {
       return true;
     }
     const ex = String(emp.exitDate || emp.exit_date || emp.resignationDate || '').trim();
@@ -461,16 +462,16 @@ export const Category3EmployeeView: React.FC = () => {
     });
   }, [workingEmployees, resignedEmployees, directoryStatusFilter, searchQuery]);
 
-  // Filter employees for profile search box with full Arabic/English search support & multi-token matching
+  // Filter employees for profile search box (active working employees only — exclude resigned/terminated)
   const matchingProfileEmployees = useMemo(() => {
     const rawQuery = (profileSearchQuery || '').trim();
-    if (!rawQuery) return activeEmployees;
+    if (!rawQuery) return workingEmployees;
 
-    return activeEmployees.filter(emp => {
+    return workingEmployees.filter(emp => {
       const haystack = getEmpSearchHaystack(emp);
       return matchSearchTokens(haystack, rawQuery);
     });
-  }, [activeEmployees, profileSearchQuery]);
+  }, [workingEmployees, profileSearchQuery]);
 
   // Keep search dropdown highlight index within bounds
   useEffect(() => {
@@ -1650,7 +1651,7 @@ export const Category3EmployeeView: React.FC = () => {
       .map(normalizeBranchText)
       .filter(Boolean);
     if (aliases.length === 0) return 0;
-    return activeEmployees.filter((e: any) => {
+    return workingEmployees.filter((e: any) => {
       const empBranches = [e.branch, e.branchEn, e.location_ar, e.location_en]
         .map(normalizeBranchText)
         .filter(Boolean);
