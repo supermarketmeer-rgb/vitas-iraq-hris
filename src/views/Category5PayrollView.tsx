@@ -22,6 +22,7 @@ import {
 } from '../utils/overtimePolicy';
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
 import { getDepartmentName } from '../utils/orgDictionary';
+import { formatDistrictName } from '../data/iraqLocations';
 
 interface EmployeeAdjustment {
   absenceDays?: number;
@@ -1207,6 +1208,22 @@ export const Category5PayrollView: React.FC = () => {
 
       const officialBranch = resolveOfficialBranchOfficeName(emp);
 
+      // Append ONLY the district in parentheses when Employee Work Location specifies "Governorate - District" (e.g. "بابل - المسيب" -> "(Al-Musayyib)")
+      const rawWorkLoc = String(emp.workLocation || emp.work_location || '').trim();
+      const dashIdx = rawWorkLoc.indexOf(' - ');
+      const rawDistrict = dashIdx !== -1 ? rawWorkLoc.slice(dashIdx + 3).trim() : '';
+      const districtEn = rawDistrict ? formatDistrictName(rawDistrict, 'en') : '';
+      const districtAr = rawDistrict ? formatDistrictName(rawDistrict, 'ar') : '';
+
+      const baseNameAr = String(emp.fullName || emp.full_name_ar || '').trim();
+      const baseNameEn = String(emp.fullNameEn || emp.full_name_en || emp.fullName || emp.full_name_ar || '').trim();
+      const displayNameAr = (districtAr && baseNameAr && !baseNameAr.includes(`(${districtAr})`))
+        ? `${baseNameAr} (${districtAr})`
+        : baseNameAr;
+      const displayNameEn = (districtEn && baseNameEn && !baseNameEn.toLowerCase().includes(`(${districtEn.toLowerCase()})`))
+        ? `${baseNameEn} (${districtEn})`
+        : baseNameEn;
+
       return {
         // Core Identity
         id: emp.id,
@@ -1217,8 +1234,8 @@ export const Category5PayrollView: React.FC = () => {
         branch: officialBranch.en,
         location_ar: officialBranch.ar,
         location_en: officialBranch.en,
-        employee_name_ar: emp.fullName || emp.full_name_ar,
-        employee_name_en: emp.fullNameEn || emp.full_name_en || emp.fullName || emp.full_name_ar,
+        employee_name_ar: displayNameAr,
+        employee_name_en: displayNameEn,
         position_ar: emp.jobTitle || emp.position_ar || emp.position,
         position_en: emp.jobTitleEn || emp.position_en || emp.jobTitle || emp.position,
         department: (() => {
