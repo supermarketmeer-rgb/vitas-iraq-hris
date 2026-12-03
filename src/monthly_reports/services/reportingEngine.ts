@@ -289,7 +289,7 @@ export function generateReportData(filters: FilterState): any[] {
 
     case 'emp_total': {
       return dataset.employees
-        .filter(emp => matchesFilters(emp, filters))
+        .filter(emp => !emp.isTerminated && matchesFilters(emp, filters))
         .map(emp => ({
           ...emp,
           perfRating: emp.perfRating ? `${emp.perfRating}%` : 'N/A'
@@ -298,7 +298,7 @@ export function generateReportData(filters: FilterState): any[] {
 
     case 'emp_directory': {
       return dataset.employees
-        .filter(emp => matchesFilters(emp, filters))
+        .filter(emp => !emp.isTerminated && matchesFilters(emp, filters))
         .map(emp => ({
           num: emp.num,
           name: emp.name,
@@ -313,10 +313,10 @@ export function generateReportData(filters: FilterState): any[] {
     }
 
     case 'emp_office': {
-      // Group employees by office
+      // Group active employees by office
       const officeMap = new Map<string, any>();
       dataset.employees
-        .filter(emp => matchesFilters(emp, { ...filters, office: 'All' }))
+        .filter(emp => !emp.isTerminated && matchesFilters(emp, { ...filters, office: 'All' }))
         .forEach(emp => {
           const off = emp.office || 'Unknown';
           if (!officeMap.has(off)) {
@@ -356,9 +356,10 @@ export function generateReportData(filters: FilterState): any[] {
 
     case 'emp_department': {
       const deptMap = new Map<string, any>();
-      const totalStaffCount = dataset.employees.length || 1;
+      const activeEmps = dataset.employees.filter(e => !e.isTerminated);
+      const totalStaffCount = activeEmps.length || 1;
 
-      dataset.employees
+      activeEmps
         .filter(emp => matchesFilters(emp, { ...filters, department: 'All' }))
         .forEach(emp => {
           const dept = emp.department || 'Operations';
@@ -663,9 +664,9 @@ export function generateReportData(filters: FilterState): any[] {
     }
 
     case 'mgmt_branch_perf': {
-      // Combine Global Snapshots with Payroll by Office
+      // Combine Global Snapshots with Payroll by Office (active employees only)
       const officeMap = new Map<string, any>();
-      dataset.employees.forEach(e => {
+      dataset.employees.filter(e => !e.isTerminated).forEach(e => {
         const off = e.office;
         if (!officeMap.has(off)) {
           officeMap.set(off, {
@@ -742,7 +743,7 @@ export function generateReportData(filters: FilterState): any[] {
     }
 
     default:
-      return dataset.employees.filter(emp => matchesFilters(emp, filters));
+      return dataset.employees.filter(emp => !emp.isTerminated && matchesFilters(emp, filters));
   }
 }
 
