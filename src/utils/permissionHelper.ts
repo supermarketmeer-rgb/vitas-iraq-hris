@@ -54,63 +54,10 @@ export function getUserEffectivePermissions(
     };
   }
 
-  // 1. Start with modulePermissions if directly present on currentUser
-  let perms: Record<string, any> = { ...(currentUser?.modulePermissions || {}) };
+  // 1. Collect legacy localStorage fallbacks first (lowest priority — NEVER overwrite fresh DB allowed_screens)
+  let perms: Record<string, any> = {};
 
-  // Also check if allowed_screens was passed from server or profile
-  if ((currentUser as any)?.allowed_screens) {
-    try {
-      const parsed = typeof (currentUser as any).allowed_screens === 'string'
-        ? JSON.parse((currentUser as any).allowed_screens)
-        : (currentUser as any).allowed_screens;
-      if (parsed && typeof parsed === 'object') {
-        perms = { ...perms, ...parsed };
-      }
-    } catch (e) {}
-  }
-
-  // 2. Check local delegation stores if available in browser
   if (typeof window !== 'undefined' && currentUser) {
-    try {
-      const rawDbUsers = localStorage.getItem('vitas_db_users');
-      if (rawDbUsers && currentUser) {
-        const dbUsersList = JSON.parse(rawDbUsers);
-        if (Array.isArray(dbUsersList)) {
-          const curEmail = String(currentUser.email || '').toLowerCase();
-          const curUser = String(currentUser.name || '').toLowerCase();
-          const curEmpId = String(currentUser.employeeId || currentUser.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-          const uMatch = dbUsersList.find((u: any) => {
-            const uEmail = String(u.email || '').toLowerCase();
-            const uName = String(u.full_name || u.name || '').toLowerCase();
-            const uUsername = String(u.username || '').toLowerCase();
-            const uEmp = String(u.employee_id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-            return (
-              (uEmail && (uEmail === curEmail || curEmail.includes(uEmail))) ||
-              (uUsername && (uUsername === curUser || curUser.includes(uUsername))) ||
-              (uName && (uName === curUser || curUser.includes(uName))) ||
-              (curEmpId && uEmp === curEmpId) ||
-              (curEmail.includes('hr') && (uUsername === 'hrmanager' || uEmail.includes('hrmanager'))) ||
-              (curUser.includes('hr') && (uUsername === 'hrmanager' || uEmail.includes('hrmanager')))
-            );
-          });
-
-          if (uMatch && uMatch.allowed_screens) {
-            try {
-              const parsed = typeof uMatch.allowed_screens === 'string'
-                ? JSON.parse(uMatch.allowed_screens)
-                : uMatch.allowed_screens;
-              if (parsed && typeof parsed === 'object') {
-                perms = { ...perms, ...parsed };
-              }
-            } catch (e) {}
-          }
-        }
-      }
-    } catch (e) {
-      console.error(e);
-    }
-
     try {
       const rawUsers = localStorage.getItem('vitas_custom_users');
       if (rawUsers && currentUser) {
@@ -155,6 +102,61 @@ export function getUserEffectivePermissions(
     } catch (e) {
       console.error(e);
     }
+
+    try {
+      const rawDbUsers = localStorage.getItem('vitas_db_users');
+      if (rawDbUsers && currentUser) {
+        const dbUsersList = JSON.parse(rawDbUsers);
+        if (Array.isArray(dbUsersList)) {
+          const curEmail = String(currentUser.email || '').toLowerCase();
+          const curUser = String(currentUser.name || '').toLowerCase();
+          const curEmpId = String(currentUser.employeeId || currentUser.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+          const uMatch = dbUsersList.find((u: any) => {
+            const uEmail = String(u.email || '').toLowerCase();
+            const uName = String(u.full_name || u.name || '').toLowerCase();
+            const uUsername = String(u.username || '').toLowerCase();
+            const uEmp = String(u.employee_id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            return (
+              (uEmail && (uEmail === curEmail || curEmail.includes(uEmail))) ||
+              (uUsername && (uUsername === curUser || curUser.includes(uUsername))) ||
+              (uName && (uName === curUser || curUser.includes(uName))) ||
+              (curEmpId && uEmp === curEmpId) ||
+              (curEmail.includes('hr') && (uUsername === 'hrmanager' || uEmail.includes('hrmanager'))) ||
+              (curUser.includes('hr') && (uUsername === 'hrmanager' || uEmail.includes('hrmanager')))
+            );
+          });
+
+          if (uMatch && uMatch.allowed_screens) {
+            try {
+              const parsed = typeof uMatch.allowed_screens === 'string'
+                ? JSON.parse(uMatch.allowed_screens)
+                : uMatch.allowed_screens;
+              if (parsed && typeof parsed === 'object') {
+                perms = { ...perms, ...parsed };
+              }
+            } catch (e) {}
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  // 2. Authoritative server/profile permissions ALWAYS take highest priority over any cached localStorage copy
+  if (currentUser?.modulePermissions && typeof currentUser.modulePermissions === 'object') {
+    perms = { ...perms, ...currentUser.modulePermissions };
+  }
+  if ((currentUser as any)?.allowed_screens) {
+    try {
+      const parsed = typeof (currentUser as any).allowed_screens === 'string'
+        ? JSON.parse((currentUser as any).allowed_screens)
+        : (currentUser as any).allowed_screens;
+      if (parsed && typeof parsed === 'object') {
+        perms = { ...perms, ...parsed };
+      }
+    } catch (e) {}
   }
 
   // 3. Check can_manage_* flags
