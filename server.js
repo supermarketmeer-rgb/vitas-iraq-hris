@@ -9,26 +9,26 @@ import fs from 'fs';
 import os from 'os';
 import config from './database/config.mjs';
 import { initDatabase } from './database/initDatabase.js';
-import { 
-  startAutoCloudSync, 
-  syncLocalToCloud, 
-  executeCloudQuery, 
+import {
+  startAutoCloudSync,
+  syncLocalToCloud,
+  executeCloudQuery,
   getCloudPool,
   triggerRealtimeSync,
   suppressCloudPull,
-  addSseClient, 
-  startCloudRealtimeListener, 
-  broadcastRealtimeEvent 
+  addSseClient,
+  startCloudRealtimeListener,
+  broadcastRealtimeEvent
 } from './database/autoCloudSync.js';
 import { initSyncEngineTables } from './database/initSyncEngine.js';
 import { startLocalDiscoveryServer } from './database/localDiscovery.js';
-import { 
-  ensureBiometricTables, 
-  getBiometricConfig, 
-  saveBiometricConfig, 
-  testBiometricConnection, 
-  syncBiometricData, 
-  startBiometricScheduler 
+import {
+  ensureBiometricTables,
+  getBiometricConfig,
+  saveBiometricConfig,
+  testBiometricConnection,
+  syncBiometricData,
+  startBiometricScheduler
 } from './database/biometricSyncEngine.js';
 import { ensureDefaultContractsAndClauses } from './database/seedDefaultContracts.js';
 import { buildOrgChart } from './database/orgChartService.js';
@@ -188,7 +188,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Configure multer for memory storage with strict MIME type and extension validation
 const storage = multer.memoryStorage();
-const upload = multer({ 
+const upload = multer({
   storage: storage,
   limits: {
     fileSize: 10 * 1024 * 1024 // 10MB limit
@@ -229,15 +229,15 @@ db.getConnection(async (err, connection) => {
   }
   console.log('Connected to MySQL database pool:', config.database);
   connection.release();
-  
+
   // Auto-initialize database tables and seed data if missing
   await initDatabase(db);
   await initSyncEngineTables(db);
   await initDocumentRoutingTables(db);
-  
+
   // Launch Local Server Discovery (UDP Beacon)
   startLocalDiscoveryServer({ port: PORT, serverId: `VITAS-SERVER-LAN` });
-  
+
   // Launch non-blocking background auto-sync to Cloud
   startAutoCloudSync(db);
 
@@ -277,7 +277,7 @@ db.getConnection(async (err, connection) => {
         timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     const auditCols = [
       { name: 'action', type: 'VARCHAR(255)' },
@@ -289,7 +289,7 @@ db.getConnection(async (err, connection) => {
       { name: 'details', type: 'TEXT' }
     ];
     for (const col of auditCols) {
-      await query(`ALTER TABLE audit_logs ADD COLUMN ${col.name} ${col.type}`).catch(() => {});
+      await query(`ALTER TABLE audit_logs ADD COLUMN ${col.name} ${col.type}`).catch(() => { });
     }
   } catch (e) {
     // Ignore schema update notice
@@ -306,7 +306,7 @@ db.getConnection(async (err, connection) => {
   } catch (e) {
     // Ignore if table not yet initialized
   }
-  
+
   // Initialize Biometric Attendance Sync Engine & Tables
   await ensureBiometricTables(db);
   startBiometricScheduler(db);
@@ -324,7 +324,7 @@ const query = (sql, params = []) => {
 
       if (isMutation) {
         // 1. Direct Asynchronous Cloud Execution (0ms latency impact)
-        executeCloudQuery(sql, params).catch(() => {});
+        executeCloudQuery(sql, params).catch(() => { });
 
         // 2. Extract table name to trigger fast targeted table delta sync
         const match = sql.match(/(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+[`]?([a-zA-Z0-9_]+)[`]?/i);
@@ -342,9 +342,9 @@ const query = (sql, params = []) => {
                   const recId = String(param).trim();
                   if (recId.length > 0) {
                     const tombSql = 'INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE source_env = VALUES(source_env), deleted_at = NOW()';
-                    db.query(tombSql, [tableName, recId, sourceEnv], () => {});
+                    db.query(tombSql, [tableName, recId, sourceEnv], () => { });
                     if (!isRailway) {
-                      executeCloudQuery(tombSql, [tableName, recId, 'local']).catch(() => {});
+                      executeCloudQuery(tombSql, [tableName, recId, 'local']).catch(() => { });
                     }
                   }
                 }
@@ -355,9 +355,9 @@ const query = (sql, params = []) => {
               for (const param of params) {
                 if (param && typeof param === 'string' && param.length > 0 && param.length < 64) {
                   const clearSql = 'DELETE FROM sync_deleted_records WHERE table_name = ? AND (record_id = ? OR record_id = ?)';
-                  db.query(clearSql, [tableName, param, `VTS-${param}`], () => {});
+                  db.query(clearSql, [tableName, param, `VTS-${param}`], () => { });
                   if (!isRailway) {
-                    executeCloudQuery(clearSql, [tableName, param, `VTS-${param}`]).catch(() => {});
+                    executeCloudQuery(clearSql, [tableName, param, `VTS-${param}`]).catch(() => { });
                   }
                 }
               }
@@ -827,7 +827,7 @@ app.post('/api/system/n8n-test-webhook', async (req, res) => {
       `INSERT INTO audit_logs (action, action_type, severity, module, status, details) 
        VALUES (?, 'N8N_AUTOMATION_TEST', 'info', 'أتمتة النظام (n8n)', 'ناجح', ?)`,
       [`تشغيل اختباري لمسار الأتمتة (${workflowId})`, `تم إطلاق Webhook تجريبي بنجاح عبر لوحة تحكم المطورين. المعرف: ${executionId}`]
-    ).catch(() => {});
+    ).catch(() => { });
 
     res.json({
       success: true,
@@ -859,10 +859,10 @@ app.post('/api/sync/push', async (req, res) => {
         `INSERT IGNORE INTO sync_changes (change_id, device_id, user_id, table_name, record_id, operation, payload, version, timestamp)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [change_id, deviceId || 'UNKNOWN', user_id || null, table_name, String(record_id || ''), operation, typeof payload === 'string' ? payload : JSON.stringify(payload), version, timestamp]
-      ).catch(() => {});
+      ).catch(() => { });
 
       const dataObj = typeof payload === 'string' ? JSON.parse(payload || '{}') : (payload || {});
-      
+
       if (operation === 'CREATE' || operation === 'UPDATE') {
         const keys = Object.keys(dataObj);
         if (keys.length > 0) {
@@ -880,7 +880,7 @@ app.post('/api/sync/push', async (req, res) => {
           });
         }
       } else if (operation === 'DELETE' && record_id) {
-        await query(`DELETE FROM \`${table_name}\` WHERE id = ?`, [record_id]).catch(() => {});
+        await query(`DELETE FROM \`${table_name}\` WHERE id = ?`, [record_id]).catch(() => { });
       }
 
       processedCount++;
@@ -892,7 +892,7 @@ app.post('/api/sync/push', async (req, res) => {
          VALUES (?, ?, ?, ?, 'CLIENT', NOW(), NOW())
          ON DUPLICATE KEY UPDATE last_seen = NOW(), last_sync = NOW()`,
         [deviceId, `Client-${deviceId.slice(0, 6)}`, deviceId, '1.0.0']
-      ).catch(() => {});
+      ).catch(() => { });
     }
 
     res.json({ success: true, processedCount, syncedAt: new Date().toISOString() });
@@ -927,7 +927,7 @@ app.post('/api/sync/devices/heartbeat', async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
        ON DUPLICATE KEY UPDATE device_name = VALUES(device_name), app_version = VALUES(app_version), connection_mode = VALUES(connection_mode), ip_address = VALUES(ip_address), last_seen = NOW()`,
       [deviceId, deviceName || 'Desktop Client', installId || deviceId, appVersion || '1.0.0', role || 'CLIENT', connectionMode || 'LOCAL', ipAddress || req.ip]
-    ).catch(() => {});
+    ).catch(() => { });
 
     res.json({ success: true, serverTime: Date.now() });
   } catch (err) {
@@ -959,7 +959,7 @@ app.post('/api/sync/conflicts/resolve', async (req, res) => {
     await query(
       `UPDATE sync_conflicts SET status = 'RESOLVED', resolution_strategy = ?, resolved_by = ?, resolved_at = NOW() WHERE id = ?`,
       [resolutionStrategy || 'MANUAL', resolvedBy || 'Admin', conflictId]
-    ).catch(() => {});
+    ).catch(() => { });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -1038,7 +1038,7 @@ app.post('/api/audit-logs', async (req, res) => {
     const logId = id || `LOG-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 9000 + 1000)}`;
     const ip = ip_address || req.ip || '192.168.1.109';
     const ua = user_agent || req.headers['user-agent'] || 'Web Browser';
-    
+
     await query(
       `INSERT INTO audit_logs (id, user_id, user_name, user_role, action, action_type, severity, module, details, ip_address, user_agent, status, metadata)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1057,8 +1057,8 @@ app.post('/api/audit-logs', async (req, res) => {
         status || 'نجاح',
         typeof metadata === 'object' ? JSON.stringify(metadata) : (metadata || '')
       ]
-    ).catch(() => {});
-    
+    ).catch(() => { });
+
     res.json({ success: true, id: logId });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -1083,7 +1083,7 @@ app.post('/api/security/api-keys', async (req, res) => {
     await query(
       `INSERT INTO api_keys (id, name, api_key, status, permissions, expires_at) VALUES (?, ?, ?, 'نشط', ?, ?)`,
       [id, name || 'New API Key', key, permissions || 'read_write', expires_at || null]
-    ).catch(() => {});
+    ).catch(() => { });
     res.json({ success: true, key: { id, name, key, status: 'نشط', permissions, created_at: new Date().toISOString() } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -1093,7 +1093,7 @@ app.post('/api/security/api-keys', async (req, res) => {
 app.delete('/api/security/api-keys/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    await query(`DELETE FROM api_keys WHERE id = ?`, [id]).catch(() => {});
+    await query(`DELETE FROM api_keys WHERE id = ?`, [id]).catch(() => { });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -1104,12 +1104,12 @@ app.get('/api/init-db', async (req, res) => {
   try {
     const force = req.query.force === 'true';
     const result = await initDatabase(db, force);
-    await loadEmployeeColumns().catch(() => {});
-    await ensureCandidateColumns().catch(() => {});
-    await ensureJobVacancyColumns().catch(() => {});
-    await ensureEmployeeChildrenColumns().catch(() => {});
-    await ensureOnHoldColumn().catch(() => {});
-    await ensureSettingsSeededAndSynced().catch(() => {});
+    await loadEmployeeColumns().catch(() => { });
+    await ensureCandidateColumns().catch(() => { });
+    await ensureJobVacancyColumns().catch(() => { });
+    await ensureEmployeeChildrenColumns().catch(() => { });
+    await ensureOnHoldColumn().catch(() => { });
+    await ensureSettingsSeededAndSynced().catch(() => { });
     res.json({ status: 'success', result });
   } catch (err) {
     res.status(500).json({ status: 'error', error: err.message, stack: err.stack });
@@ -1139,17 +1139,17 @@ const ensureSettingsSeededAndSynced = async () => {
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     // Ensure governorate & district columns exist on existing branches tables (Local & Cloud)
-    await query("ALTER TABLE branches ADD COLUMN governorate_ar VARCHAR(150) NULL").catch(() => {});
-    await query("ALTER TABLE branches ADD COLUMN governorate_en VARCHAR(150) NULL").catch(() => {});
-    await query("ALTER TABLE branches ADD COLUMN district_ar VARCHAR(150) NULL").catch(() => {});
-    await query("ALTER TABLE branches ADD COLUMN district_en VARCHAR(150) NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE branches ADD COLUMN governorate_ar VARCHAR(150) NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE branches ADD COLUMN governorate_en VARCHAR(150) NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE branches ADD COLUMN district_ar VARCHAR(150) NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE branches ADD COLUMN district_en VARCHAR(150) NULL").catch(() => {});
+    await query("ALTER TABLE branches ADD COLUMN governorate_ar VARCHAR(150) NULL").catch(() => { });
+    await query("ALTER TABLE branches ADD COLUMN governorate_en VARCHAR(150) NULL").catch(() => { });
+    await query("ALTER TABLE branches ADD COLUMN district_ar VARCHAR(150) NULL").catch(() => { });
+    await query("ALTER TABLE branches ADD COLUMN district_en VARCHAR(150) NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE branches ADD COLUMN governorate_ar VARCHAR(150) NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE branches ADD COLUMN governorate_en VARCHAR(150) NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE branches ADD COLUMN district_ar VARCHAR(150) NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE branches ADD COLUMN district_en VARCHAR(150) NULL").catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS departments (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1161,7 +1161,7 @@ const ensureSettingsSeededAndSynced = async () => {
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS positions (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1173,7 +1173,7 @@ const ensureSettingsSeededAndSynced = async () => {
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS contract_types (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1182,7 +1182,7 @@ const ensureSettingsSeededAndSynced = async () => {
       status VARCHAR(50) DEFAULT 'Active',
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS contract_clauses (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1192,7 +1192,7 @@ const ensureSettingsSeededAndSynced = async () => {
       text_ar TEXT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS status_changes (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1201,7 +1201,7 @@ const ensureSettingsSeededAndSynced = async () => {
       status VARCHAR(50) DEFAULT 'Active',
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS trainings (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1210,13 +1210,13 @@ const ensureSettingsSeededAndSynced = async () => {
       status VARCHAR(50) DEFAULT 'Active',
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     await query(`CREATE TABLE IF NOT EXISTS app_settings (
       setting_key VARCHAR(100) PRIMARY KEY,
       setting_value TEXT NULL,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
     // 2. Ensure default contract types and 13 clauses for New Employee and Permanent contracts
     await ensureDefaultContractsAndClauses(query);
@@ -1231,7 +1231,7 @@ const ensureSettingsSeededAndSynced = async () => {
         ('Suspended', 'موقوف عن العمل', 3, 'Active'),
         ('Terminated', 'منتهي الخدمة', 4, 'Active'),
         ('Resigned', 'مستقيل', 5, 'Active')
-      `).catch(() => {});
+      `).catch(() => { });
     }
 
     // 4. Seed default trainings if empty
@@ -1244,7 +1244,7 @@ const ensureSettingsSeededAndSynced = async () => {
         ('Technical & IT Skills', 'المهارات التقنية وتكنولوجيا المعلومات', 3, 'Active'),
         ('Customer Service & Communication', 'خدمة العملاء والاتصال', 4, 'Active'),
         ('Credit & Financial Analysis', 'الائتمان والتحليل المالي', 5, 'Active')
-      `).catch(() => {});
+      `).catch(() => { });
     }
 
     // 5. Seed default app_settings if empty
@@ -1264,7 +1264,7 @@ const ensureSettingsSeededAndSynced = async () => {
         ['probation_period_months', '3']
       ];
       for (const [k, v] of defaultAppSettings) {
-        await query('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)', [k, v]).catch(() => {});
+        await query('INSERT INTO app_settings (setting_key, setting_value) VALUES (?, ?)', [k, v]).catch(() => { });
       }
     }
 
@@ -1283,7 +1283,7 @@ const ensureSettingsSeededAndSynced = async () => {
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     // Seed default shift types
     const shiftCount = await query('SELECT COUNT(*) as cnt FROM shift_types').catch(() => [{ cnt: 0 }]);
@@ -1294,7 +1294,7 @@ const ensureSettingsSeededAndSynced = async () => {
         ('مسائي', 'Evening Shift', '16:00:00', '00:00:00', 8.00, 15),
         ('ليلي', 'Night Shift', '00:00:00', '08:00:00', 8.00, 15),
         ('مرن', 'Flexible Shift', '09:00:00', '17:00:00', 8.00, 30)
-      `).catch(() => {});
+      `).catch(() => { });
     }
 
     await query(`
@@ -1310,13 +1310,13 @@ const ensureSettingsSeededAndSynced = async () => {
         KEY idx_attendance_id (attendance_id),
         KEY idx_punch_time (punch_time)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     // Ensure attendance table indexes exist for high-speed queries
-    await query('ALTER TABLE attendance ADD INDEX idx_att_date_check (attendance_date, check_in)').catch(() => {});
-    await query('ALTER TABLE attendance ADD INDEX idx_att_emp (employee_id)').catch(() => {});
-    await query('ALTER TABLE employees ADD INDEX idx_emp_num (employee_id)').catch(() => {});
-    await query('ALTER TABLE employees ADD INDEX idx_emp_badge (badge_no)').catch(() => {});
+    await query('ALTER TABLE attendance ADD INDEX idx_att_date_check (attendance_date, check_in)').catch(() => { });
+    await query('ALTER TABLE attendance ADD INDEX idx_att_emp (employee_id)').catch(() => { });
+    await query('ALTER TABLE employees ADD INDEX idx_emp_num (employee_id)').catch(() => { });
+    await query('ALTER TABLE employees ADD INDEX idx_emp_badge (badge_no)').catch(() => { });
 
     await query(`
       CREATE TABLE IF NOT EXISTS holidays (
@@ -1331,7 +1331,7 @@ const ensureSettingsSeededAndSynced = async () => {
         PRIMARY KEY (id),
         KEY idx_date (holiday_date)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     await query(`
       CREATE TABLE IF NOT EXISTS attendance_settings (
@@ -1343,7 +1343,7 @@ const ensureSettingsSeededAndSynced = async () => {
         PRIMARY KEY (id),
         UNIQUE KEY uk_key_name (key_name)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     // Seed default attendance settings
     const attSettingsCount = await query('SELECT COUNT(*) as cnt FROM attendance_settings').catch(() => [{ cnt: 0 }]);
@@ -1368,7 +1368,7 @@ const ensureSettingsSeededAndSynced = async () => {
         ['sql_server_password', '', 'SQL Server password']
       ];
       for (const [k, v, desc] of defaultAttSettings) {
-        await query('INSERT INTO attendance_settings (key_name, key_value, description) VALUES (?, ?, ?)', [k, v, desc]).catch(() => {});
+        await query('INSERT INTO attendance_settings (key_name, key_value, description) VALUES (?, ?, ?)', [k, v, desc]).catch(() => { });
       }
     }
 
@@ -1390,14 +1390,14 @@ const ensureSettingsSeededAndSynced = async () => {
         KEY idx_started_at (started_at),
         KEY idx_status (status)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
+    `).catch(() => { });
 
     // 5.6. Add shift_type_id column to employees table if it doesn't exist
     try {
       await query(`
         ALTER TABLE employees 
         ADD COLUMN shift_type_id INT UNSIGNED DEFAULT NULL AFTER position_en
-      `).catch(() => {});
+      `).catch(() => { });
     } catch (e) {
       // Column might already exist, ignore error
     }
@@ -1425,8 +1425,8 @@ const syncSettingsFromEmployees = async () => {
         if (nameAr) {
           await query(
             'INSERT INTO branches (id, name, name_ar, name_en, status, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-            [`BR${Date.now()}_${Math.floor(Math.random()*1000)}`, nameAr, nameAr, nameEn, 'Active', idx++]
-          ).catch(() => {});
+            [`BR${Date.now()}_${Math.floor(Math.random() * 1000)}`, nameAr, nameAr, nameEn, 'Active', idx++]
+          ).catch(() => { });
         }
       }
     }
@@ -1446,7 +1446,7 @@ const syncSettingsFromEmployees = async () => {
           await query(
             'INSERT INTO positions (name_en, name_ar, name, status, sort_order) VALUES (?, ?, ?, ?, ?)',
             [nameEn, nameAr, nameAr, 'Active', idx++]
-          ).catch(() => {});
+          ).catch(() => { });
         }
       }
     }
@@ -1500,8 +1500,8 @@ const syncSettingsFromEmployees = async () => {
         else if (p.includes('procure') || p.includes('facilit') || p.includes('مشتريات') || p.includes('تسهيلات')) targetDept = 'المشتريات والتسهيلات';
         else if (p.includes('market') || p.includes('pr') || p.includes('social media') || p.includes('تسويق') || p.includes('علاقات عامة')) targetDept = 'التسويق والعلاقات العامة';
         else if (p.includes('office manager') || p.includes('reception') || p.includes('clean') || p.includes('نظافة') || p.includes('استقبال') || p.includes('مدير مكتب')) targetDept = 'العمليات وإدارة الفروع';
-        
-        await query('UPDATE employees SET department = ? WHERE id = ?', [targetDept, emp.id]).catch(() => {});
+
+        await query('UPDATE employees SET department = ? WHERE id = ?', [targetDept, emp.id]).catch(() => { });
       }
     }
 
@@ -1527,7 +1527,7 @@ const syncSettingsFromEmployees = async () => {
         await query(
           'INSERT INTO departments (name_en, name_ar, name, status, sort_order) VALUES (?, ?, ?, ?, ?)',
           [d.name_en, d.name_ar, d.name_ar, 'Active', d.sort]
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
   } catch (err) {
@@ -1537,24 +1537,24 @@ const syncSettingsFromEmployees = async () => {
 
 const ensureCandidateColumns = async () => {
   try {
-    await query("ALTER TABLE candidates MODIFY COLUMN stage VARCHAR(255) DEFAULT 'استلام الطلبات'").catch(() => {});
-    await query("ALTER TABLE candidates MODIFY COLUMN resume_url LONGTEXT").catch(() => {});
-    await query("ALTER TABLE candidates MODIFY COLUMN photo_url LONGTEXT").catch(() => {});
-    await query("ALTER TABLE candidates MODIFY COLUMN email VARCHAR(255) NULL").catch(() => {});
-    await query("ALTER TABLE candidates MODIFY COLUMN full_name VARCHAR(255) NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN full_name_ar VARCHAR(255)").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN date_of_birth DATE NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN gender VARCHAR(50) NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN marital_status VARCHAR(50) NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN personal_email VARCHAR(255) NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN national_id_number VARCHAR(100) NULL").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN second_interview_date DATE").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN second_interview_time TIME").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN second_interview_location VARCHAR(255)").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN second_interview_notes TEXT").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN added_to_directory TINYINT(1) DEFAULT 0").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN employee_id VARCHAR(50)").catch(() => {});
-    await query("ALTER TABLE candidates ADD COLUMN committee_scores LONGTEXT").catch(() => {});
+    await query("ALTER TABLE candidates MODIFY COLUMN stage VARCHAR(255) DEFAULT 'استلام الطلبات'").catch(() => { });
+    await query("ALTER TABLE candidates MODIFY COLUMN resume_url LONGTEXT").catch(() => { });
+    await query("ALTER TABLE candidates MODIFY COLUMN photo_url LONGTEXT").catch(() => { });
+    await query("ALTER TABLE candidates MODIFY COLUMN email VARCHAR(255) NULL").catch(() => { });
+    await query("ALTER TABLE candidates MODIFY COLUMN full_name VARCHAR(255) NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN full_name_ar VARCHAR(255)").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN date_of_birth DATE NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN gender VARCHAR(50) NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN marital_status VARCHAR(50) NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN personal_email VARCHAR(255) NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN national_id_number VARCHAR(100) NULL").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN second_interview_date DATE").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN second_interview_time TIME").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN second_interview_location VARCHAR(255)").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN second_interview_notes TEXT").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN added_to_directory TINYINT(1) DEFAULT 0").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN employee_id VARCHAR(50)").catch(() => { });
+    await query("ALTER TABLE candidates ADD COLUMN committee_scores LONGTEXT").catch(() => { });
     console.log('Successfully initialized candidate workflow database columns');
   } catch (e) {
     console.warn('Note on candidate schema update:', e.message);
@@ -1563,8 +1563,8 @@ const ensureCandidateColumns = async () => {
 
 const ensureJobVacancyColumns = async () => {
   try {
-    await query("ALTER TABLE job_vacancies MODIFY COLUMN status VARCHAR(50) DEFAULT 'مفتوحة'").catch(() => {});
-    await query("ALTER TABLE job_vacancies MODIFY COLUMN type VARCHAR(50) DEFAULT 'دوام كامل'").catch(() => {});
+    await query("ALTER TABLE job_vacancies MODIFY COLUMN status VARCHAR(50) DEFAULT 'مفتوحة'").catch(() => { });
+    await query("ALTER TABLE job_vacancies MODIFY COLUMN type VARCHAR(50) DEFAULT 'دوام كامل'").catch(() => { });
     console.log('Successfully initialized job_vacancies database columns');
   } catch (e) {
     console.warn('Note on job_vacancies schema update:', e.message);
@@ -1583,10 +1583,10 @@ const ensureEmployeeChildrenColumns = async () => {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_employee_id (employee_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => {});
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`).catch(() => { });
 
-    await query("ALTER TABLE employee_children ADD COLUMN age INT NULL DEFAULT 0").catch(() => {});
-    await query("ALTER TABLE employee_children MODIFY COLUMN relation VARCHAR(50) NULL").catch(() => {});
+    await query("ALTER TABLE employee_children ADD COLUMN age INT NULL DEFAULT 0").catch(() => { });
+    await query("ALTER TABLE employee_children MODIFY COLUMN relation VARCHAR(50) NULL").catch(() => { });
     console.log('Successfully ensured employee_children table and age column in MySQL vitasiraq_hris_db');
   } catch (e) {
     console.warn('Note on employee_children schema update:', e.message);
@@ -1595,8 +1595,8 @@ const ensureEmployeeChildrenColumns = async () => {
 
 const ensureOnHoldColumn = async () => {
   try {
-    await query("ALTER TABLE employees ADD COLUMN on_hold TINYINT(1) DEFAULT 0").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN on_hold TINYINT(1) DEFAULT 0").catch(() => {});
+    await query("ALTER TABLE employees ADD COLUMN on_hold TINYINT(1) DEFAULT 0").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN on_hold TINYINT(1) DEFAULT 0").catch(() => { });
     console.log('Successfully ensured on_hold column in employees & payroll_finalized_rows');
   } catch (e) {
     console.warn('Note on on_hold column update:', e.message);
@@ -1605,37 +1605,37 @@ const ensureOnHoldColumn = async () => {
 
 const loadEmployeeColumns = async () => {
   try {
-    await query("ALTER TABLE employees MODIFY COLUMN photo_url LONGTEXT").catch(() => {});
-    await query("ALTER TABLE employees MODIFY COLUMN photo LONGBLOB").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN waid VARCHAR(50) NULL AFTER badge_no").catch(() => {});
-    
-    // Ensure all report-specific columns exist
-    await query("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN management_tier VARCHAR(50) DEFAULT 'Non Management'").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN branch_vs_mo VARCHAR(20) DEFAULT 'Branch'").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN admin_line VARCHAR(100) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN position_level_1 VARCHAR(100) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN position_level_2 VARCHAR(100) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN microfin_position VARCHAR(150) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN second_citizenship VARCHAR(100) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN termination_reason VARCHAR(255) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => {});
-    await query("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => {});
-    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => {});
-    executeCloudQuery("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => {});
+    await query("ALTER TABLE employees MODIFY COLUMN photo_url LONGTEXT").catch(() => { });
+    await query("ALTER TABLE employees MODIFY COLUMN photo LONGBLOB").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN waid VARCHAR(50) NULL AFTER badge_no").catch(() => { });
 
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN employer_social_security_12 DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN family_allowance DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN overtime_amount DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN adjust_1 DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN adjust_2 DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
-    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN earnings_2 DECIMAL(15,2) DEFAULT 0.00").catch(() => {});
+    // Ensure all report-specific columns exist
+    await query("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN management_tier VARCHAR(50) DEFAULT 'Non Management'").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN branch_vs_mo VARCHAR(20) DEFAULT 'Branch'").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN admin_line VARCHAR(100) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN position_level_1 VARCHAR(100) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN position_level_2 VARCHAR(100) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN microfin_position VARCHAR(150) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN second_citizenship VARCHAR(100) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN termination_reason VARCHAR(255) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
+
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN employer_social_security_12 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN family_allowance DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN overtime_amount DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN adjust_1 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN adjust_2 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
+    await query("ALTER TABLE payroll_finalized_rows ADD COLUMN earnings_2 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
 
     const cols = await query('SHOW COLUMNS FROM employees');
     employeeTableColumns = new Set(cols.map(c => c.Field));
@@ -1661,7 +1661,7 @@ app.post('/api/employees/:id/photo', upload.single('photo'), async (req, res) =>
 
     const photoData = req.file.buffer;
     await query('UPDATE employees SET photo = ? WHERE id = ?', [photoData, req.params.id]);
-    
+
     broadcastRealtimeEvent({
       type: 'DATA_CHANGED',
       table: 'employees',
@@ -1770,7 +1770,7 @@ app.post('/api/employee/self-photo', async (req, res) => {
         module: 'Employee Profile',
         details: `Updated personal profile photo (${targetEmp.badge_no || targetEmp.employee_id})`,
         status: 'success'
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     broadcastRealtimeEvent({
@@ -1790,7 +1790,7 @@ app.post('/api/employee/self-photo', async (req, res) => {
 app.delete('/api/employees/:id/photo', async (req, res) => {
   try {
     await query('UPDATE employees SET photo = NULL, photo_url = NULL WHERE id = ?', [req.params.id]);
-    
+
     broadcastRealtimeEvent({
       type: 'DATA_CHANGED',
       table: 'employees',
@@ -1809,7 +1809,7 @@ app.delete('/api/employees/:id/photo', async (req, res) => {
 app.get('/api/employees/:id/photo', async (req, res) => {
   try {
     const results = await query('SELECT photo FROM employees WHERE id = ?', [req.params.id]);
-    
+
     if (results.length === 0 || !results[0].photo) {
       return res.status(404).json({ error: 'Photo not found' });
     }
@@ -1860,7 +1860,7 @@ const formatEmployeeRow = (row) => {
   try {
     if (row.children_details) childrenList = JSON.parse(row.children_details);
     else if (row.children_json) childrenList = JSON.parse(row.children_json);
-  } catch (e) {}
+  } catch (e) { }
 
   const resolvedPhoto = (row.photo_url && row.photo_url.length > 0) ? row.photo_url : ((row.photo && row.photo.length > 0) ? `/api/employees/${row.id}/photo` : null);
 
@@ -1885,10 +1885,10 @@ const formatEmployeeRow = (row) => {
     yearsOfEmployment: row.years_of_employment || 0,
     yearsInPosition: row.years_in_position || 0,
     gender: row.gender === 'male' || row.gender === 'Male' ? 'ذكر' : row.gender === 'female' || row.gender === 'Female' ? 'أنثى' : 'غير محدد',
-    maritalStatus: row.marital_status === 'single' ? 'أعزب' : 
-                   row.marital_status === 'married' ? 'متأهل' :
-                   row.marital_status === 'divorced' ? 'مطلق' : 
-                   row.marital_status === 'widow' ? 'أرمل' : 'غير محدد',
+    maritalStatus: row.marital_status === 'single' ? 'أعزب' :
+      row.marital_status === 'married' ? 'متأهل' :
+        row.marital_status === 'divorced' ? 'مطلق' :
+          row.marital_status === 'widow' ? 'أرمل' : 'غير محدد',
     nationality: row.nationality || 'عراقي',
     secondCitizenship: row.second_citizenship || '',
     second_citizenship: row.second_citizenship || '',
@@ -1939,8 +1939,8 @@ const formatEmployeeRow = (row) => {
     termOfContract: (row.term_of_contract === 'عقد موظف جديد' || row.term_of_contract === 'عقد دائمي')
       ? row.term_of_contract
       : ((formatDateStr(row.original_start_date) && formatDateStr(row.contract_start_date) && formatDateStr(row.original_start_date) === formatDateStr(row.contract_start_date))
-          ? 'عقد موظف جديد'
-          : 'عقد دائمي'),
+        ? 'عقد موظف جديد'
+        : 'عقد دائمي'),
     grade: row.grade || '',
     trainingsRecord: row.trainings_record || '',
     warningsRecord: row.warnings_record || '',
@@ -2104,13 +2104,13 @@ function buildEmployeeCandidateData(data, sMap = {}) {
   const yearsInPosition = parseNum(data.yearsInPosition || data.years_in_position);
   const exitDate = formatDate(data.exitDate || data.exit_date);
 
-  const genderVal = data.gender === 'ذكر' || data.gender === 'male' || data.gender === 'Male' ? 'male' : 
-                   data.gender === 'أنثى' || data.gender === 'female' || data.gender === 'Female' ? 'female' : 'male';
-                   
-  const maritalVal = data.maritalStatus === 'أعزب' || data.marital_status === 'single' ? 'single' : 
-                    data.maritalStatus === 'متأهل' || data.marital_status === 'married' ? 'married' :
-                    data.maritalStatus === 'مطلق' || data.marital_status === 'divorced' ? 'divorced' : 
-                    data.maritalStatus === 'أرمل' || data.marital_status === 'widow' ? 'widow' : 'single';
+  const genderVal = data.gender === 'ذكر' || data.gender === 'male' || data.gender === 'Male' ? 'male' :
+    data.gender === 'أنثى' || data.gender === 'female' || data.gender === 'Female' ? 'female' : 'male';
+
+  const maritalVal = data.maritalStatus === 'أعزب' || data.marital_status === 'single' ? 'single' :
+    data.maritalStatus === 'متأهل' || data.marital_status === 'married' ? 'married' :
+      data.maritalStatus === 'مطلق' || data.marital_status === 'divorced' ? 'divorced' :
+        data.maritalStatus === 'أرمل' || data.marital_status === 'widow' ? 'widow' : 'single';
 
   const nationality = data.nationality || 'عراقي';
   const department = data.department || data.department_ar || null;
@@ -2144,7 +2144,7 @@ function buildEmployeeCandidateData(data, sMap = {}) {
   let photoData = null;
   let finalPhotoUrl = null;
   const rawPhoto = (data.photo !== undefined && data.photo !== null) ? data.photo :
-                   ((data.photoUrl !== undefined && data.photoUrl !== null) ? data.photoUrl : data.photo_url);
+    ((data.photoUrl !== undefined && data.photoUrl !== null) ? data.photoUrl : data.photo_url);
   const isPhotoExplicitlyRemoved = data.photo_removed === true || data.photo_removed === 1 || data.photo_removed === '1' ||
     (hasPhotoField && (rawPhoto === '' || rawPhoto === null || data.photo === '' || data.photoUrl === '' || data.photo_url === ''));
 
@@ -2161,14 +2161,14 @@ function buildEmployeeCandidateData(data, sMap = {}) {
 
   const spouseName = data.spouseName || data.spouse_name || null;
   const spouseEmployedHere = (data.spouseEmployedHere || data.spouse_employed_here) ? 1 : 0;
-  
+
   let rawChildrenList = [];
   if (Array.isArray(data.childrenList)) {
     rawChildrenList = data.childrenList;
   } else if (typeof data.childrenList === 'string') {
-    try { rawChildrenList = JSON.parse(data.childrenList); } catch (e) {}
+    try { rawChildrenList = JSON.parse(data.childrenList); } catch (e) { }
   } else if (data.childrenDetails) {
-    try { rawChildrenList = JSON.parse(data.childrenDetails); } catch (e) {}
+    try { rawChildrenList = JSON.parse(data.childrenDetails); } catch (e) { }
   }
 
   const processedChildrenList = rawChildrenList.map(ch => {
@@ -2323,13 +2323,13 @@ app.post('/api/employees', async (req, res) => {
     const yearsInPosition = parseNum(data.yearsInPosition || data.years_in_position);
     const exitDate = formatDate(data.exitDate || data.exit_date);
 
-    const genderVal = data.gender === 'ذكر' || data.gender === 'male' || data.gender === 'Male' ? 'male' : 
-                     data.gender === 'أنثى' || data.gender === 'female' || data.gender === 'Female' ? 'female' : 'male';
-                     
-    const maritalVal = data.maritalStatus === 'أعزب' || data.marital_status === 'single' ? 'single' : 
-                      data.maritalStatus === 'متأهل' || data.marital_status === 'married' ? 'married' :
-                      data.maritalStatus === 'مطلق' || data.marital_status === 'divorced' ? 'divorced' : 
-                      data.maritalStatus === 'أرمل' || data.marital_status === 'widow' ? 'widow' : 'single';
+    const genderVal = data.gender === 'ذكر' || data.gender === 'male' || data.gender === 'Male' ? 'male' :
+      data.gender === 'أنثى' || data.gender === 'female' || data.gender === 'Female' ? 'female' : 'male';
+
+    const maritalVal = data.maritalStatus === 'أعزب' || data.marital_status === 'single' ? 'single' :
+      data.maritalStatus === 'متأهل' || data.marital_status === 'married' ? 'married' :
+        data.maritalStatus === 'مطلق' || data.marital_status === 'divorced' ? 'divorced' :
+          data.maritalStatus === 'أرمل' || data.marital_status === 'widow' ? 'widow' : 'single';
 
     const nationality = data.nationality || 'عراقي';
     const department = data.department || null;
@@ -2352,20 +2352,28 @@ app.post('/api/employees', async (req, res) => {
 
     if ((certificateAllowance === 0 || isNaN(certificateAllowance)) && graduationDegree) {
       try {
-        const settingRows = await query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('certificate_allowance_diplome', 'certificate_allowance_bachelar', 'certificate_allowance_master', 'certificate_allowance_currency', 'usd_to_iqd_rate')");
+        const settingRows = await query("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('certificate_allowance_diplome', 'certificate_allowance_bachelar', 'certificate_allowance_master', 'certificate_allowance_diplome_other', 'certificate_allowance_bachelar_other', 'certificate_allowance_master_other', 'certificate_allowance_currency', 'usd_to_iqd_rate')");
         const sMap = {};
         (settingRows || []).forEach(r => { sMap[r.setting_key] = r.setting_value; });
         const normDeg = String(graduationDegree).trim().toLowerCase();
+        const posStr = `${positionAr || ''} ${positionEn || ''} ${data.microfin_position || data.microfinPosition || ''}`.toLowerCase();
+        const isHigher =
+          posStr.includes('general manager') || posStr.includes('general mangar') || posStr.includes('co-general') ||
+          posStr.includes('مدير عام') || posStr.includes('المدير العام') ||
+          posStr.includes('authorized manager') || posStr.includes('athuraty maanager') ||
+          posStr.includes('المدير المفوض') || posStr.includes('مدير مفوض') ||
+          (!(posStr.includes('office manager') || posStr.includes('مدير مكتب') || posStr.includes('assistant') || posStr.includes('مساعد') || posStr.includes('coordinator') || posStr.includes('منسق') || posStr.includes('receptionist') || posStr.includes('استقبال') || posStr.includes('analyst') || posStr.includes('محلل') || posStr.includes('clerk') || posStr.includes('admin') || posStr.includes('staff')) &&
+            (posStr.includes('loan officer') || posStr.includes('مسؤول قروض') || posStr.includes('مسؤول القروض') || posStr.includes('ضابط قروض')));
         let rawPolicyVal = 0;
         if (normDeg.includes('diplom') || normDeg.includes('دبلوم')) {
-          rawPolicyVal = parseFloat(sMap['certificate_allowance_diplome'] || '50000') || 50000;
+          rawPolicyVal = parseFloat(isHigher ? (sMap['certificate_allowance_diplome'] ?? '0') : (sMap['certificate_allowance_diplome_other'] ?? '0')) || 0;
         } else if (normDeg.includes('bachelor') || normDeg.includes('bachelar') || normDeg.includes('بكالوريوس')) {
-          rawPolicyVal = parseFloat(sMap['certificate_allowance_bachelar'] || '100000') || 100000;
+          rawPolicyVal = parseFloat(isHigher ? (sMap['certificate_allowance_bachelar'] ?? '10') : (sMap['certificate_allowance_bachelar_other'] ?? '9')) || 0;
         } else if (normDeg.includes('master') || normDeg.includes('ماجستير')) {
-          rawPolicyVal = parseFloat(sMap['certificate_allowance_master'] || '150000') || 150000;
+          rawPolicyVal = parseFloat(isHigher ? (sMap['certificate_allowance_master'] ?? '15') : (sMap['certificate_allowance_master_other'] ?? '14')) || 0;
         }
-        const curr = sMap['certificate_allowance_currency'] || 'IQD';
-        const fx = parseFloat(sMap['usd_to_iqd_rate'] || '1520') || 1520;
+        const curr = sMap['certificate_allowance_currency'] || 'USD';
+        const fx = parseFloat(sMap['usd_to_iqd_rate'] || '1500') || 1500;
         certificateAllowance = curr === 'USD' ? Math.round(rawPolicyVal * fx) : rawPolicyVal;
       } catch (e) {
         console.warn('Could not auto-calculate certificate allowance in server:', e.message);
@@ -2383,7 +2391,7 @@ app.post('/api/employees', async (req, res) => {
     let photoData = null;
     let finalPhotoUrl = null;
     const rawPhoto = (data.photo !== undefined && data.photo !== null) ? data.photo :
-                     ((data.photoUrl !== undefined && data.photoUrl !== null) ? data.photoUrl : data.photo_url);
+      ((data.photoUrl !== undefined && data.photoUrl !== null) ? data.photoUrl : data.photo_url);
     const isPhotoExplicitlyRemoved = data.photo_removed === true || data.photo_removed === 1 || data.photo_removed === '1' ||
       (hasPhotoField && (rawPhoto === '' || rawPhoto === null || data.photo === '' || data.photoUrl === '' || data.photo_url === ''));
 
@@ -2401,14 +2409,14 @@ app.post('/api/employees', async (req, res) => {
 
     const spouseName = data.spouseName || data.spouse_name || null;
     const spouseEmployedHere = (data.spouseEmployedHere || data.spouse_employed_here) ? 1 : 0;
-    
+
     let rawChildrenList = [];
     if (Array.isArray(data.childrenList)) {
       rawChildrenList = data.childrenList;
     } else if (typeof data.childrenList === 'string') {
-      try { rawChildrenList = JSON.parse(data.childrenList); } catch (e) {}
+      try { rawChildrenList = JSON.parse(data.childrenList); } catch (e) { }
     } else if (data.childrenDetails) {
-      try { rawChildrenList = JSON.parse(data.childrenDetails); } catch (e) {}
+      try { rawChildrenList = JSON.parse(data.childrenDetails); } catch (e) { }
     }
 
     const processedChildrenList = rawChildrenList.map(ch => {
@@ -2565,146 +2573,146 @@ app.post('/api/employees', async (req, res) => {
       }
     }
 
-      // Normalize empty strings to null so UNIQUE index permits multiple unset values
-      if (candidateData.employee_id && typeof candidateData.employee_id === 'string' && candidateData.employee_id.trim() === '') {
-        candidateData.employee_id = null;
+    // Normalize empty strings to null so UNIQUE index permits multiple unset values
+    if (candidateData.employee_id && typeof candidateData.employee_id === 'string' && candidateData.employee_id.trim() === '') {
+      candidateData.employee_id = null;
+    }
+    if (candidateData.badge_no && typeof candidateData.badge_no === 'string' && candidateData.badge_no.trim() === '') {
+      candidateData.badge_no = null;
+    }
+    if (candidateData.national_id && typeof candidateData.national_id === 'string' && candidateData.national_id.trim() === '') {
+      candidateData.national_id = null;
+    }
+
+    // ── Strict Uniqueness Validation for Employee ID, Badge No, and National ID ──
+    if (candidateData.employee_id) {
+      const conflictEmpId = await query(
+        'SELECT id, full_name_ar, full_name_en, employee_id FROM employees WHERE employee_id = ? AND (? IS NULL OR id != ?)',
+        [candidateData.employee_id, targetDbId, targetDbId]
+      );
+      if (conflictEmpId && conflictEmpId.length > 0) {
+        const empName = conflictEmpId[0].full_name_ar || conflictEmpId[0].full_name_en || conflictEmpId[0].employee_id;
+        return res.status(400).json({
+          error: `الرقم الوظيفي (${candidateData.employee_id}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون الرقم الوظيفي فريداً ولا يتكرر. | Employee ID (${candidateData.employee_id}) is already in use by: ${empName}`,
+          field: 'employee_id'
+        });
       }
-      if (candidateData.badge_no && typeof candidateData.badge_no === 'string' && candidateData.badge_no.trim() === '') {
-        candidateData.badge_no = null;
+    }
+
+    if (candidateData.badge_no) {
+      const conflictBadge = await query(
+        'SELECT id, full_name_ar, full_name_en, badge_no FROM employees WHERE badge_no = ? AND (? IS NULL OR id != ?)',
+        [candidateData.badge_no, targetDbId, targetDbId]
+      );
+      if (conflictBadge && conflictBadge.length > 0) {
+        const empName = conflictBadge[0].full_name_ar || conflictBadge[0].full_name_en || conflictBadge[0].badge_no;
+        return res.status(400).json({
+          error: `رقم الباج (${candidateData.badge_no}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون رقم الباج فريداً ولا يتكرر. | Badge No (${candidateData.badge_no}) is already in use by: ${empName}`,
+          field: 'badge_no'
+        });
       }
-      if (candidateData.national_id && typeof candidateData.national_id === 'string' && candidateData.national_id.trim() === '') {
-        candidateData.national_id = null;
+    }
+
+    if (candidateData.national_id) {
+      const conflictNational = await query(
+        'SELECT id, full_name_ar, full_name_en, national_id FROM employees WHERE national_id = ? AND (? IS NULL OR id != ?)',
+        [candidateData.national_id, targetDbId, targetDbId]
+      );
+      if (conflictNational && conflictNational.length > 0) {
+        const empName = conflictNational[0].full_name_ar || conflictNational[0].full_name_en || conflictNational[0].national_id;
+        return res.status(400).json({
+          error: `رقم البطاقة الوطنية / الهوية (${candidateData.national_id}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون رقم الهوية فريداً ولا يتكرر. | National ID (${candidateData.national_id}) is already in use by: ${empName}`,
+          field: 'national_id'
+        });
+      }
+    }
+
+    let finalEmpDbId = targetDbId;
+    if (existing && existing.length > 0 && targetDbId) {
+      console.log('Updating existing employee ID:', targetDbId);
+      let updateCols = validColumns.filter(col => col !== 'id');
+      if (!hasPhotoField && !photoData && !finalPhotoUrl) {
+        updateCols = updateCols.filter(col => col !== 'photo' && col !== 'photo_url');
+      }
+      const updateVals = updateCols.map(col => candidateData[col]);
+      updateVals.push(targetDbId);
+
+      const cleanEmpId = candidateData.employee_id || '';
+      let whereClause = 'WHERE id = ?';
+      if (cleanEmpId) {
+        whereClause = 'WHERE id = ? OR employee_id = ?';
+        updateVals.push(cleanEmpId);
       }
 
-      // ── Strict Uniqueness Validation for Employee ID, Badge No, and National ID ──
-      if (candidateData.employee_id) {
-        const conflictEmpId = await query(
-          'SELECT id, full_name_ar, full_name_en, employee_id FROM employees WHERE employee_id = ? AND (? IS NULL OR id != ?)',
-          [candidateData.employee_id, targetDbId, targetDbId]
-        );
-        if (conflictEmpId && conflictEmpId.length > 0) {
-          const empName = conflictEmpId[0].full_name_ar || conflictEmpId[0].full_name_en || conflictEmpId[0].employee_id;
-          return res.status(400).json({
-            error: `الرقم الوظيفي (${candidateData.employee_id}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون الرقم الوظيفي فريداً ولا يتكرر. | Employee ID (${candidateData.employee_id}) is already in use by: ${empName}`,
-            field: 'employee_id'
-          });
-        }
-      }
-
-      if (candidateData.badge_no) {
-        const conflictBadge = await query(
-          'SELECT id, full_name_ar, full_name_en, badge_no FROM employees WHERE badge_no = ? AND (? IS NULL OR id != ?)',
-          [candidateData.badge_no, targetDbId, targetDbId]
-        );
-        if (conflictBadge && conflictBadge.length > 0) {
-          const empName = conflictBadge[0].full_name_ar || conflictBadge[0].full_name_en || conflictBadge[0].badge_no;
-          return res.status(400).json({
-            error: `رقم الباج (${candidateData.badge_no}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون رقم الباج فريداً ولا يتكرر. | Badge No (${candidateData.badge_no}) is already in use by: ${empName}`,
-            field: 'badge_no'
-          });
-        }
-      }
-
-      if (candidateData.national_id) {
-        const conflictNational = await query(
-          'SELECT id, full_name_ar, full_name_en, national_id FROM employees WHERE national_id = ? AND (? IS NULL OR id != ?)',
-          [candidateData.national_id, targetDbId, targetDbId]
-        );
-        if (conflictNational && conflictNational.length > 0) {
-          const empName = conflictNational[0].full_name_ar || conflictNational[0].full_name_en || conflictNational[0].national_id;
-          return res.status(400).json({
-            error: `رقم البطاقة الوطنية / الهوية (${candidateData.national_id}) مستخدم بالفعل للموظف: ${empName}. يجب أن يكون رقم الهوية فريداً ولا يتكرر. | National ID (${candidateData.national_id}) is already in use by: ${empName}`,
-            field: 'national_id'
-          });
-        }
-      }
-
-      let finalEmpDbId = targetDbId;
-      if (existing && existing.length > 0 && targetDbId) {
-        console.log('Updating existing employee ID:', targetDbId);
-        let updateCols = validColumns.filter(col => col !== 'id');
-        if (!hasPhotoField && !photoData && !finalPhotoUrl) {
-          updateCols = updateCols.filter(col => col !== 'photo' && col !== 'photo_url');
-        }
-        const updateVals = updateCols.map(col => candidateData[col]);
-        updateVals.push(targetDbId);
-
-        const cleanEmpId = candidateData.employee_id || '';
-        let whereClause = 'WHERE id = ?';
-        if (cleanEmpId) {
-          whereClause = 'WHERE id = ? OR employee_id = ?';
-          updateVals.push(cleanEmpId);
-        }
-
-        const setClause = updateCols.map(col => `${col} = ?`).join(', ');
-        try {
-          await query(`UPDATE employees SET ${setClause}, updated_at = NOW() ${whereClause}`, updateVals);
-          console.log('Employee updated successfully');
-        } catch (updateErr) {
-          console.error('MySQL UPDATE error details:', updateErr);
-          if (updateErr.code === 'ER_DUP_ENTRY') {
-            let msg = 'يوجد حقل مكرر في البيانات';
-            if (updateErr.message.includes('unique_badge_no') || updateErr.message.includes('badge_no')) {
-              msg = 'رقم الباج (Badge No) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            } else if (updateErr.message.includes('unique_national_id') || updateErr.message.includes('national_id')) {
-              msg = 'رقم البطاقة الوطنية (National ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            } else if (updateErr.message.includes('employee_id')) {
-              msg = 'الرقم الوظيفي (Employee ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            }
-            return res.status(400).json({ error: msg });
+      const setClause = updateCols.map(col => `${col} = ?`).join(', ');
+      try {
+        await query(`UPDATE employees SET ${setClause}, updated_at = NOW() ${whereClause}`, updateVals);
+        console.log('Employee updated successfully');
+      } catch (updateErr) {
+        console.error('MySQL UPDATE error details:', updateErr);
+        if (updateErr.code === 'ER_DUP_ENTRY') {
+          let msg = 'يوجد حقل مكرر في البيانات';
+          if (updateErr.message.includes('unique_badge_no') || updateErr.message.includes('badge_no')) {
+            msg = 'رقم الباج (Badge No) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
+          } else if (updateErr.message.includes('unique_national_id') || updateErr.message.includes('national_id')) {
+            msg = 'رقم البطاقة الوطنية (National ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
+          } else if (updateErr.message.includes('employee_id')) {
+            msg = 'الرقم الوظيفي (Employee ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
           }
-          throw updateErr;
+          return res.status(400).json({ error: msg });
         }
-      } else {
-        console.log('Inserting new employee...');
-        let insertCols = validColumns.filter(col => col !== 'id');
-        const insertVals = insertCols.map(col => candidateData[col]);
-        const placeholders = insertCols.map(() => '?').join(', ');
-
-        try {
-          const insertResult = await query(`INSERT INTO employees (${insertCols.join(', ')}) VALUES (${placeholders})`, insertVals);
-          finalEmpDbId = insertResult.insertId;
-          console.log('Employee inserted successfully with auto-increment ID:', finalEmpDbId);
-        } catch (insertErr) {
-          console.error('MySQL INSERT error details:', insertErr);
-          if (insertErr.code === 'ER_DUP_ENTRY') {
-            let msg = 'يوجد حقل مكرر في البيانات';
-            if (insertErr.message.includes('unique_badge_no') || insertErr.message.includes('badge_no')) {
-              msg = 'رقم الباج (Badge No) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            } else if (insertErr.message.includes('unique_national_id') || insertErr.message.includes('national_id')) {
-              msg = 'رقم البطاقة الوطنية (National ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            } else if (insertErr.message.includes('employee_id')) {
-              msg = 'الرقم الوظيفي (Employee ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
-            }
-            return res.status(400).json({ error: msg });
-          }
-          throw insertErr;
-        }
+        throw updateErr;
       }
+    } else {
+      console.log('Inserting new employee...');
+      let insertCols = validColumns.filter(col => col !== 'id');
+      const insertVals = insertCols.map(col => candidateData[col]);
+      const placeholders = insertCols.map(() => '?').join(', ');
 
-      if (finalEmpDbId && Array.isArray(processedChildrenList)) {
-        try {
-          await query('DELETE FROM employee_children WHERE employee_id = ?', [finalEmpDbId]).catch(() => {});
-          for (const ch of processedChildrenList) {
-            if (ch && (ch.name || ch.dob)) {
-              await query(
-                'INSERT INTO employee_children (employee_id, name, relation, dob, age) VALUES (?, ?, ?, ?, ?)',
-                [finalEmpDbId, ch.name || '', ch.relation || 'Son', ch.dob || null, ch.age || 0]
-              ).catch(err => console.warn('Child table sync insert err:', err.message));
-            }
+      try {
+        const insertResult = await query(`INSERT INTO employees (${insertCols.join(', ')}) VALUES (${placeholders})`, insertVals);
+        finalEmpDbId = insertResult.insertId;
+        console.log('Employee inserted successfully with auto-increment ID:', finalEmpDbId);
+      } catch (insertErr) {
+        console.error('MySQL INSERT error details:', insertErr);
+        if (insertErr.code === 'ER_DUP_ENTRY') {
+          let msg = 'يوجد حقل مكرر في البيانات';
+          if (insertErr.message.includes('unique_badge_no') || insertErr.message.includes('badge_no')) {
+            msg = 'رقم الباج (Badge No) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
+          } else if (insertErr.message.includes('unique_national_id') || insertErr.message.includes('national_id')) {
+            msg = 'رقم البطاقة الوطنية (National ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
+          } else if (insertErr.message.includes('employee_id')) {
+            msg = 'الرقم الوظيفي (Employee ID) مسجل بالفعل لموظف آخر. يجب أن يكون فريداً ولا يتكرر.';
           }
-        } catch (childSyncErr) {
-          console.warn('Note on employee_children sync:', childSyncErr.message);
+          return res.status(400).json({ error: msg });
         }
+        throw insertErr;
       }
+    }
 
-      broadcastRealtimeEvent({
-        type: 'DATA_CHANGED',
-        table: 'employees',
-        timestamp: new Date().toISOString()
-      });
+    if (finalEmpDbId && Array.isArray(processedChildrenList)) {
+      try {
+        await query('DELETE FROM employee_children WHERE employee_id = ?', [finalEmpDbId]).catch(() => { });
+        for (const ch of processedChildrenList) {
+          if (ch && (ch.name || ch.dob)) {
+            await query(
+              'INSERT INTO employee_children (employee_id, name, relation, dob, age) VALUES (?, ?, ?, ?, ?)',
+              [finalEmpDbId, ch.name || '', ch.relation || 'Son', ch.dob || null, ch.age || 0]
+            ).catch(err => console.warn('Child table sync insert err:', err.message));
+          }
+        }
+      } catch (childSyncErr) {
+        console.warn('Note on employee_children sync:', childSyncErr.message);
+      }
+    }
 
-      res.json({ success: true, id: String(finalEmpDbId), data, updated: !!(existing && existing.length > 0) });
+    broadcastRealtimeEvent({
+      type: 'DATA_CHANGED',
+      table: 'employees',
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({ success: true, id: String(finalEmpDbId), data, updated: !!(existing && existing.length > 0) });
   } catch (err) {
     console.error('Error saving employee:', err);
     res.status(500).json({ error: err.message });
@@ -2745,7 +2753,7 @@ app.post('/api/employees/batch-import', async (req, res) => {
     suppressCloudPull(['branches', 'positions', 'departments', 'settings_offices', 'settings_positions'], 0);
 
     // 1. Reload table columns once
-    await loadEmployeeColumns().catch(() => {});
+    await loadEmployeeColumns().catch(() => { });
 
     // Build employee names set for strict guard against inserting person names into settings master tables
     const employeeNames = new Set();
@@ -3134,34 +3142,34 @@ async function executeDeleteAllEmployees(req, res) {
     console.log('[DELETE-ALL-EMPLOYEES] Deleting all employees and clearing branches, positions, departments...');
 
     await query('SET FOREIGN_KEY_CHECKS = 0');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => { });
 
     // 1. Clear employees
     await query('TRUNCATE TABLE employees').catch(() => query('DELETE FROM employees'));
-    if (!isRailway) executeCloudQuery('TRUNCATE TABLE employees').catch(() => executeCloudQuery('DELETE FROM employees')).catch(() => {});
+    if (!isRailway) executeCloudQuery('TRUNCATE TABLE employees').catch(() => executeCloudQuery('DELETE FROM employees')).catch(() => { });
 
     // 2. Clear Locations (branches, settings_offices, drv_offices)
     await query('TRUNCATE TABLE branches').catch(() => query('DELETE FROM branches'));
     await query('TRUNCATE TABLE settings_offices').catch(() => query('DELETE FROM settings_offices'));
     if (!isRailway) {
-      executeCloudQuery('TRUNCATE TABLE branches').catch(() => executeCloudQuery('DELETE FROM branches')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE settings_offices').catch(() => executeCloudQuery('DELETE FROM settings_offices')).catch(() => {});
+      executeCloudQuery('TRUNCATE TABLE branches').catch(() => executeCloudQuery('DELETE FROM branches')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE settings_offices').catch(() => executeCloudQuery('DELETE FROM settings_offices')).catch(() => { });
     }
 
     // 3. Clear Positions (positions, settings_positions)
     await query('TRUNCATE TABLE positions').catch(() => query('DELETE FROM positions'));
     await query('TRUNCATE TABLE settings_positions').catch(() => query('DELETE FROM settings_positions'));
     if (!isRailway) {
-      executeCloudQuery('TRUNCATE TABLE positions').catch(() => executeCloudQuery('DELETE FROM positions')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE settings_positions').catch(() => executeCloudQuery('DELETE FROM settings_positions')).catch(() => {});
+      executeCloudQuery('TRUNCATE TABLE positions').catch(() => executeCloudQuery('DELETE FROM positions')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE settings_positions').catch(() => executeCloudQuery('DELETE FROM settings_positions')).catch(() => { });
     }
 
     // 4. Clear Departments (departments and department_heads)
     await query('TRUNCATE TABLE departments').catch(() => query('DELETE FROM departments'));
     await query('TRUNCATE TABLE department_heads').catch(() => query('DELETE FROM department_heads'));
     if (!isRailway) {
-      executeCloudQuery('TRUNCATE TABLE departments').catch(() => executeCloudQuery('DELETE FROM departments')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE department_heads').catch(() => executeCloudQuery('DELETE FROM department_heads')).catch(() => {});
+      executeCloudQuery('TRUNCATE TABLE departments').catch(() => executeCloudQuery('DELETE FROM departments')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE department_heads').catch(() => executeCloudQuery('DELETE FROM department_heads')).catch(() => { });
     }
 
     // 5. Clear related employee-specific tables
@@ -3183,20 +3191,20 @@ async function executeDeleteAllEmployees(req, res) {
       'leave_requests'
     ];
     for (const tbl of employeeRelatedTables) {
-      await query(`TRUNCATE TABLE \`${tbl}\``).catch(() => query(`DELETE FROM \`${tbl}\``)).catch(() => {});
+      await query(`TRUNCATE TABLE \`${tbl}\``).catch(() => query(`DELETE FROM \`${tbl}\``)).catch(() => { });
       if (!isRailway) {
-        executeCloudQuery(`TRUNCATE TABLE \`${tbl}\``).catch(() => executeCloudQuery(`DELETE FROM \`${tbl}\``)).catch(() => {});
+        executeCloudQuery(`TRUNCATE TABLE \`${tbl}\``).catch(() => executeCloudQuery(`DELETE FROM \`${tbl}\``)).catch(() => { });
       }
     }
 
     await query('SET FOREIGN_KEY_CHECKS = 1');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => { });
 
     // Clear deletion tombstones for these tables so autoCloudSync doesn't resurrect them
     const allCleared = ['employees', 'branches', 'positions', 'departments', 'settings_offices', 'settings_positions', ...employeeRelatedTables];
-    await query('DELETE FROM sync_deleted_records WHERE table_name IN (?)', [allCleared]).catch(() => {});
+    await query('DELETE FROM sync_deleted_records WHERE table_name IN (?)', [allCleared]).catch(() => { });
     if (!isRailway) {
-      await executeCloudQuery('DELETE FROM sync_deleted_records WHERE table_name IN (?)', [allCleared]).catch(() => {});
+      await executeCloudQuery('DELETE FROM sync_deleted_records WHERE table_name IN (?)', [allCleared]).catch(() => { });
     }
 
     // Record persistent operational wipe epoch marker in app_settings so Cloud ↔ Local sync
@@ -3211,7 +3219,7 @@ async function executeDeleteAllEmployees(req, res) {
        VALUES ('last_operational_wipe_at', ?, NOW())
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
       [wipePayload]
-    ).catch(() => {});
+    ).catch(() => { });
 
     if (!isRailway) {
       await executeCloudQuery(
@@ -3219,7 +3227,7 @@ async function executeDeleteAllEmployees(req, res) {
          VALUES ('last_operational_wipe_at', ?, NOW())
          ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
         [wipePayload]
-      ).catch(() => {});
+      ).catch(() => { });
     } else {
       // Running on Cloud (Railway): broadcast immediate OPERATIONAL_WIPE event to connected Local PCs
       broadcastRealtimeEvent({
@@ -3251,9 +3259,9 @@ async function executeDeleteAllEmployees(req, res) {
       metadata: { scope: 'delete_all_employees', environment: isRailway ? 'cloud' : 'local', clearedTablesCount: allCleared.length }
     });
 
-    res.json({ 
-      success: true, 
-      message: 'تم حذف جدول الموظفين وتفريغ الفروع والمسميات والأقسام بنجاح' 
+    res.json({
+      success: true,
+      message: 'تم حذف جدول الموظفين وتفريغ الفروع والمسميات والأقسام بنجاح'
     });
   } catch (err) {
     console.error('Error in DELETE /api/employees/all:', err);
@@ -3284,71 +3292,71 @@ app.delete('/api/employees/:id', async (req, res) => {
 
     // 2. Perform deletion with foreign key safety
     await query('SET FOREIGN_KEY_CHECKS = 0');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => { });
 
     await query('DELETE FROM employees WHERE id = ? OR employee_id = ? OR badge_no = ?', [id, id, id]);
     if (targetCode) {
-      await query('DELETE FROM users WHERE employee_id = ? OR username = ?', [targetCode, targetCode]).catch(() => {});
+      await query('DELETE FROM users WHERE employee_id = ? OR username = ?', [targetCode, targetCode]).catch(() => { });
       if (targetDbId) {
-        await query('DELETE FROM employee_contracts WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => {});
-        await query('DELETE FROM employee_status_changes WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => {});
-        await query('DELETE FROM employee_trainings WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => {});
-        await query('DELETE FROM employee_warnings WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => {});
-        await query('DELETE FROM leave_requests WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => {});
-        await query('DELETE FROM direct_supervisors WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => {});
-        await query('DELETE FROM department_heads WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => {});
-        await query('DELETE FROM attendance_exceptions WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => {});
-        await query('DELETE FROM approval_requests WHERE employee_id = ?', [targetDbId]).catch(() => {});
-        await query('DELETE FROM salary_slips WHERE employee_id = ?', [targetDbId]).catch(() => {});
-        await query('DELETE FROM support_tickets WHERE employee_id = ?', [targetDbId]).catch(() => {});
-        await query('DELETE FROM notifications WHERE employee_id = ?', [targetDbId]).catch(() => {});
-        await query('DELETE FROM assets WHERE employee_id = ?', [targetDbId]).catch(() => {});
-        await query('DELETE FROM employee_children WHERE employee_id = ?', [targetDbId]).catch(() => {});
+        await query('DELETE FROM employee_contracts WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => { });
+        await query('DELETE FROM employee_status_changes WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => { });
+        await query('DELETE FROM employee_trainings WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => { });
+        await query('DELETE FROM employee_warnings WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => { });
+        await query('DELETE FROM leave_requests WHERE employee_id = ? OR employee_id = ?', [targetCode, targetDbId]).catch(() => { });
+        await query('DELETE FROM direct_supervisors WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => { });
+        await query('DELETE FROM department_heads WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => { });
+        await query('DELETE FROM attendance_exceptions WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => { });
+        await query('DELETE FROM approval_requests WHERE employee_id = ?', [targetDbId]).catch(() => { });
+        await query('DELETE FROM salary_slips WHERE employee_id = ?', [targetDbId]).catch(() => { });
+        await query('DELETE FROM support_tickets WHERE employee_id = ?', [targetDbId]).catch(() => { });
+        await query('DELETE FROM notifications WHERE employee_id = ?', [targetDbId]).catch(() => { });
+        await query('DELETE FROM assets WHERE employee_id = ?', [targetDbId]).catch(() => { });
+        await query('DELETE FROM employee_children WHERE employee_id = ?', [targetDbId]).catch(() => { });
       }
     }
 
     if (!isRailway) {
-      executeCloudQuery('DELETE FROM employees WHERE id = ? OR employee_id = ? OR badge_no = ?', [id, id, id]).catch(() => {});
+      executeCloudQuery('DELETE FROM employees WHERE id = ? OR employee_id = ? OR badge_no = ?', [id, id, id]).catch(() => { });
       if (targetCode) {
-        executeCloudQuery('DELETE FROM users WHERE employee_id = ? OR username = ?', [targetCode, targetCode]).catch(() => {});
+        executeCloudQuery('DELETE FROM users WHERE employee_id = ? OR username = ?', [targetCode, targetCode]).catch(() => { });
       }
     }
 
     await query('SET FOREIGN_KEY_CHECKS = 1');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => { });
 
     // 3. Record tombstones for both DB ID and employee_id to guarantee Cloud & Local deletion sync
     const tombSql = 'INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE source_env = VALUES(source_env), deleted_at = NOW()';
-    
-    db.query(tombSql, ['employees', String(id), sourceEnv], () => {});
-    if (!isRailway) executeCloudQuery(tombSql, ['employees', String(id), 'local']).catch(() => {});
+
+    db.query(tombSql, ['employees', String(id), sourceEnv], () => { });
+    if (!isRailway) executeCloudQuery(tombSql, ['employees', String(id), 'local']).catch(() => { });
 
     if (targetCode) {
-      db.query(tombSql, ['employees', String(targetCode), sourceEnv], () => {});
-      db.query(tombSql, ['users', String(targetCode), sourceEnv], () => {});
+      db.query(tombSql, ['employees', String(targetCode), sourceEnv], () => { });
+      db.query(tombSql, ['users', String(targetCode), sourceEnv], () => { });
       if (!isRailway) {
-        executeCloudQuery(tombSql, ['employees', String(targetCode), 'local']).catch(() => {});
-        executeCloudQuery(tombSql, ['users', String(targetCode), 'local']).catch(() => {});
+        executeCloudQuery(tombSql, ['employees', String(targetCode), 'local']).catch(() => { });
+        executeCloudQuery(tombSql, ['users', String(targetCode), 'local']).catch(() => { });
       }
     }
 
     // 4. Also clean up department if employee was head or if department becomes empty
     const empDept = emp ? (emp.department || '').trim() : null;
     if (empDept) {
-      await query('UPDATE departments SET manager_id = NULL, manager_name = NULL WHERE manager_id = ? OR manager_id = ?', [id, targetDbId]).catch(() => {});
-      await query('DELETE FROM department_heads WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => {});
+      await query('UPDATE departments SET manager_id = NULL, manager_name = NULL WHERE manager_id = ? OR manager_id = ?', [id, targetDbId]).catch(() => { });
+      await query('DELETE FROM department_heads WHERE employee_id = ? OR badge_no = ?', [targetDbId, targetCode]).catch(() => { });
 
       const remaining = await query(
         'SELECT COUNT(*) as cnt FROM employees WHERE (department = ? OR department = ?) AND id != ? AND employee_id != ?',
         [empDept, empDept, id, targetCode]
       ).catch(() => [{ cnt: 1 }]);
-      
+
       const count = remaining && remaining[0] ? remaining[0].cnt : 1;
       if (count === 0) {
         console.log(`[DELETE-EMPLOYEE] Department "${empDept}" has no remaining employees. Removing from departments...`);
-        await query('DELETE FROM departments WHERE name = ? OR name_ar = ? OR name_en = ?', [empDept, empDept, empDept]).catch(() => {});
+        await query('DELETE FROM departments WHERE name = ? OR name_ar = ? OR name_en = ?', [empDept, empDept, empDept]).catch(() => { });
         if (!isRailway) {
-          executeCloudQuery('DELETE FROM departments WHERE name = ? OR name_ar = ? OR name_en = ?', [empDept, empDept, empDept]).catch(() => {});
+          executeCloudQuery('DELETE FROM departments WHERE name = ? OR name_ar = ? OR name_en = ?', [empDept, empDept, empDept]).catch(() => { });
         }
         triggerRealtimeSync(db, 'departments');
       }
@@ -3357,7 +3365,7 @@ app.delete('/api/employees/:id', async (req, res) => {
     // Immediate sync triggering
     triggerRealtimeSync(db, 'employees');
     triggerRealtimeSync(db, 'departments');
-    syncLocalToCloud(db).catch(() => {});
+    syncLocalToCloud(db).catch(() => { });
 
     await recordAuditLog(req, {
       action: `حذف سجل موظف (${targetCode || id})`,
@@ -3380,7 +3388,7 @@ app.post(['/api/employees/delete-all', '/api/settings/employees/delete-all'], as
   try {
     const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.MYSQLHOST);
     await query('SET FOREIGN_KEY_CHECKS = 0');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => { });
 
     await query('TRUNCATE TABLE employees').catch(() => query('DELETE FROM employees'));
     await query('TRUNCATE TABLE branches').catch(() => query('DELETE FROM branches'));
@@ -3390,16 +3398,16 @@ app.post(['/api/employees/delete-all', '/api/settings/employees/delete-all'], as
     await query('TRUNCATE TABLE settings_positions').catch(() => query('DELETE FROM settings_positions'));
 
     if (!isRailway) {
-      executeCloudQuery('TRUNCATE TABLE employees').catch(() => executeCloudQuery('DELETE FROM employees')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE branches').catch(() => executeCloudQuery('DELETE FROM branches')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE positions').catch(() => executeCloudQuery('DELETE FROM positions')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE departments').catch(() => executeCloudQuery('DELETE FROM departments')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE settings_offices').catch(() => executeCloudQuery('DELETE FROM settings_offices')).catch(() => {});
-      executeCloudQuery('TRUNCATE TABLE settings_positions').catch(() => executeCloudQuery('DELETE FROM settings_positions')).catch(() => {});
+      executeCloudQuery('TRUNCATE TABLE employees').catch(() => executeCloudQuery('DELETE FROM employees')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE branches').catch(() => executeCloudQuery('DELETE FROM branches')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE positions').catch(() => executeCloudQuery('DELETE FROM positions')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE departments').catch(() => executeCloudQuery('DELETE FROM departments')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE settings_offices').catch(() => executeCloudQuery('DELETE FROM settings_offices')).catch(() => { });
+      executeCloudQuery('TRUNCATE TABLE settings_positions').catch(() => executeCloudQuery('DELETE FROM settings_positions')).catch(() => { });
     }
 
     await query('SET FOREIGN_KEY_CHECKS = 1');
-    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+    if (!isRailway) executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => { });
 
     triggerRealtimeSync(db, 'employees');
     triggerRealtimeSync(db, 'branches');
@@ -3440,7 +3448,7 @@ app.delete(['/api/leave-requests', '/api/leave-requests/all', '/api/leaves/reque
   try {
     const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.MYSQLHOST);
     await query('TRUNCATE TABLE leave_requests').catch(() => query('DELETE FROM leave_requests'));
-    if (!isRailway) executeCloudQuery('TRUNCATE TABLE leave_requests').catch(() => executeCloudQuery('DELETE FROM leave_requests')).catch(() => {});
+    if (!isRailway) executeCloudQuery('TRUNCATE TABLE leave_requests').catch(() => executeCloudQuery('DELETE FROM leave_requests')).catch(() => { });
     triggerRealtimeSync(db, 'leave_requests');
     res.json({ success: true, message: 'All leave requests cleared successfully' });
   } catch (err) {
@@ -3454,14 +3462,14 @@ app.get('/api/job-vacancies', async (req, res) => {
     const { status } = req.query;
     let queryStr = 'SELECT * FROM job_vacancies';
     const params = [];
-    
+
     if (status) {
       queryStr += ' WHERE status = ?';
       params.push(status);
     }
-    
+
     queryStr += ' ORDER BY created_date DESC';
-    
+
     const results = await query(queryStr, params);
     // Map database columns to frontend field names
     const mappedResults = results.map((j) => ({
@@ -3490,14 +3498,14 @@ app.get('/api/job-openings', async (req, res) => {
     const { status } = req.query;
     let queryStr = 'SELECT * FROM job_vacancies';
     const params = [];
-    
+
     if (status) {
       queryStr += ' WHERE status = ?';
       params.push(status);
     }
-    
+
     queryStr += ' ORDER BY created_date DESC';
-    
+
     const results = await query(queryStr, params);
     // Map database columns to frontend field names
     const mappedResults = results.map((j) => ({
@@ -3577,7 +3585,7 @@ app.put('/api/job-vacancies/:id', async (req, res) => {
 
     const updates = [];
     const values = [];
-    
+
     if (data.title !== undefined) { updates.push('title = ?'); values.push(data.title); }
     if (data.department !== undefined) { updates.push('department = ?'); values.push(data.department); }
     if (data.location !== undefined) { updates.push('location = ?'); values.push(data.location); }
@@ -3586,12 +3594,12 @@ app.put('/api/job-vacancies/:id', async (req, res) => {
     if (data.status !== undefined) { updates.push('status = ?'); values.push(data.status); }
     if (data.requirements !== undefined) { updates.push('requirements = ?'); values.push(data.requirements); }
     if (data.deadline !== undefined) { updates.push('deadline = ?'); values.push(data.deadline); }
-    
+
     if (updates.length > 0) {
       values.push(jobId);
       await query(`UPDATE job_vacancies SET ${updates.join(', ')} WHERE id = ?`, values);
     }
-    
+
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -3619,7 +3627,7 @@ app.get('/api/candidates', async (req, res) => {
         if (c.committee_scores) {
           scores = typeof c.committee_scores === 'string' ? JSON.parse(c.committee_scores) : c.committee_scores;
         }
-      } catch (e) {}
+      } catch (e) { }
 
       return {
         id: c.id,
@@ -3669,7 +3677,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 'resume_mock' }, { name: 'resume' }, { name: 'resume_file' }]), async (req, res) => {
   try {
     const data = req.body || {};
-    
+
     // Support both JSON keys (fullName, phone, appliedJobId, resumeUrl) and FormData keys (name, mobile, job_id)
     const fullName = data.fullName || data.full_name || data.name || 'متقدم جديد';
     const fullNameAr = data.fullNameAr || data.full_name_ar || '';
@@ -3681,7 +3689,7 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
     const rating = data.rating || 5;
     const experienceYears = data.experienceYears || data.experience || 0;
     const notes = data.notes || '';
-    
+
     let photoUrl = data.photoUrl || data.photo_url || '';
     let resumeUrl = data.resumeUrl || data.resume_url || '';
 
@@ -3724,7 +3732,7 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
         });
       }
     }
-    
+
     // 1. Handle Candidate Photo Upload
     if (req.files && req.files['candidate_photo'] && req.files['candidate_photo'][0]) {
       const photoFile = req.files['candidate_photo'][0];
@@ -3737,11 +3745,11 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
       const mime = photoFile.mimetype || 'image/jpeg';
       photoUrl = `data:${mime};base64,${photoFile.buffer.toString('base64')}`;
     }
-    
+
     // 2. Handle Resume Document File Upload
     const resumeFileObj = (req.files && req.files['resume_mock'] && req.files['resume_mock'][0]) ||
-                         (req.files && req.files['resume'] && req.files['resume'][0]) ||
-                         (req.files && req.files['resume_file'] && req.files['resume_file'][0]);
+      (req.files && req.files['resume'] && req.files['resume'][0]) ||
+      (req.files && req.files['resume_file'] && req.files['resume_file'][0]);
     if (resumeFileObj) {
       const resumeFileName = `resume_${Date.now()}_${Math.random().toString(36).substring(7)}${path.extname(resumeFileObj.originalname)}`;
       const resumePath = path.join(__dirname, 'uploads', resumeFileName);
@@ -3751,9 +3759,9 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
       fs.writeFileSync(resumePath, resumeFileObj.buffer);
       resumeUrl = `/uploads/${resumeFileName}`;
     }
-    
+
     const candidateId = data.id || `CAND-${Date.now()}`;
-    
+
     // Safely check and resolve applied_job_id to prevent MySQL foreign key failures
     let validAppliedJobId = appliedJobId || null;
     if (validAppliedJobId) {
@@ -3768,7 +3776,7 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
             validAppliedJobId = null;
           });
         } else {
-          await query('UPDATE job_vacancies SET candidates_count = candidates_count + 1 WHERE id = ?', [validAppliedJobId]).catch(() => {});
+          await query('UPDATE job_vacancies SET candidates_count = candidates_count + 1 WHERE id = ?', [validAppliedJobId]).catch(() => { });
         }
       } catch (e) {
         validAppliedJobId = null;
@@ -3817,7 +3825,7 @@ app.post('/api/candidates', upload.fields([{ name: 'candidate_photo' }, { name: 
         console.error('Candidate insert fallback error:', fallbackErr.message);
       });
     }
-    
+
     const newCandidate = {
       id: candidateId,
       fullName,
@@ -3950,7 +3958,7 @@ app.put('/api/candidates/:id', async (req, res) => {
     const data = req.body;
     const updates = [];
     const values = [];
-    
+
     if (data.fullName !== undefined) { updates.push('full_name = ?'); values.push(data.fullName); }
     if (data.email !== undefined) { updates.push('email = ?'); values.push(data.email); }
     if (data.phone !== undefined) { updates.push('phone = ?'); values.push(data.phone); }
@@ -3972,11 +3980,11 @@ app.put('/api/candidates/:id', async (req, res) => {
     if (data.secondInterviewNotes !== undefined) { updates.push('second_interview_notes = ?'); values.push(data.secondInterviewNotes); }
     if (data.addedToDirectory !== undefined) { updates.push('added_to_directory = ?'); values.push(data.addedToDirectory ? 1 : 0); }
     if (data.employeeId !== undefined) { updates.push('employee_id = ?'); values.push(data.employeeId); }
-    
+
     if (updates.length === 0) {
       return res.json({ success: true });
     }
-    
+
     values.push(req.params.id);
     await query(`UPDATE candidates SET ${updates.join(', ')} WHERE id = ?`, values);
     res.json({ success: true });
@@ -4014,7 +4022,7 @@ app.get('/api/recruitment/committees', async (req, res) => {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `).catch(() => {});
+    `).catch(() => { });
 
     const rows = await query('SELECT * FROM interview_committees ORDER BY created_at DESC');
     const parsed = (rows || []).map(r => ({
@@ -4065,7 +4073,7 @@ app.post('/api/recruitment/committee/notify', async (req, res) => {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `).catch(() => {});
+    `).catch(() => { });
 
     await query(`
       INSERT INTO interview_committees (
@@ -4098,7 +4106,7 @@ app.post('/api/recruitment/committee/notify', async (req, res) => {
     await query(`
       INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at)
       VALUES (?, ?, ?, 'info', 0, NOW(), NOW())
-    `, [notifId, notifTitle, notifMsg]).catch(() => {});
+    `, [notifId, notifTitle, notifMsg]).catch(() => { });
 
     triggerRealtimeSync(db, 'system_notifications');
 
@@ -4158,7 +4166,7 @@ app.post('/api/recruitment/committee/submit-evaluation', async (req, res) => {
         submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         status VARCHAR(64) DEFAULT 'submitted'
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `).catch(() => {});
+    `).catch(() => { });
 
     await query(`
       INSERT INTO interview_evaluations (
@@ -4178,7 +4186,7 @@ app.post('/api/recruitment/committee/submit-evaluation', async (req, res) => {
         const [candRow] = await query('SELECT committee_scores FROM candidates WHERE id = ?', [candidateId]);
         let existingScores = [];
         if (candRow && candRow.committee_scores) {
-          try { existingScores = typeof candRow.committee_scores === 'string' ? JSON.parse(candRow.committee_scores) : candRow.committee_scores; } catch(e){}
+          try { existingScores = typeof candRow.committee_scores === 'string' ? JSON.parse(candRow.committee_scores) : candRow.committee_scores; } catch (e) { }
         }
         if (!Array.isArray(existingScores)) existingScores = [];
         existingScores = existingScores.filter(s => s.fullName !== evaluatorName);
@@ -4208,7 +4216,7 @@ app.post('/api/recruitment/committee/submit-evaluation', async (req, res) => {
     await query(`
       INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at)
       VALUES (?, ?, ?, 'success', 0, NOW(), NOW())
-    `, [notifId, notifTitle, notifMsg]).catch(() => {});
+    `, [notifId, notifTitle, notifMsg]).catch(() => { });
 
     triggerRealtimeSync(db, 'system_notifications');
 
@@ -4547,9 +4555,9 @@ app.post('/api/notifications', async (req, res) => {
 app.put('/api/notifications/read-all', async (req, res) => {
   try {
     await query('UPDATE system_notifications SET is_read = 1, updated_at = NOW()');
-    await query('UPDATE notifications SET is_read = 1, updated_at = NOW()').catch(() => {});
-    executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW()').catch(() => {});
-    executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW()').catch(() => {});
+    await query('UPDATE notifications SET is_read = 1, updated_at = NOW()').catch(() => { });
+    executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW()').catch(() => { });
+    executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW()').catch(() => { });
     triggerRealtimeSync(db, 'system_notifications');
     res.json({ success: true });
   } catch (err) {
@@ -4561,9 +4569,9 @@ app.put('/api/notifications/:id/read', async (req, res) => {
   try {
     const id = req.params.id;
     await query('UPDATE system_notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]);
-    await query('UPDATE notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => {});
-    executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => {});
-    executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => {});
+    await query('UPDATE notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => { });
+    executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => { });
+    executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => { });
     triggerRealtimeSync(db, 'system_notifications');
     res.json({ success: true });
   } catch (err) {
@@ -4670,12 +4678,12 @@ app.post('/api/support-tickets', async (req, res) => {
     await query(
       `INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at) VALUES (?, ?, ?, 'info', 0, NOW(), NOW())`,
       [notifId, notifTitle, notifMsg]
-    ).catch(() => {});
+    ).catch(() => { });
 
     await query(
       `INSERT INTO notifications (title, message, is_read, created_at) VALUES (?, ?, 0, NOW())`,
       [notifTitle, notifMsg]
-    ).catch(() => {});
+    ).catch(() => { });
 
     triggerRealtimeSync(db, 'support_tickets');
     triggerRealtimeSync(db, 'system_notifications');
@@ -4743,7 +4751,7 @@ app.put('/api/support-tickets/:id', async (req, res) => {
 // Branches & Offices
 app.get(['/api/branches', '/api/settings/branches', '/api/offices'], async (req, res) => {
   try {
-        const results = await query('SELECT * FROM branches ORDER BY sort_order ASC, name_ar ASC, id DESC');
+    const results = await query('SELECT * FROM branches ORDER BY sort_order ASC, name_ar ASC, id DESC');
 
     // Deduplicate branches strictly so no branch is repeated
     const seen = new Set();
@@ -4751,7 +4759,7 @@ app.get(['/api/branches', '/api/settings/branches', '/api/offices'], async (req,
     for (const b of (results || [])) {
       if (!b.id || String(b.id).trim() === '') {
         b.id = `BR${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-        await query('UPDATE branches SET id = ? WHERE (id = "" OR id IS NULL) AND (name = ? OR name_ar = ?)', [b.id, b.name, b.name_ar]).catch(() => {});
+        await query('UPDATE branches SET id = ? WHERE (id = "" OR id IS NULL) AND (name = ? OR name_ar = ?)', [b.id, b.name, b.name_ar]).catch(() => { });
       }
       const key = String(b.name_ar || b.name || b.name_en || '').trim().toLowerCase();
       if (!key || seen.has(key)) continue;
@@ -4818,11 +4826,11 @@ app.post(['/api/settings/branches', '/api/branches', '/api/offices'], async (req
     ];
 
     await query(sql, params);
-    executeCloudQuery(sql, params).catch(() => {});
+    executeCloudQuery(sql, params).catch(() => { });
 
     // If department_id was specified, link department to this branch
     if (department_id) {
-      await query('UPDATE departments SET branch_id = ? WHERE id = ?', [finalId, department_id]).catch(() => {});
+      await query('UPDATE departments SET branch_id = ? WHERE id = ?', [finalId, department_id]).catch(() => { });
     }
 
     const rows = await query('SELECT * FROM branches WHERE id = ? LIMIT 1', [finalId]);
@@ -4916,15 +4924,15 @@ app.put(['/api/settings/branches/:id', '/api/branches/:id', '/api/offices/:id', 
     ];
 
     await query(sql, params);
-    executeCloudQuery(sql, params).catch(() => {});
+    executeCloudQuery(sql, params).catch(() => { });
 
     // Sync employee branches if branch name changed
     if (oldNameAr && finalNameAr && oldNameAr !== finalNameAr) {
-      await query('UPDATE employees SET branch = ? WHERE branch = ?', [finalNameAr, oldNameAr]).catch(() => {});
+      await query('UPDATE employees SET branch = ? WHERE branch = ?', [finalNameAr, oldNameAr]).catch(() => { });
     }
 
     if (department_id) {
-      await query('UPDATE departments SET branch_id = ? WHERE id = ?', [id, department_id]).catch(() => {});
+      await query('UPDATE departments SET branch_id = ? WHERE id = ?', [id, department_id]).catch(() => { });
     }
 
     const rows = await query('SELECT * FROM branches WHERE id = ? LIMIT 1', [id]);
@@ -4987,7 +4995,7 @@ app.delete(['/api/settings/branches/:id', '/api/branches/:id', '/api/offices/:id
     await query(`DELETE FROM branches WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
       [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]);
     executeCloudQuery(`DELETE FROM branches WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => {});
+      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => { });
 
     res.json({ success: true, id, deletedCount: uniqueNames.length });
   } catch (err) {
@@ -5205,7 +5213,7 @@ app.get(['/api/settings/departments', '/api/departments'], async (req, res) => {
     const employees = await query('SELECT id, department, branch, status FROM employees').catch(() => []);
     const branches = await query('SELECT id, name, name_ar, name_en, status FROM branches').catch(() => []);
     const positions = await query('SELECT id, department_id, department FROM positions').catch(() => []);
-    
+
     const DEPT_EN_MAP = {
       'إدارة التمويل الأصغر والعمليات': 'Microfinance & Operations',
       'الموارد البشرية والشؤون الإدارية': 'Human Resources & Administration',
@@ -5255,7 +5263,7 @@ app.get(['/api/settings/departments', '/api/departments'], async (req, res) => {
       });
 
       const activeEmployeesCount = deptEmps.filter(e => String(e.status).toLowerCase() === 'active').length;
-      
+
       const deptBranches = (branches || []).filter(b => {
         if (d.branch_id && String(d.branch_id) === String(b.id)) return true;
         const bName = String(b.name || '').trim().toLowerCase();
@@ -5400,7 +5408,7 @@ app.delete(['/api/settings/departments/:id', '/api/departments/:id'], async (req
     if (uniqueIds.length > 0) {
       const idPh = uniqueIds.map(() => '?').join(',');
       await query(`DELETE FROM departments WHERE id IN (${idPh})`, uniqueIds);
-      executeCloudQuery(`DELETE FROM departments WHERE id IN (${idPh})`, uniqueIds).catch(() => {});
+      executeCloudQuery(`DELETE FROM departments WHERE id IN (${idPh})`, uniqueIds).catch(() => { });
     }
 
     if (uniqueNames.length > 0) {
@@ -5408,13 +5416,13 @@ app.delete(['/api/settings/departments/:id', '/api/departments/:id'], async (req
       await query(
         `DELETE FROM departments WHERE name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
         [...uniqueNames, ...uniqueNames, ...uniqueNames]
-      ).catch(() => {});
+      ).catch(() => { });
       executeCloudQuery(
         `DELETE FROM departments WHERE name IN (${placeholders}) OR name_ar IN (${placeholders}) OR name_en IN (${placeholders})`,
         [...uniqueNames, ...uniqueNames, ...uniqueNames]
-      ).catch(() => {});
+      ).catch(() => { });
 
-      await query(`UPDATE employees SET department = NULL WHERE department IN (${placeholders})`, uniqueNames).catch(() => {});
+      await query(`UPDATE employees SET department = NULL WHERE department IN (${placeholders})`, uniqueNames).catch(() => { });
     }
 
     res.json({ success: true, id, deletedIds: uniqueIds });
@@ -5427,7 +5435,7 @@ app.delete(['/api/settings/departments/:id', '/api/departments/:id'], async (req
 // Settings - Positions & Job Positions CRUD
 app.get(['/api/settings/positions', '/api/positions', '/api/job-positions'], async (req, res) => {
   try {
-        const results = await query(`
+    const results = await query(`
       SELECT p.*,
         COALESCE(p.title, p.name_en, p.name) as title,
         COALESCE(p.title_ar, p.name_ar, p.name) as title_ar,
@@ -5463,7 +5471,7 @@ app.get(['/api/settings/positions', '/api/positions', '/api/job-positions'], asy
           await query(
             'INSERT INTO positions (name_en, name_ar, name, title, title_ar, status, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [nameEn || nameAr, nameAr || nameEn, nameAr || nameEn, nameEn || nameAr, nameAr || nameEn, 'Active', idx++]
-          ).catch(() => {});
+          ).catch(() => { });
         }
       }
       if (empPositions && empPositions.length > 0) {
@@ -5565,10 +5573,10 @@ app.delete(['/api/settings/positions/:id', '/api/positions/:id', '/api/job-posit
     await query(`DELETE FROM positions WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR title IN (${placeholders}) OR title_ar IN (${placeholders})`,
       [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]);
     executeCloudQuery(`DELETE FROM positions WHERE id IN (${placeholders}) OR name IN (${placeholders}) OR name_ar IN (${placeholders}) OR title IN (${placeholders}) OR title_ar IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => {});
+      [...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames, ...uniqueNames]).catch(() => { });
 
     await query(`UPDATE employees SET position = NULL, position_ar = NULL WHERE position IN (${placeholders}) OR position_ar IN (${placeholders})`,
-      [...uniqueNames, ...uniqueNames]).catch(() => {});
+      [...uniqueNames, ...uniqueNames]).catch(() => { });
 
     res.json({ success: true, id });
   } catch (err) {
@@ -5641,42 +5649,42 @@ app.delete('/api/settings/contract-types/:id', async (req, res) => {
     const nameEn = existing[0]?.name_en;
 
     // 2. Delete associated clauses locally
-    await query('DELETE FROM contract_clauses WHERE contract_type_id = ?', [id]).catch(() => {});
+    await query('DELETE FROM contract_clauses WHERE contract_type_id = ?', [id]).catch(() => { });
 
     // 3. Delete contract type locally
     await query('DELETE FROM contract_types WHERE id = ?', [id]);
     if (nameAr) {
-      await query('DELETE FROM contract_types WHERE name_ar = ?', [nameAr]).catch(() => {});
+      await query('DELETE FROM contract_types WHERE name_ar = ?', [nameAr]).catch(() => { });
     }
 
     // 4. Delete contract type & clauses on Cloud directly
-    await executeCloudQuery('DELETE FROM contract_types WHERE id = ?', [id]).catch(() => {});
-    await executeCloudQuery('DELETE FROM contract_clauses WHERE contract_type_id = ?', [id]).catch(() => {});
+    await executeCloudQuery('DELETE FROM contract_types WHERE id = ?', [id]).catch(() => { });
+    await executeCloudQuery('DELETE FROM contract_clauses WHERE contract_type_id = ?', [id]).catch(() => { });
     if (nameAr) {
       const cloudMatches = await executeCloudQuery('SELECT id FROM contract_types WHERE name_ar = ?', [nameAr]).catch(() => []);
       if (Array.isArray(cloudMatches)) {
         for (const cm of cloudMatches) {
-          if (cm.id) await executeCloudQuery('DELETE FROM contract_clauses WHERE contract_type_id = ?', [cm.id]).catch(() => {});
+          if (cm.id) await executeCloudQuery('DELETE FROM contract_clauses WHERE contract_type_id = ?', [cm.id]).catch(() => { });
         }
       }
-      await executeCloudQuery('DELETE FROM contract_types WHERE name_ar = ?', [nameAr]).catch(() => {});
+      await executeCloudQuery('DELETE FROM contract_types WHERE name_ar = ?', [nameAr]).catch(() => { });
     }
     if (nameEn && nameEn !== nameAr) {
-      await executeCloudQuery('DELETE FROM contract_types WHERE name_en = ?', [nameEn]).catch(() => {});
+      await executeCloudQuery('DELETE FROM contract_types WHERE name_en = ?', [nameEn]).catch(() => { });
     }
 
     // 5. Insert tombstones in sync_deleted_records
     const isRailway = !!(process.env.RAILWAY_ENVIRONMENT || process.env.MYSQLHOST);
     const sourceEnv = isRailway ? 'cloud' : 'local';
     const tombSql = 'INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW()) ON DUPLICATE KEY UPDATE source_env = VALUES(source_env), deleted_at = NOW()';
-    await query(tombSql, ['contract_types', String(id), sourceEnv]).catch(() => {});
+    await query(tombSql, ['contract_types', String(id), sourceEnv]).catch(() => { });
     if (nameAr) {
-      await query(tombSql, ['contract_types', nameAr, sourceEnv]).catch(() => {});
-      if (!isRailway) await executeCloudQuery(tombSql, ['contract_types', nameAr, 'local']).catch(() => {});
+      await query(tombSql, ['contract_types', nameAr, sourceEnv]).catch(() => { });
+      if (!isRailway) await executeCloudQuery(tombSql, ['contract_types', nameAr, 'local']).catch(() => { });
     }
     if (nameEn && nameEn !== nameAr) {
-      await query(tombSql, ['contract_types', nameEn, sourceEnv]).catch(() => {});
-      if (!isRailway) await executeCloudQuery(tombSql, ['contract_types', nameEn, 'local']).catch(() => {});
+      await query(tombSql, ['contract_types', nameEn, sourceEnv]).catch(() => { });
+      if (!isRailway) await executeCloudQuery(tombSql, ['contract_types', nameEn, 'local']).catch(() => { });
     }
 
     // 6. Trigger real-time sync broadcast
@@ -5842,33 +5850,33 @@ app.delete('/api/settings/status-changes/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const isNum = /^[0-9]+$/.test(id);
-    
+
     // 1. Delete from status_changes table
     if (isNum) {
-      await query('DELETE FROM status_changes WHERE id = ?', [id]).catch(() => {});
-      executeCloudQuery('DELETE FROM status_changes WHERE id = ?', [id]).catch(() => {});
+      await query('DELETE FROM status_changes WHERE id = ?', [id]).catch(() => { });
+      executeCloudQuery('DELETE FROM status_changes WHERE id = ?', [id]).catch(() => { });
     } else {
-      await query('DELETE FROM status_changes WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => {});
-      executeCloudQuery('DELETE FROM status_changes WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => {});
+      await query('DELETE FROM status_changes WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => { });
+      executeCloudQuery('DELETE FROM status_changes WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => { });
     }
 
     // 2. Also delete from employee_status_changes if matching
     if (isNum) {
-      await query('DELETE FROM employee_status_changes WHERE id = ?', [id]).catch(() => {});
-      executeCloudQuery('DELETE FROM employee_status_changes WHERE id = ?', [id]).catch(() => {});
+      await query('DELETE FROM employee_status_changes WHERE id = ?', [id]).catch(() => { });
+      executeCloudQuery('DELETE FROM employee_status_changes WHERE id = ?', [id]).catch(() => { });
     }
 
     // 3. Record deletion tombstones for bidirectional sync
     await query('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['status_changes', id, 'local']).catch(() => {});
+      ['status_changes', id, 'local']).catch(() => { });
     executeCloudQuery('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['status_changes', id, 'local']).catch(() => {});
-    
+      ['status_changes', id, 'local']).catch(() => { });
+
     if (isNum) {
       await query('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-        ['employee_status_changes', id, 'local']).catch(() => {});
+        ['employee_status_changes', id, 'local']).catch(() => { });
       executeCloudQuery('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-        ['employee_status_changes', id, 'local']).catch(() => {});
+        ['employee_status_changes', id, 'local']).catch(() => { });
     }
 
     // 4. Trigger immediate sync & SSE broadcast
@@ -5900,33 +5908,33 @@ app.delete('/api/settings/trainings/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const isNum = /^[0-9]+$/.test(id);
-    
+
     // 1. Delete from trainings table
     if (isNum) {
-      await query('DELETE FROM trainings WHERE id = ?', [id]).catch(() => {});
-      executeCloudQuery('DELETE FROM trainings WHERE id = ?', [id]).catch(() => {});
+      await query('DELETE FROM trainings WHERE id = ?', [id]).catch(() => { });
+      executeCloudQuery('DELETE FROM trainings WHERE id = ?', [id]).catch(() => { });
     } else {
-      await query('DELETE FROM trainings WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => {});
-      executeCloudQuery('DELETE FROM trainings WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => {});
+      await query('DELETE FROM trainings WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => { });
+      executeCloudQuery('DELETE FROM trainings WHERE name_ar = ? OR name_en = ?', [id, id]).catch(() => { });
     }
 
     // 2. Also delete from employee_trainings if matching
     if (isNum) {
-      await query('DELETE FROM employee_trainings WHERE id = ?', [id]).catch(() => {});
-      executeCloudQuery('DELETE FROM employee_trainings WHERE id = ?', [id]).catch(() => {});
+      await query('DELETE FROM employee_trainings WHERE id = ?', [id]).catch(() => { });
+      executeCloudQuery('DELETE FROM employee_trainings WHERE id = ?', [id]).catch(() => { });
     }
 
     // 3. Record deletion tombstones for bidirectional sync
     await query('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['trainings', id, 'local']).catch(() => {});
+      ['trainings', id, 'local']).catch(() => { });
     executeCloudQuery('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['trainings', id, 'local']).catch(() => {});
-    
+      ['trainings', id, 'local']).catch(() => { });
+
     if (isNum) {
       await query('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-        ['employee_trainings', id, 'local']).catch(() => {});
+        ['employee_trainings', id, 'local']).catch(() => { });
       executeCloudQuery('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-        ['employee_trainings', id, 'local']).catch(() => {});
+        ['employee_trainings', id, 'local']).catch(() => { });
     }
 
     // 4. Trigger immediate sync & SSE broadcast
@@ -5952,8 +5960,8 @@ app.post('/api/settings/warnings', async (req, res) => {
     const { employee_id, warning_type, warning_date, notes } = req.body;
     const sql = 'INSERT INTO employee_warnings (employee_id, warning_type, warning_date, notes) VALUES (?, ?, ?, ?)';
     const params = [employee_id || null, warning_type || 'first', warning_date || null, notes || ''];
-    await query(sql, params).catch(() => {});
-    executeCloudQuery(sql, params).catch(() => {});
+    await query(sql, params).catch(() => { });
+    executeCloudQuery(sql, params).catch(() => { });
     triggerRealtimeSync(db, 'employee_warnings');
     res.json({ success: true });
   } catch (err) {
@@ -5967,8 +5975,8 @@ app.put('/api/settings/warnings/:id', async (req, res) => {
     const { warning_type, warning_date, notes } = req.body;
     const sql = 'UPDATE employee_warnings SET warning_type = COALESCE(?, warning_type), warning_date = COALESCE(?, warning_date), notes = COALESCE(?, notes) WHERE id = ?';
     const params = [warning_type || null, warning_date || null, notes || null, id];
-    await query(sql, params).catch(() => {});
-    executeCloudQuery(sql, params).catch(() => {});
+    await query(sql, params).catch(() => { });
+    executeCloudQuery(sql, params).catch(() => { });
     triggerRealtimeSync(db, 'employee_warnings');
     res.json({ success: true, id });
   } catch (err) {
@@ -5982,15 +5990,15 @@ app.delete('/api/settings/warnings/:id', async (req, res) => {
     const isNum = /^[0-9]+$/.test(id);
 
     if (isNum) {
-      await query('DELETE FROM employee_warnings WHERE id = ?', [id]).catch(() => {});
-      executeCloudQuery('DELETE FROM employee_warnings WHERE id = ?', [id]).catch(() => {});
+      await query('DELETE FROM employee_warnings WHERE id = ?', [id]).catch(() => { });
+      executeCloudQuery('DELETE FROM employee_warnings WHERE id = ?', [id]).catch(() => { });
     }
 
     // Insert tombstone into sync_deleted_records
     await query('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['employee_warnings', id, 'local']).catch(() => {});
+      ['employee_warnings', id, 'local']).catch(() => { });
     executeCloudQuery('INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES (?, ?, ?, NOW())',
-      ['employee_warnings', id, 'local']).catch(() => {});
+      ['employee_warnings', id, 'local']).catch(() => { });
 
     triggerRealtimeSync(db, 'employee_warnings');
     res.json({ success: true, id });
@@ -6388,7 +6396,7 @@ const handleCloudAttendanceSync = async (req, res) => {
   try {
     const action = req.query.action || (req.method === 'GET' ? 'ping' : 'upload_attendance');
     const apiKey = req.headers['x-api-key'] || req.query.apiKey || req.query.api_key || '';
-    
+
     // Validate API Key if provided
     const validKeys = [
       'CentralAttendanceSecretKey123!',
@@ -6396,7 +6404,7 @@ const handleCloudAttendanceSync = async (req, res) => {
       'vts_live_sk_4421aa8720cb551',
       'vts_live_sk_1198bb9910ac332'
     ];
-    
+
     if (apiKey && !validKeys.includes(apiKey) && !apiKey.startsWith('vts_live_sk_')) {
       return res.status(401).json({ success: false, message: 'مفتاح الـ API غير صالح (Invalid API Key)' });
     }
@@ -6484,7 +6492,7 @@ const handleCloudAttendanceSync = async (req, res) => {
             console.warn('[sync_employee_codes] skip emp', emp.id, err.message);
           });
           if (!isRailway && typeof executeCloudQuery === 'function') {
-            executeCloudQuery(updSql, [matchedCode, nextNatId, emp.id]).catch(() => {});
+            executeCloudQuery(updSql, [matchedCode, nextNatId, emp.id]).catch(() => { });
           }
           updatedCount++;
         }
@@ -6580,7 +6588,7 @@ const handleCloudAttendanceSync = async (req, res) => {
 
         await query(sql, flatParams);
         if (!isRailway && typeof executeCloudQuery === 'function') {
-          executeCloudQuery(sql, flatParams).catch(() => {});
+          executeCloudQuery(sql, flatParams).catch(() => { });
         }
         insertedCount += chunk.length;
       }
@@ -6639,7 +6647,7 @@ const ensureAttendanceCorrectionsTable = async () => {
       INDEX idx_corr_emp_date (employee_id, attendance_date),
       INDEX idx_corr_status (status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  `).catch(() => {});
+  `).catch(() => { });
 };
 
 // Submit attendance correction request (from Direct Supervisor or Employee)
@@ -6705,7 +6713,7 @@ app.post('/api/attendance/correction/submit', async (req, res) => {
              notes = CONCAT(COALESCE(notes, ''), ' | مصحّح بموافقة المشرف'),
              updated_at = NOW()`,
           [numericCode, attDate, dow, reqIn, reqOut, `طلب تصحيح معتمد من المشرف: ${reason || ''}`, `CORR_${numericCode}_${attDate}`]
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
 
@@ -6769,7 +6777,7 @@ app.post('/api/attendance/correction/:id/decision', async (req, res) => {
              notes = CONCAT(COALESCE(notes, ''), ' | مصحّح بموافقة المشرف'),
              updated_at = NOW()`,
           [numericCode, attDate, dow, corr.requested_check_in || '08:00:00', corr.requested_check_out || '16:00:00', `طلب تصحيح معتمد من المشرف (${reviewed_by})`, `CORR_${numericCode}_${attDate}`]
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
 
@@ -6955,7 +6963,7 @@ app.get('/api/attendance/missing-checkouts', async (req, res) => {
       myMissing,
       subordinateMissing,
       shouldBlink: myMissing.some(m => m.isOverdue && (!m.correction || m.correction.status === 'rejected')) ||
-                   subordinateMissing.some(m => m.isOverdue)
+        subordinateMissing.some(m => m.isOverdue)
     });
   } catch (err) {
     console.error('Error in /api/attendance/missing-checkouts:', err);
@@ -7211,12 +7219,12 @@ app.post('/api/attendance', async (req, res) => {
   try {
     const data = req.body;
     const dayOfWeek = new Date(data.attendance_date).getDay() + 1; // 1=Mon, 7=Sun
-    
+
     const result = await query(
       'INSERT INTO attendance (employee_id, attendance_date, day_of_week, check_in, check_out, work_hours, late_minutes, overtime_minutes, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [data.employee_id, data.attendance_date, dayOfWeek, data.check_in, data.check_out, data.work_hours, data.late_minutes || 0, data.overtime_minutes || 0, data.status || 'present', data.notes]
     );
-    
+
     res.json({ success: true, id: result.insertId });
   } catch (err) {
     console.error('Error creating attendance:', err);
@@ -7487,10 +7495,10 @@ app.post(['/api/settings/app/bulk', '/api/app-settings/bulk'], async (req, res) 
         await query(
           'INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE setting_value = ?, updated_at = NOW()',
           [key, String(value ?? ''), String(value ?? '')]
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
-    syncLocalToCloud(db).catch(() => {});
+    syncLocalToCloud(db).catch(() => { });
     res.json({ success: true, message: 'Settings saved and sync triggered' });
   } catch (err) {
     console.error('Error bulk updating app settings:', err);
@@ -7525,24 +7533,24 @@ app.put('/api/settings/app/:key', async (req, res) => {
     const strVal = String(setting_value ?? '');
 
     if (!appSettingsLongtextReady && strVal.length > 60000) {
-      await query('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => {});
-      executeCloudQuery('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => {});
+      await query('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => { });
+      executeCloudQuery('ALTER TABLE app_settings MODIFY COLUMN setting_value LONGTEXT').catch(() => { });
       appSettingsLongtextReady = true;
     }
-    
+
     // Check if setting exists
     const existing = await query('SELECT * FROM app_settings WHERE setting_key = ?', [key]);
-    
+
     if (existing.length === 0) {
       await query('INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW())', [key, strVal]);
-      executeCloudQuery('INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE setting_value = ?, updated_at = NOW()', [key, strVal, strVal]).catch(() => {});
+      executeCloudQuery('INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE setting_value = ?, updated_at = NOW()', [key, strVal, strVal]).catch(() => { });
     } else {
       await query('UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?', [strVal, key]);
-      executeCloudQuery('UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?', [strVal, key]).catch(() => {});
+      executeCloudQuery('UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?', [strVal, key]).catch(() => { });
     }
-    
+
     triggerRealtimeSync(db, 'app_settings');
-    syncLocalToCloud(db).catch(() => {});
+    syncLocalToCloud(db).catch(() => { });
     res.json({ success: true });
   } catch (err) {
     console.error('Error updating app setting:', err);
@@ -7597,7 +7605,7 @@ app.post('/api/login', async (req, res) => {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // 3. If still not found, check `employees` table (by employee_id, badge_no, or email)
@@ -7858,7 +7866,7 @@ app.post('/api/users', async (req, res) => {
       ];
       await query(updateSql, updateParams);
       if (!isRailway) {
-        executeCloudQuery(updateSql, updateParams).catch(() => {});
+        executeCloudQuery(updateSql, updateParams).catch(() => { });
       }
     } else {
       // INSERT new user with UPSERT protection
@@ -7895,7 +7903,7 @@ app.post('/api/users', async (req, res) => {
       ];
       await query(insertSql, insertParams);
       if (!isRailway) {
-        executeCloudQuery(insertSql, insertParams).catch(() => {});
+        executeCloudQuery(insertSql, insertParams).catch(() => { });
       }
     }
 
@@ -7966,14 +7974,14 @@ app.post('/api/change-password', async (req, res) => {
       }
     }
 
-    const isTargetAdmin = 
+    const isTargetAdmin =
       adminReset === true ||
       !currentPassword ||
       (existingUser && (
-        existingUser.role === 'Admin' || 
-        existingUser.role === 'Super Admin' || 
-        existingUser.role === 'HR Manager' || 
-        existingUser.can_manage_users === 1 || 
+        existingUser.role === 'Admin' ||
+        existingUser.role === 'Super Admin' ||
+        existingUser.role === 'HR Manager' ||
+        existingUser.can_manage_users === 1 ||
         (existingUser.username && existingUser.username.toLowerCase() === 'admin') ||
         (existingUser.username && existingUser.username.toLowerCase() === 'hrmanager')
       )) ||
@@ -7986,7 +7994,7 @@ app.post('/api/change-password', async (req, res) => {
       const storedPass = existingUser.password || '123456';
 
       // Verify current password: pass if target is admin, or password matches stored/standard admin passwords
-      const isCurrentValid = 
+      const isCurrentValid =
         isTargetAdmin ||
         !currentPassword ||
         currentPassword === storedPass ||
@@ -8003,7 +8011,7 @@ app.post('/api/change-password', async (req, res) => {
       const updateSql = `UPDATE users SET password = ?, updated_at = NOW() WHERE id = ?`;
       await query(updateSql, [newPassword, existingUser.id]);
       if (!isRailway) {
-        executeCloudQuery(updateSql, [newPassword, existingUser.id]).catch(() => {});
+        executeCloudQuery(updateSql, [newPassword, existingUser.id]).catch(() => { });
       }
 
       // Also sync to app_settings custom users if present
@@ -8049,7 +8057,7 @@ app.post('/api/change-password', async (req, res) => {
           if (modified) {
             await query("UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = 'vitas_custom_users'", [JSON.stringify(parsed)]);
             if (!isRailway) {
-              executeCloudQuery("UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = 'vitas_custom_users'", [JSON.stringify(parsed)]).catch(() => {});
+              executeCloudQuery("UPDATE app_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = 'vitas_custom_users'", [JSON.stringify(parsed)]).catch(() => { });
             }
           }
         }
@@ -8063,7 +8071,7 @@ app.post('/api/change-password', async (req, res) => {
         if (empIdToUpdate) {
           await query('UPDATE employees SET password = ? WHERE LOWER(employee_id) = LOWER(?)', [newPassword, empIdToUpdate]);
         }
-      } catch (e) {}
+      } catch (e) { }
 
       triggerRealtimeSync(db, 'users');
       return res.json({ success: true, message: 'Password updated successfully' });
@@ -8087,7 +8095,7 @@ app.post('/api/change-password', async (req, res) => {
 
     if (Array.isArray(empRows) && empRows.length > 0) {
       const emp = empRows[0];
-      const isEmpCurrentValid = 
+      const isEmpCurrentValid =
         isTargetAdmin ||
         !currentPassword ||
         currentPassword === (emp.password || '') ||
@@ -8118,7 +8126,7 @@ app.post('/api/change-password', async (req, res) => {
       ];
       await query(insertSql, insertParams);
       if (!isRailway) {
-        executeCloudQuery(insertSql, insertParams).catch(() => {});
+        executeCloudQuery(insertSql, insertParams).catch(() => { });
       }
       triggerRealtimeSync(db, 'users');
       return res.json({ success: true, message: 'Password updated successfully' });
@@ -8136,7 +8144,7 @@ app.post('/api/change-password', async (req, res) => {
           return res.json({ success: true, message: 'Password updated successfully' });
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     return res.status(404).json({ error: 'المستخدم غير موجود | User not found' });
   } catch (err) {
@@ -8190,15 +8198,15 @@ app.delete('/api/users/:identifier', async (req, res) => {
 
     // Record tombstones for portable business identifiers so Cloud sync never resurrects the user
     const tombSql = 'INSERT INTO sync_deleted_records (table_name, record_id, source_env, deleted_at) VALUES ("users", ?, ?, NOW()) ON DUPLICATE KEY UPDATE source_env = VALUES(source_env), deleted_at = NOW()';
-    if (targetUser) await query(tombSql, [targetUser, sourceEnv]).catch(() => {});
-    if (targetEmpId && targetEmpId !== targetUser) await query(tombSql, [targetEmpId, sourceEnv]).catch(() => {});
-    if (targetEmail) await query(tombSql, [targetEmail, sourceEnv]).catch(() => {});
+    if (targetUser) await query(tombSql, [targetUser, sourceEnv]).catch(() => { });
+    if (targetEmpId && targetEmpId !== targetUser) await query(tombSql, [targetEmpId, sourceEnv]).catch(() => { });
+    if (targetEmail) await query(tombSql, [targetEmail, sourceEnv]).catch(() => { });
 
     if (!isRailway) {
-      executeCloudQuery(deleteSql, deleteParams).catch(() => {});
-      if (targetUser) executeCloudQuery(tombSql, [targetUser, 'local']).catch(() => {});
-      if (targetEmpId && targetEmpId !== targetUser) executeCloudQuery(tombSql, [targetEmpId, 'local']).catch(() => {});
-      if (targetEmail) executeCloudQuery(tombSql, [targetEmail, 'local']).catch(() => {});
+      executeCloudQuery(deleteSql, deleteParams).catch(() => { });
+      if (targetUser) executeCloudQuery(tombSql, [targetUser, 'local']).catch(() => { });
+      if (targetEmpId && targetEmpId !== targetUser) executeCloudQuery(tombSql, [targetEmpId, 'local']).catch(() => { });
+      if (targetEmail) executeCloudQuery(tombSql, [targetEmail, 'local']).catch(() => { });
     }
 
     triggerRealtimeSync(db, 'users');
@@ -8249,7 +8257,7 @@ app.get('/api/news', async (req, res) => {
     const { status, category, target_audience } = req.query;
     let sql = 'SELECT * FROM company_news WHERE 1=1';
     const params = [];
-    
+
     if (status === 'published') {
       // Return actively published announcements that are current
       sql += ' AND status = "published" AND (publish_date IS NULL OR publish_date <= NOW()) AND (expiry_date IS NULL OR expiry_date > NOW())';
@@ -8265,9 +8273,9 @@ app.get('/api/news', async (req, res) => {
       sql += ' AND (target_audience = ? OR target_audience = "all")';
       params.push(target_audience);
     }
-    
+
     sql += ' ORDER BY publish_date DESC, created_at DESC';
-    
+
     const results = await query(sql, params);
     res.json(results);
   } catch (err) {
@@ -8300,10 +8308,10 @@ app.post(['/api/attendance-settings/bulk', '/api/attendance-settings'], async (r
         await query(
           'INSERT INTO attendance_settings (key_name, key_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE key_value = ?',
           [key, String(value ?? ''), String(value ?? '')]
-        ).catch(() => {});
+        ).catch(() => { });
       }
     }
-    syncLocalToCloud(db).catch(() => {});
+    syncLocalToCloud(db).catch(() => { });
     res.json({ success: true, message: 'Attendance settings saved successfully' });
   } catch (err) {
     console.error('Error saving attendance settings:', err);
@@ -8315,14 +8323,14 @@ app.post(['/api/attendance-settings/bulk', '/api/attendance-settings'], async (r
 app.get('/api/news/:id', async (req, res) => {
   try {
     const results = await query('SELECT * FROM company_news WHERE id = ?', [req.params.id]);
-    
+
     if (results.length === 0) {
       return res.status(404).json({ error: 'News item not found' });
     }
-    
+
     // Increment view count
     await query('UPDATE company_news SET views_count = views_count + 1 WHERE id = ?', [req.params.id]);
-    
+
     res.json(results[0]);
   } catch (err) {
     console.error('Error fetching news item:', err);
@@ -8468,7 +8476,7 @@ app.post('/api/news', async (req, res) => {
     } else if (publish_date && new Date(publish_date) > now) {
       resolvedStatus = 'draft';
     }
-    
+
     const sql = `
       INSERT INTO company_news (
         title_ar, title_en, content_ar, content_en,
@@ -8476,14 +8484,14 @@ app.post('/api/news', async (req, res) => {
         publish_date, expiry_date, status, attachment_url, image_url
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
-    
+
     const values = [
       title_ar, title_en, content_ar, content_en,
       category, target_audience, priority, published_by,
-      publish_date || null, expiry_date || null, resolvedStatus, 
+      publish_date || null, expiry_date || null, resolvedStatus,
       attachment_url || null, image_url || null
     ];
-    
+
     const result = await query(sql, values);
     const insertedNews = await query('SELECT * FROM company_news WHERE id = ?', [result.insertId]);
 
@@ -8549,7 +8557,7 @@ app.put('/api/news/:id', async (req, res) => {
     } else if (publish_date && new Date(publish_date) > now && resolvedStatus !== 'archived') {
       resolvedStatus = 'draft';
     }
-    
+
     const sql = `
       UPDATE company_news SET
         title_ar = ?, title_en = ?, content_ar = ?, content_en = ?,
@@ -8558,14 +8566,14 @@ app.put('/api/news/:id', async (req, res) => {
         status = ?, attachment_url = ?, image_url = ?
       WHERE id = ?
     `;
-    
+
     const values = [
       title_ar, title_en, content_ar, content_en,
       category, target_audience, priority,
       published_by, publish_date, expiry_date,
       resolvedStatus, attachment_url || null, image_url || null, req.params.id
     ];
-    
+
     await query(sql, values);
     const updatedNews = await query('SELECT * FROM company_news WHERE id = ?', [req.params.id]);
 
@@ -8593,7 +8601,7 @@ app.put('/api/news/:id', async (req, res) => {
 app.put('/api/news/:id/status', async (req, res) => {
   try {
     const { status } = req.body;
-    
+
     if (status === 'published') {
       // Manual publish: bring publish_date to NOW if it was NULL or in the future
       await query(`
@@ -8698,7 +8706,7 @@ app.post('/api/reset-data', async (req, res) => {
 
     // 2. Disable foreign key checks on both Local and Cloud
     await query('SET FOREIGN_KEY_CHECKS = 0');
-    await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => {});
+    await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 0').catch(() => { });
 
     // 3. Fetch all table names dynamically from Local MySQL
     const tables = await query('SHOW TABLES');
@@ -8734,7 +8742,7 @@ app.post('/api/reset-data', async (req, res) => {
        VALUES ('last_operational_wipe_at', ?, NOW())
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
       [wipePayload]
-    ).catch(() => {});
+    ).catch(() => { });
 
     // 5. If running locally, synchronously clear Cloud DB and stamp the same wipe epoch on Cloud
     if (!isRailway) {
@@ -8744,18 +8752,18 @@ app.post('/api/reset-data', async (req, res) => {
           const promises = cloudTables.map(async (ct) => {
             const cTable = Object.values(ct)[0];
             if (cTable && !PRESERVED_TABLES.has(String(cTable).toLowerCase())) {
-              return executeCloudQuery(`TRUNCATE TABLE \`${cTable}\``).catch(() => executeCloudQuery(`DELETE FROM \`${cTable}\``).catch(() => {}));
+              return executeCloudQuery(`TRUNCATE TABLE \`${cTable}\``).catch(() => executeCloudQuery(`DELETE FROM \`${cTable}\``).catch(() => { }));
             }
           });
           await Promise.allSettled(promises);
         }
-        await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+        await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => { });
         await executeCloudQuery(
           `INSERT INTO app_settings (setting_key, setting_value, updated_at)
            VALUES ('last_operational_wipe_at', ?, NOW())
            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()`,
           [wipePayload]
-        ).catch(() => {});
+        ).catch(() => { });
         console.log('[RESET-DATA] Cloud DB operational tables cleared and wipe epoch stamped successfully');
       } catch (err) {
         console.warn('[RESET-DATA] Cloud reset warning (will reconcile on next sync):', err.message);
@@ -8774,7 +8782,7 @@ app.post('/api/reset-data', async (req, res) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ table: 'all', origin: 'local' })
-      }).catch(() => {});
+      }).catch(() => { });
     } else {
       // Running on Cloud (Railway): broadcast immediate OPERATIONAL_WIPE event so connected Local PCs wipe immediately
       broadcastRealtimeEvent({
@@ -8820,8 +8828,8 @@ app.post('/api/reset-data', async (req, res) => {
     console.error('Error resetting database data:', err);
     try {
       await query('SET FOREIGN_KEY_CHECKS = 1');
-      await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
-    } catch (e) {}
+      await executeCloudQuery('SET FOREIGN_KEY_CHECKS = 1').catch(() => { });
+    } catch (e) { }
     res.status(500).json({ error: err.message });
   }
 });
@@ -8830,7 +8838,7 @@ app.post('/api/reset-data', async (req, res) => {
 app.post('/api/notify/application-receipt', async (req, res) => {
   try {
     const { fullName, email, phone, jobTitle } = req.body;
-    
+
     // Clean & Format Phone to International Format
     let cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     if (cleanPhone.startsWith('0')) {
@@ -8874,7 +8882,7 @@ app.post('/api/notify/application-receipt', async (req, res) => {
       try {
         const data = fs.readFileSync(logFile, 'utf8');
         logs = JSON.parse(data);
-      } catch (e) {}
+      } catch (e) { }
     }
     logs.unshift(logEntry);
     fs.writeFileSync(logFile, JSON.stringify(logs.slice(0, 500), null, 2));
@@ -8979,11 +8987,11 @@ app.get('/api/biometric/settings', async (req, res) => {
 app.post('/api/biometric/settings', async (req, res) => {
   try {
     const updated = await saveBiometricConfig(db, req.body);
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message_ar: 'تم حفظ إعدادات خادم البصمة بنجاح في قاعدة البيانات.',
       message_en: 'Biometric server settings saved successfully.',
-      settings: updated 
+      settings: updated
     });
   } catch (err) {
     console.error('Error saving biometric settings:', err);
@@ -8999,11 +9007,11 @@ app.post('/api/biometric/test-connection', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('Error testing biometric connection:', err);
-    res.status(500).json({ 
-      success: false, 
-      status: 'error', 
+    res.status(500).json({
+      success: false,
+      status: 'error',
       message_ar: `خطأ في فحص الاتصال: ${err.message}`,
-      message_en: `Connection test error: ${err.message}` 
+      message_en: `Connection test error: ${err.message}`
     });
   }
 });
@@ -9015,10 +9023,10 @@ app.post('/api/biometric/sync-now', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('Error running biometric sync:', err);
-    res.status(500).json({ 
-      success: false, 
-      message_ar: `فشلت المزامنة: ${err.message}`, 
-      message_en: `Sync failed: ${err.message}` 
+    res.status(500).json({
+      success: false,
+      message_ar: `فشلت المزامنة: ${err.message}`,
+      message_en: `Sync failed: ${err.message}`
     });
   }
 });
@@ -9051,7 +9059,7 @@ app.get('/api/biometric/raw-logs', async (req, res) => {
 app.post('/api/biometric/simulate-punch', async (req, res) => {
   try {
     const { employee_id, punch_type = 'check_in', verify_mode = 'fingerprint' } = req.body;
-    
+
     // Find employee
     const emps = await query('SELECT * FROM employees WHERE id = ?', [employee_id]).catch(() => []);
     const emp = emps && emps.length > 0 ? emps[0] : null;
@@ -9059,7 +9067,7 @@ app.post('/api/biometric/simulate-punch', async (req, res) => {
     const empCode = emp ? (emp.badge_no || `EMP-100${emp.id}`) : `EMP-100${employee_id}`;
     const nameAr = emp ? (emp.full_name_ar || `${emp.first_name} ${emp.last_name}`) : `موظف ${employee_id}`;
     const nameEn = emp ? (emp.full_name_en || `${emp.first_name} ${emp.last_name}`) : `Employee ${employee_id}`;
-    
+
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toTimeString().split(' ')[0];
@@ -9085,7 +9093,7 @@ app.post('/api/biometric/simulate-punch', async (req, res) => {
 
     // Update attendance record for today
     const existingAtt = await query('SELECT * FROM attendance_records WHERE employee_number = ? AND date = ?', [empCode, dateStr]).catch(() => []);
-    
+
     if (existingAtt && existingAtt.length > 0) {
       const rec = existingAtt[0];
       const firstPunch = rec.first_punch || timeStr;
@@ -9770,7 +9778,7 @@ async function ensureExceptionTypeColumn() {
   if (excTypeColChecked) return;
   try {
     await query("ALTER TABLE attendance_exceptions ADD COLUMN exception_type VARCHAR(30) DEFAULT 'partial'");
-  } catch {}
+  } catch { }
   excTypeColChecked = true;
 }
 
@@ -9951,7 +9959,7 @@ function parseDepartmentsJson(raw) {
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) return [...new Set(parsed.map(d => String(d || '').trim()).filter(Boolean))];
-  } catch {}
+  } catch { }
   return String(raw).split(',').map(s => s.trim()).filter(Boolean);
 }
 

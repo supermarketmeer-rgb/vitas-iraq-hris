@@ -39,21 +39,28 @@ export const MonthlyReportsView: React.FC = () => {
   // Selected Columns — all columns checked by default
   const [selectedColumns, setSelectedColumns] = useState<string[]>(REPORT_CATALOG[0].columns.map(c => c.key));
 
-  // Filters State
-  const [filters, setFilters] = useState<FilterState>({
-    reportId: REPORT_CATALOG[0].id,
-    periodType: 'month',
-    selectedYear: '2026',
-    selectedMonth: '2026-10',
-    selectedQuarter: 'Q3',
-    fromDate: '2026-10-01',
-    toDate: '2026-10-31',
-    office: 'All',
-    department: 'All',
-    category: 'All',
-    gender: 'All',
-    tier: 'All',
-    searchQuery: ''
+  // Filters State — default dynamically to current month
+  const [filters, setFilters] = useState<FilterState>(() => {
+    const now = new Date();
+    const yr = String(now.getFullYear());
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const lastDay = String(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+    const curQuarter = `Q${Math.floor(now.getMonth() / 3) + 1}`;
+    return {
+      reportId: REPORT_CATALOG[0].id,
+      periodType: 'month',
+      selectedYear: yr,
+      selectedMonth: `${yr}-${mm}`,
+      selectedQuarter: curQuarter,
+      fromDate: `${yr}-${mm}-01`,
+      toDate: `${yr}-${mm}-${lastDay}`,
+      office: 'All',
+      department: 'All',
+      category: 'All',
+      gender: 'All',
+      tier: 'All',
+      searchQuery: ''
+    };
   });
 
   // Charts

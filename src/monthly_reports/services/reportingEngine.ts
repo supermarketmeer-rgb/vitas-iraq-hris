@@ -11,9 +11,10 @@ import {
 import rawDataset from '../data/hrMasterData.json';
 import exactWorkbooksData from '../data/exactWorkbooksData.json';
 
-// Initialize in-memory dataset with local storage override if user updated workbooks
-let currentDataset: HrMasterDataset = rawDataset as any;
-let currentExactWorkbooks: any = exactWorkbooksData;
+// Initialize in-memory dataset (preserve live dataset across Vite HMR reloads via globalThis)
+const _g = globalThis as any;
+let currentDataset: HrMasterDataset = _g.__VITAS_HR_LIVE_DATASET__ || (rawDataset as any);
+let currentExactWorkbooks: any = _g.__VITAS_HR_LIVE_WORKBOOKS__ || exactWorkbooksData;
 
 export function getExactWorkbooksData(): any {
   return currentExactWorkbooks;
@@ -21,6 +22,7 @@ export function getExactWorkbooksData(): any {
 
 export function setExactWorkbooksData(data: any) {
   currentExactWorkbooks = data;
+  _g.__VITAS_HR_LIVE_WORKBOOKS__ = data;
 }
 
 export function getHrDataset(): HrMasterDataset {
@@ -29,8 +31,10 @@ export function getHrDataset(): HrMasterDataset {
 
 export function setHrDataset(newDataset: HrMasterDataset) {
   currentDataset = newDataset;
+  _g.__VITAS_HR_LIVE_DATASET__ = newDataset;
   if ((newDataset as any)?.exactWorkbooks) {
     currentExactWorkbooks = (newDataset as any).exactWorkbooks;
+    _g.__VITAS_HR_LIVE_WORKBOOKS__ = (newDataset as any).exactWorkbooks;
   }
 }
 
@@ -128,7 +132,7 @@ function matchesDateFilter(dateStr: string | null | undefined, filters: FilterSt
     return iso.startsWith(yr);
   }
 
-  if (filters.periodType === 'q2' || filters.periodType === 'q3') {
+  if (filters.periodType === 'q1' || filters.periodType === 'q2' || filters.periodType === 'q3' || filters.periodType === 'q4') {
     if (filters.fromDate && filters.toDate) {
       return iso >= filters.fromDate && iso <= filters.toDate;
     }
@@ -441,10 +445,20 @@ export function generateReportData(filters: FilterState): any[] {
           officeEn: t.officeEn,
           startDate: t.startDate || 'N/A',
           endDate: t.endDate || t.month,
+          gender: t.gender || 'N/A',
+          genderAr: t.genderAr,
+          genderEn: t.genderEn,
+          category: t.category || 'N/A',
+          categoryAr: t.categoryAr,
+          categoryEn: t.categoryEn,
+          tier: t.tier || 'Non Management',
+          tierAr: t.tierAr,
+          tierEn: t.tierEn,
           tenureYears: t.tenureYears ? Number(t.tenureYears.toFixed(1)) : 0,
           probPeriod: t.probPeriod ? 'Yes' : 'No',
-          reason: t.reason || 'Personal Reasons'
-        }));
+          reason: t.reason || 'Contract End / Resignation'
+        }))
+        .sort((a, b) => String(b.endDate || '').localeCompare(String(a.endDate || '')));
     }
 
     case 'emp_status_changes': {

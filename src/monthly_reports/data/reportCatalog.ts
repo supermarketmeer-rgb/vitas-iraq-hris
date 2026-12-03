@@ -337,13 +337,16 @@ export const REPORT_CATALOG: ReportDefinition[] = [
       { key: 'name', headerEn: 'Employee Name', headerAr: 'اسم الموظف', type: 'string', width: 220 },
       { key: 'position', headerEn: 'Position', headerAr: 'المسمى الوظيفي', type: 'string', width: 180 },
       { key: 'office', headerEn: 'Office', headerAr: 'المكتب', type: 'string', width: 140 },
-      { key: 'startDate', headerEn: 'Start Date', headerAr: 'تاريخ البدء', type: 'date', width: 120 },
+      { key: 'startDate', headerEn: 'Start Date', headerAr: 'تاريخ المباشرة', type: 'date', width: 120 },
       { key: 'endDate', headerEn: 'End Date', headerAr: 'تاريخ الانتهاء', type: 'date', width: 120 },
+      { key: 'gender', headerEn: 'Gender', headerAr: 'الجنس', type: 'string', width: 100 },
+      { key: 'category', headerEn: 'Category', headerAr: 'فئة العمل', type: 'string', width: 130 },
+      { key: 'tier', headerEn: 'Management Tier', headerAr: 'المستوى', type: 'string', width: 150 },
       { key: 'tenureYears', headerEn: 'Tenure (Years)', headerAr: 'سنوات الخدمة', type: 'number', width: 130 },
       { key: 'probPeriod', headerEn: 'During Probation?', headerAr: 'خلال التجربة؟', type: 'string', width: 140 },
       { key: 'reason', headerEn: 'Reason for Exit', headerAr: 'سبب المغادرة', type: 'string', width: 180 }
     ],
-    defaultColumns: ['name', 'position', 'office', 'endDate', 'tenureYears', 'probPeriod', 'reason'],
+    defaultColumns: ['name', 'position', 'office', 'startDate', 'endDate', 'gender', 'category', 'tier', 'tenureYears', 'reason'],
     defaultSort: { key: 'endDate', direction: 'desc' },
     kpis: ['kpi_terminations_count', 'kpi_avg_tenure'],
     recommendedCharts: [

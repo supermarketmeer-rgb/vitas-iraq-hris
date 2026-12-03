@@ -62,6 +62,15 @@ export async function buildLiveReportsDataset(queryFn) {
     if (br.id) branchLookup.set(String(br.id), { ar: ar || en, en: en || ar });
   }
 
+  const normName = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const supervisorNameSet = new Set();
+  for (const e of rawEmployees) {
+    const s1 = normName(e.supervisor_name || e.direct_supervisor_name);
+    const s2 = normName(e.admin_supervisor_name);
+    if (s1 && s1 !== '0' && s1 !== 'n/a' && s1 !== '-') supervisorNameSet.add(s1);
+    if (s2 && s2 !== '0' && s2 !== 'n/a' && s2 !== '-') supervisorNameSet.add(s2);
+  }
+
   const empNameLookup = new Map();
   for (const e of rawEmployees) {
     const ar = String(e.full_name_ar || e.full_name_en || '').trim();
@@ -124,10 +133,23 @@ export async function buildLiveReportsDataset(queryFn) {
     const category = isField ? 'Field Job' : 'Office Job';
     const categoryAr = isField ? 'عمل ميداني' : 'عمل مكتبي';
 
-    // Tier
+    // Tier: General Managers -> Senior Management, Supervisors (have subordinates) -> Middle Management, else Non Management
+    const posCombined = normName(`${emp.position || ''} ${emp.position_en || ''} ${emp.position_ar || ''}`);
+    const isGM =
+      posCombined.includes('مدير عام') ||
+      posCombined.includes('المدير العام') ||
+      posCombined.includes('general manager') ||
+      posCombined.includes('general mangar') ||
+      posCombined.includes('co-general') ||
+      posCombined.includes('ceo') ||
+      posCombined.includes('managing director');
+    const hasSubordinates =
+      (nameEn && supervisorNameSet.has(normName(nameEn))) ||
+      (nameAr && supervisorNameSet.has(normName(nameAr)));
+
     const tier = emp.management_tier || (
-      position.toLowerCase().includes('director') || positionAr.includes('مدير عام') ? 'Senior Management' :
-      position.toLowerCase().includes('manager') || positionAr.includes('مدير') || positionAr.includes('مسؤول') ? 'Middle Management' :
+      isGM ? 'Senior Management' :
+      hasSubordinates ? 'Middle Management' :
       'Non Management'
     );
     const tierAr = tier === 'Senior Management' ? 'الإدارة العليا'
@@ -173,8 +195,9 @@ export async function buildLiveReportsDataset(queryFn) {
       if (diffDays >= 0 && diffDays <= 90) isNewHire = true;
     }
 
-    // Is Terminated
-    const isTerminated = (emp.status === 'Terminated' || emp.status === 'inactive' || !!exitDate);
+    // Is Terminated (strictly by status, so Active employees with a future contract end/exit date aren't miscounted)
+    const statusLower = String(emp.status || '').trim().toLowerCase();
+    const isTerminated = statusLower === 'terminated' || statusLower === 'inactive' || statusLower === 'resigned';
 
     // Standardized Employee Object
     const empObj = {
@@ -313,6 +336,16 @@ export async function buildLiveReportsDataset(queryFn) {
 
     // Turnover Events
     if (isTerminated || isNewHire) {
+      const effectiveEndDate = exitDate || contractEnds;
+      let computedTenure = emp.years_of_employment ? Number(emp.years_of_employment) : 0;
+      if (!computedTenure && hireDate && effectiveEndDate) {
+        const msDiff = new Date(effectiveEndDate).getTime() - new Date(hireDate).getTime();
+        if (!isNaN(msDiff) && msDiff > 0) {
+          computedTenure = Number((msDiff / (1000 * 3600 * 24 * 365.25)).toFixed(2));
+        }
+      }
+      const inProbation = computedTenure > 0 && computedTenure < 0.25;
+
       turnoverEvents.push({
         id: `TO-${empId}`,
         name: nameEn,
@@ -322,10 +355,10 @@ export async function buildLiveReportsDataset(queryFn) {
         positionEn: positionEn,
         positionAr: positionAr,
         startDate: hireDate,
-        endDate: exitDate || contractEnds,
-        tenureYears: Number(emp.years_of_employment || 1),
-        probPeriod: false,
-        month: currentMonth,
+        endDate: effectiveEndDate,
+        tenureYears: computedTenure,
+        probPeriod: inProbation,
+        month: (isTerminated && effectiveEndDate ? String(effectiveEndDate).slice(0, 7) : null) || currentMonth,
         isNewHire: isNewHire,
         isTerminated: isTerminated,
         office: officeEn,

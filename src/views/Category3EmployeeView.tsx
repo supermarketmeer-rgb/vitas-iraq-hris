@@ -14,7 +14,7 @@ import { StatusChangeTable } from '../components/StatusChangeTable';
 import { TrainingTable } from '../components/TrainingTable';
 import { WarningTable } from '../components/WarningTable';
 import { getBranchName } from '../utils/branchHelper';
-import { IRAQ_GOVERNORATES, inferGovernorateFromBranchName, formatWorkLocation, formatDistrictName } from '../data/iraqLocations';
+import { IRAQ_GOVERNORATES, inferGovernorateFromBranchName, inferWorkLocationFromBranchName, formatWorkLocation, formatDistrictName } from '../data/iraqLocations';
 import { getDepartmentName, getJobTitleName, DICT_EN, isArabicText } from '../utils/orgDictionary';
 import { transliterateArabicNameToEnglish } from '../utils/nameHelper';
 import { formatIraqiPhoneNumber } from '../utils/phoneHelper';
@@ -59,7 +59,7 @@ export const Category3EmployeeView: React.FC = () => {
           historyRec = records.find(r => String(r.employee_id) === String(emp.id) || String(r.employee_id) === String(emp.employeeId) || String(r.badge_no) === String(emp.badgeNo));
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     const isOnHold = Boolean(emp.onHold || emp.on_hold === 1 || (historyRec && historyRec.status === 'ON_HOLD'));
     const holdDate = historyRec?.hold_date || emp.on_hold_date || null;
@@ -92,7 +92,7 @@ export const Category3EmployeeView: React.FC = () => {
     const m = month || (new Date().getMonth() + 1);
     try {
       localStorage.setItem('vitas_payroll_target_period', JSON.stringify({ year: y, month: m, empId: String(empId || '') }));
-    } catch (e) {}
+    } catch (e) { }
     window.dispatchEvent(new CustomEvent('vitas_navigate_payroll_period', { detail: { year: y, month: m, empId: String(empId || '') } }));
     setActiveModuleId('cat-5-payroll');
   };
@@ -180,10 +180,10 @@ export const Category3EmployeeView: React.FC = () => {
       }
 
       const term = String(
-        emp.termOfContract || 
-        emp.term_of_contract || 
-        emp.contract_type || 
-        emp.contractType || 
+        emp.termOfContract ||
+        emp.term_of_contract ||
+        emp.contract_type ||
+        emp.contractType ||
         ''
       ).toLowerCase().trim();
 
@@ -194,7 +194,7 @@ export const Category3EmployeeView: React.FC = () => {
       }
 
       const isNew = term.includes('جديد') || term.includes('new') || term.includes('تجربة') || term.includes('probation');
-      
+
       const startRaw = emp.contractStartDate || emp.contract_start_date || emp.originalStartDate || emp.original_start_date || emp.joinDate;
       const endRaw = emp.contractEndDate || emp.contract_end_date;
       const probationRaw = emp.probationEndDate || emp.probation_end_date;
@@ -226,7 +226,7 @@ export const Category3EmployeeView: React.FC = () => {
         const targetNormalized = new Date(targetDateObj.getFullYear(), targetDateObj.getMonth(), targetDateObj.getDate());
         const diffMs = targetNormalized.getTime() - today.getTime();
         const daysRemaining = Math.round(diffMs / (1000 * 60 * 60 * 24));
-        
+
         // Logical threshold: only count genuine urgent contracts (due in 7 days or expired within last 14 days)
         if (daysRemaining >= -14 && daysRemaining <= 7) {
           count++;
@@ -248,9 +248,9 @@ export const Category3EmployeeView: React.FC = () => {
           const matching = updatedList.find((emp: any) => {
             const target = String(selectedEmpId).toLowerCase().trim();
             return String(emp.id).toLowerCase().trim() === target ||
-                   (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === target) ||
-                   (emp.employee_id && String(emp.employee_id).toLowerCase().trim() === target) ||
-                   (emp.badgeNo && String(emp.badgeNo).toLowerCase().trim() === target);
+              (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === target) ||
+              (emp.employee_id && String(emp.employee_id).toLowerCase().trim() === target) ||
+              (emp.badgeNo && String(emp.badgeNo).toLowerCase().trim() === target);
           });
           if (matching) {
             const clean = (val?: any) => (!val || val === 'N/A' || val === 'غير محدد' ? '' : String(val));
@@ -264,8 +264,8 @@ export const Category3EmployeeView: React.FC = () => {
           const matching = updatedList.find((emp: any) => {
             const target = String(contractModalEmployee.id || contractModalEmployee.employeeId || contractModalEmployee.badgeNo).toLowerCase().trim();
             return String(emp.id).toLowerCase().trim() === target ||
-                   (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === target) ||
-                   (emp.badgeNo && String(emp.badgeNo).toLowerCase().trim() === target);
+              (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === target) ||
+              (emp.badgeNo && String(emp.badgeNo).toLowerCase().trim() === target);
           });
           if (matching) {
             setContractModalEmployee(matching);
@@ -433,7 +433,7 @@ export const Category3EmployeeView: React.FC = () => {
     );
     if (!ok) return;
     try {
-      await updateEmployee(emp.id, {
+      await updateEmployee({
         ...emp,
         status: 'Active',
         exitDate: '',
@@ -686,7 +686,7 @@ export const Category3EmployeeView: React.FC = () => {
     if (byId) return byId;
 
     // 2. Strict match on exact Employee ID (e.g. VIT-0034)
-    const byEmpId = activeEmployees.find(e => 
+    const byEmpId = activeEmployees.find(e =>
       (e.employeeId && String(e.employeeId).toLowerCase().trim() === targetStr) ||
       (e.employee_id && String(e.employee_id).toLowerCase().trim() === targetStr)
     );
@@ -718,8 +718,8 @@ export const Category3EmployeeView: React.FC = () => {
         // Never overwrite if user is actively searching or typing
         if (!isProfileSearchFocusedRef.current && !isSearchDropdownOpen) {
           const found = activeEmployees.find(e => e.id != null && String(e.id).toLowerCase().trim() === targetStr) ||
-                        activeEmployees.find(e => (e.employeeId && String(e.employeeId).toLowerCase().trim() === targetStr) || (e.employee_id && String(e.employee_id).toLowerCase().trim() === targetStr)) ||
-                        activeEmployees[0];
+            activeEmployees.find(e => (e.employeeId && String(e.employeeId).toLowerCase().trim() === targetStr) || (e.employee_id && String(e.employee_id).toLowerCase().trim() === targetStr)) ||
+            activeEmployees[0];
 
           if (found) {
             setProfileSearchQuery(getEmpFullName(found));
@@ -806,7 +806,7 @@ export const Category3EmployeeView: React.FC = () => {
       .then(data => {
         if (Array.isArray(data)) setLebanonSupervisors(data);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
   const [workScope, setWorkScope] = useState('Office Job');
 
@@ -941,18 +941,31 @@ export const Category3EmployeeView: React.FC = () => {
     const spouseCurr = appSettings['marriage_allowance_currency'] || 'IQD';
     const policySpouseAllowance = spouseCurr === 'USD' ? Math.round(rawSpouse * fxRate) : rawSpouse;
     const deptStr = `${department || ''}`.toLowerCase();
-    const posStr = `${jobTitle || ''} ${jobTitleEn || ''} ${grade || ''}`.toLowerCase();
+    const posStr = `${jobTitle || ''} ${jobTitleEn || ''} ${microfinPosition || ''} ${grade || ''}`.toLowerCase();
     const isLoanOfficer = ((): boolean => {
-      if (deptStr.includes('credit') || deptStr.includes('ائتمان')) return true;
-      if (!posStr) return false;
-      return posStr.includes('loan officer') || 
-             posStr.includes('مسؤول قروض') || 
-             posStr.includes('مسؤول القروض') || 
-             posStr.includes('ضابط قروض') ||
-             posStr.includes('office manager') ||
-             posStr.includes('مدير مكتب') ||
-             posStr.includes('credit') ||
-             posStr.includes('ائتمان');
+      if (
+        posStr.includes('general manager') ||
+        posStr.includes('general mangar') ||
+        posStr.includes('co-general') ||
+        posStr.includes('مدير عام') ||
+        posStr.includes('المدير العام') ||
+        posStr.includes('authorized manager') ||
+        posStr.includes('athuraty maanager') ||
+        posStr.includes('المدير المفوض') ||
+        posStr.includes('مدير مفوض')
+      ) return true;
+      if (
+        posStr.includes('office manager') || posStr.includes('مدير مكتب') ||
+        posStr.includes('assistant') || posStr.includes('مساعد') ||
+        posStr.includes('coordinator') || posStr.includes('منسق') ||
+        posStr.includes('receptionist') || posStr.includes('استقبال') ||
+        posStr.includes('analyst') || posStr.includes('محلل') ||
+        posStr.includes('clerk') || posStr.includes('admin') || posStr.includes('staff')
+      ) return false;
+      return posStr.includes('loan officer') ||
+        posStr.includes('مسؤول قروض') ||
+        posStr.includes('مسؤول القروض') ||
+        posStr.includes('ضابط قروض');
     })();
 
     const loChildValRaw = parseFloat(appSettings['child_allowance_loan_officer_default'] || '5');
@@ -1165,7 +1178,7 @@ export const Category3EmployeeView: React.FC = () => {
         setDepartments(normalizedDepts);
         setContractTypes(Array.isArray(contractTypesData) ? contractTypesData : []);
         setBranchLocations(normalizedBranches);
-        
+
         // Convert app settings array to object safely
         const settingsObj: Record<string, string> = {};
         if (Array.isArray(appSettingsData)) {
@@ -1182,7 +1195,7 @@ export const Category3EmployeeView: React.FC = () => {
         // setPhoneAllowance(Number(settingsObj.phone_allowance_default) || 0);
         // setSpouseAllowance(Number(settingsObj.spouse_allowance_default) || 0);
         // setChildAllowance(Number(settingsObj.child_allowance_default) || 0);
-        
+
         // For policies, we'll use app settings or create a structure
         setPolicies([
           { id: 1, name_ar: 'سياسة الإجازات السنوية', name_en: 'Annual Leave Policy' },
@@ -1223,7 +1236,7 @@ export const Category3EmployeeView: React.FC = () => {
 
   // Auto-computed (no useState needed)
   const yearsOfEmployment = parseFloat(calcYears(originalStartDate).toFixed(1));
-  const yearsInPosition   = parseFloat(calcYears(positionStartDate).toFixed(1));
+  const yearsInPosition = parseFloat(calcYears(positionStartDate).toFixed(1));
 
   const formatWithCommas = (n: number) =>
     n === 0 ? '' : n.toLocaleString('en-US');
@@ -1284,7 +1297,7 @@ export const Category3EmployeeView: React.FC = () => {
 
     const targetId = emp.id || emp.employeeId || emp.employee_id;
     if (targetId) {
-      try { sessionStorage.setItem('vitas_editing_emp_id', String(targetId)); } catch (e) {}
+      try { sessionStorage.setItem('vitas_editing_emp_id', String(targetId)); } catch (e) { }
     }
     const clean = (val?: any) => (!val || val === 'N/A' || val === 'غير محدد' ? '' : String(val));
     const resolvedName = clean(emp.fullName || emp.full_name || emp.full_name_ar || emp.name_ar || emp.name);
@@ -1311,11 +1324,11 @@ export const Category3EmployeeView: React.FC = () => {
     if (Array.isArray(emp.childrenList)) {
       parsedChildren = emp.childrenList;
     } else if (emp.children_details) {
-      try { parsedChildren = JSON.parse(emp.children_details); } catch (e) {}
+      try { parsedChildren = JSON.parse(emp.children_details); } catch (e) { }
     } else if (emp.children_json) {
-      try { parsedChildren = JSON.parse(emp.children_json); } catch (e) {}
+      try { parsedChildren = JSON.parse(emp.children_json); } catch (e) { }
     } else if (typeof emp.childrenDetails === 'string' && emp.childrenDetails.startsWith('[')) {
-      try { parsedChildren = JSON.parse(emp.childrenDetails); } catch (e) {}
+      try { parsedChildren = JSON.parse(emp.childrenDetails); } catch (e) { }
     }
     // Filter out any ghost children (e.g. 1899-12-30, age > 40, or invalid records)
     const validChildren = (parsedChildren || []).filter((c: any) => {
@@ -1357,8 +1370,8 @@ export const Category3EmployeeView: React.FC = () => {
     setGender(emp.gender === 'أنثى' || emp.gender === 'female' || emp.gender === 'Female' ? 'أنثى' : 'ذكر');
     setMaritalStatus(
       emp.maritalStatus === 'متأهل' || emp.marital_status === 'married' ? 'متأهل' :
-      emp.maritalStatus === 'مطلق' || emp.marital_status === 'divorced' ? 'مطلق' :
-      emp.maritalStatus === 'أرمل' || emp.marital_status === 'widow' ? 'أرمل' : 'أعزب'
+        emp.maritalStatus === 'مطلق' || emp.marital_status === 'divorced' ? 'مطلق' :
+          emp.maritalStatus === 'أرمل' || emp.marital_status === 'widow' ? 'أرمل' : 'أعزب'
     );
     setNationality(clean(emp.nationality) || 'عراقي');
     setGraduationDegree(clean(emp.graduationDegree || emp.graduation_degree) as any || '');
@@ -1390,9 +1403,9 @@ export const Category3EmployeeView: React.FC = () => {
     const matchedBranchObj = locations.find((b: any) =>
       (b.name_ar && b.name_ar === rawBranch) || (b.name && b.name === rawBranch) || (b.name_en && b.name_en === rawBranch)
     );
-    const defaultGov = matchedBranchObj?.governorate_ar || matchedBranchObj?.city || inferGovernorateFromBranchName(rawBranch)?.ar || '';
+    const defaultGov = inferWorkLocationFromBranchName(rawBranch)?.ar || matchedBranchObj?.governorate_ar || matchedBranchObj?.city || '';
     setWorkLocation(clean(emp.workLocation || emp.work_location) || defaultGov);
-    
+
     // Normalize work scope to Office Job / Field Job
     const rawScope = clean(emp.workScope || emp.work_scope) || '';
     if (rawScope.toLowerCase().includes('field & admin') || rawScope.includes('ميداني ومكتبي')) {
@@ -1445,16 +1458,35 @@ export const Category3EmployeeView: React.FC = () => {
     setPhoneAllowance(Number(emp.phoneAllowance || emp.phone_allowance || 0));
     const existingCert = Number(emp.certificateAllowance || emp.certificate_allowance || 0);
     const empDegree = clean(emp.graduationDegree || emp.graduation_degree);
-    if (existingCert > 0) {
-      setCertificateAllowance(existingCert);
-    } else if (empDegree) {
-      const curr = appSettings['certificate_allowance_currency'] || 'IQD';
-      const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1520') || 1520;
+    const isHigherAllowanceRole = (posText: string): boolean => {
+      const p = String(posText || '').toLowerCase();
+      if (
+        p.includes('general manager') || p.includes('general mangar') || p.includes('co-general') ||
+        p.includes('مدير عام') || p.includes('المدير العام') ||
+        p.includes('authorized manager') || p.includes('athuraty maanager') ||
+        p.includes('المدير المفوض') || p.includes('مدير مفوض')
+      ) return true;
+      if (
+        p.includes('office manager') || p.includes('مدير مكتب') ||
+        p.includes('assistant') || p.includes('مساعد') ||
+        p.includes('coordinator') || p.includes('منسق') ||
+        p.includes('receptionist') || p.includes('استقبال') ||
+        p.includes('analyst') || p.includes('محلل') ||
+        p.includes('clerk') || p.includes('admin') || p.includes('staff')
+      ) return false;
+      return p.includes('loan officer') || p.includes('مسؤول قروض') || p.includes('مسؤول القروض') || p.includes('ضابط قروض');
+    };
+    if (empDegree) {
+      const curr = appSettings['certificate_allowance_currency'] || 'USD';
+      const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
+      const isHigher = isHigherAllowanceRole(`${resolvedJobAr} ${resolvedJobEn} ${emp.microfinPosition || emp.microfin_position || ''}`);
       let rawVal = 0;
-      if (empDegree === 'Diplome') rawVal = parseFloat(appSettings['certificate_allowance_diplome'] || '50000') || 50000;
-      else if (empDegree === 'Bachelar') rawVal = parseFloat(appSettings['certificate_allowance_bachelar'] || '100000') || 100000;
-      else if (empDegree === 'Master') rawVal = parseFloat(appSettings['certificate_allowance_master'] || '150000') || 150000;
+      if (empDegree === 'Diplome') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0')) || 0;
+      else if (empDegree === 'Bachelar') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9')) || 0;
+      else if (empDegree === 'Master') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14')) || 0;
       setCertificateAllowance(curr === 'USD' ? Math.round(rawVal * fx) : rawVal);
+    } else if (existingCert > 0) {
+      setCertificateAllowance(existingCert);
     } else {
       setCertificateAllowance(0);
     }
@@ -1471,11 +1503,11 @@ export const Category3EmployeeView: React.FC = () => {
     if (targetId) {
       api.getEmployeeStatusChanges(String(targetId)).then((data: any) => {
         if (Array.isArray(data)) setStatusChanges(data);
-      }).catch(() => {});
+      }).catch(() => { });
 
       api.getEmployeeTrainings(String(targetId)).then((data: any) => {
         if (Array.isArray(data)) setEmployeeTrainings(data);
-      }).catch(() => {});
+      }).catch(() => { });
     }
     setSelectedPolicy('');
   };
@@ -1498,7 +1530,7 @@ export const Category3EmployeeView: React.FC = () => {
   }, [selectedEmployee, activeModuleId]);
 
   const handleResetForm = () => {
-    try { sessionStorage.removeItem('vitas_editing_emp_id'); } catch (e) {}
+    try { sessionStorage.removeItem('vitas_editing_emp_id'); } catch (e) { }
     setSelectedEmpId(null);
     setFullName('');
     setFullNameEn('');
@@ -1578,7 +1610,7 @@ export const Category3EmployeeView: React.FC = () => {
         }
       }
     } else if (activeModuleId === 'emp-add') {
-      try { sessionStorage.removeItem('vitas_editing_emp_id'); } catch (e) {}
+      try { sessionStorage.removeItem('vitas_editing_emp_id'); } catch (e) { }
     }
   }, [activeModuleId, employees, selectedEmpId, fullName]);
 
@@ -1662,7 +1694,7 @@ export const Category3EmployeeView: React.FC = () => {
       setBranchDeleteConfirm({ show: false, id: '', name: '' });
       return;
     }
-    
+
     try {
       await api.deleteBranch(branchDeleteConfirm.id.toString());
       const updatedBranches = branchLocations.filter(b => String(b.id) !== String(branchDeleteConfirm.id));
@@ -1680,7 +1712,7 @@ export const Category3EmployeeView: React.FC = () => {
           setBranchLocations(norm);
           setLocations(norm);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     } catch (error: any) {
       console.error('Error deleting branch:', error);
       const serverMsg = error?.message || error?.error;
@@ -1761,7 +1793,7 @@ export const Category3EmployeeView: React.FC = () => {
       alert(language === 'ar' ? 'ليس لديك صلاحية تعديل بيانات الشركة (وضع القراءة فقط)' : 'You do not have permission to edit company profile (Read-Only Mode)');
       return;
     }
-    
+
     const isEditing = !!editingCompanyProfile;
     const targetId = editingCompanyProfile?.id || companyProfileFormData.id || 'COMP-001';
 
@@ -1794,11 +1826,11 @@ export const Category3EmployeeView: React.FC = () => {
 
       setShowCompanyProfileModal(false);
       setEditingCompanyProfile(null);
-      
+
       // Refresh company profile data
       const refreshedProfile = await api.getCompanyProfile().catch(() => updatedProfile);
       setCompanyProfile(refreshedProfile || updatedProfile);
-      
+
       alert(isEditing ? 'تم تحديث الملف التعريفي بنجاح' : 'تم إنشاء الملف التعريفي بنجاح');
     } catch (error) {
       console.error('Error saving company profile:', error);
@@ -1812,7 +1844,7 @@ export const Category3EmployeeView: React.FC = () => {
       alert(language === 'ar' ? 'ليس لديك صلاحية إضافة أو تعديل الفروع (وضع القراءة فقط)' : 'You do not have permission to modify branches (Read-Only Mode)');
       return;
     }
-    
+
     try {
       const branchData = {
         name: branchFormData.name,
@@ -1832,7 +1864,7 @@ export const Category3EmployeeView: React.FC = () => {
         // Update existing branch
         const targetId = editingBranch.id || editingBranch._id;
         console.log('Updating branch with ID:', targetId);
-        
+
         let updateResult: any = null;
         if (targetId) {
           updateResult = await api.updateBranch(targetId.toString(), { ...branchData, id: targetId });
@@ -1872,7 +1904,7 @@ export const Category3EmployeeView: React.FC = () => {
         setBranchLocations(updatedBranches);
         setLocations(updatedBranches);
       }
-      
+
       const freshLocs: any = await api.getBranches().catch(() => null);
       if (Array.isArray(freshLocs)) {
         const norm = freshLocs.map((b: any) => ({
@@ -1946,15 +1978,23 @@ export const Category3EmployeeView: React.FC = () => {
     const finalEmployeeId = empCode || (targetId.startsWith('VTS-') ? targetId : `VTS-${targetId.length > 5 ? targetId.slice(-4) : targetId}`);
     const finalBadgeNo = badgeNo || (targetId.startsWith('B-') ? targetId : `B-${targetId.length > 4 ? targetId.slice(-3) : targetId}`);
 
-    // Automatically ensure certificate allowance matches policy if graduation degree is set
+    // Automatically ensure certificate allowance matches policy (role-tiered) if graduation degree is set
     let effectiveCertAllowance = Number(certificateAllowance || 0);
     if ((effectiveCertAllowance === 0 || isNaN(effectiveCertAllowance)) && graduationDegree) {
-      const curr = appSettings['certificate_allowance_currency'] || 'IQD';
-      const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1520') || 1520;
+      const curr = appSettings['certificate_allowance_currency'] || 'USD';
+      const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
+      const posCheck = `${jobTitle || ''} ${jobTitleEn || ''} ${microfinPosition || ''}`.toLowerCase();
+      const isHigher =
+        posCheck.includes('general manager') || posCheck.includes('general mangar') || posCheck.includes('co-general') ||
+        posCheck.includes('مدير عام') || posCheck.includes('المدير العام') ||
+        posCheck.includes('authorized manager') || posCheck.includes('athuraty maanager') ||
+        posCheck.includes('المدير المفوض') || posCheck.includes('مدير مفوض') ||
+        (!(posCheck.includes('office manager') || posCheck.includes('مدير مكتب') || posCheck.includes('assistant') || posCheck.includes('مساعد') || posCheck.includes('coordinator') || posCheck.includes('منسق') || posCheck.includes('receptionist') || posCheck.includes('استقبال') || posCheck.includes('analyst') || posCheck.includes('محلل') || posCheck.includes('clerk') || posCheck.includes('admin') || posCheck.includes('staff')) &&
+          (posCheck.includes('loan officer') || posCheck.includes('مسؤول قروض') || posCheck.includes('مسؤول القروض') || posCheck.includes('ضابط قروض')));
       let rawVal = 0;
-      if (graduationDegree === 'Diplome') rawVal = parseFloat(appSettings['certificate_allowance_diplome'] || '50000') || 50000;
-      else if (graduationDegree === 'Bachelar') rawVal = parseFloat(appSettings['certificate_allowance_bachelar'] || '100000') || 100000;
-      else if (graduationDegree === 'Master') rawVal = parseFloat(appSettings['certificate_allowance_master'] || '150000') || 150000;
+      if (graduationDegree === 'Diplome') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0')) || 0;
+      else if (graduationDegree === 'Bachelar') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9')) || 0;
+      else if (graduationDegree === 'Master') rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14')) || 0;
       effectiveCertAllowance = curr === 'USD' ? Math.round(rawVal * fx) : rawVal;
     }
 
@@ -1987,8 +2027,8 @@ export const Category3EmployeeView: React.FC = () => {
       dob,
       gender: gender === 'ذكر' ? 'male' : 'female',
       marital_status: maritalStatus === 'أعزب' ? 'single' :
-                      maritalStatus === 'متأهل' ? 'married' :
-                      maritalStatus === 'مطلق' ? 'divorced' : 'widow',
+        maritalStatus === 'متأهل' ? 'married' :
+          maritalStatus === 'مطلق' ? 'divorced' : 'widow',
       spouse_name: spouseName,
       spouse_employed_here: spouseEmployedHere ? 1 : 0,
       photo_url: photoUrl ? photoUrl.trim() : null,
@@ -2032,8 +2072,8 @@ export const Category3EmployeeView: React.FC = () => {
       microfin_position: microfinPosition || null,
       termination_reason: exitDate
         ? (terminationReason === 'إنهاء عمل (+ استثناء)' && eosbExceptionAmount
-            ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
-            : (terminationReason || 'استقالة اختيارية'))
+          ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
+          : (terminationReason || 'استقالة اختيارية'))
         : null,
       is_ss_tax_exempt: isSsTaxExempt ? 1 : 0,
       ss_tax_exemption_reason: ssTaxExemptionReason || null,
@@ -2043,9 +2083,9 @@ export const Category3EmployeeView: React.FC = () => {
       status_changes_json: statusChanges.length > 0 ? JSON.stringify(statusChanges) : null,
       trainings_json: employeeTrainings.length > 0 ? JSON.stringify(employeeTrainings) : null,
       warnings_json: warningsRecord || null,
-      status: status === 'Active' ? 'active' : 
-               status === 'On Leave' ? 'inactive' :
-               status === 'Terminated' ? 'inactive' : 'onboarding',
+      status: status === 'Active' ? 'Active' :
+        status === 'On Leave' ? 'On Leave' :
+          status === 'Terminated' ? 'Terminated' : 'Onboarding',
     };
 
     const newEmp: Employee = {
@@ -2153,13 +2193,13 @@ export const Category3EmployeeView: React.FC = () => {
       second_citizenship: secondCitizenship,
       terminationReason: exitDate
         ? (terminationReason === 'إنهاء عمل (+ استثناء)' && eosbExceptionAmount
-            ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
-            : (terminationReason || 'استقالة اختيارية'))
+          ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
+          : (terminationReason || 'استقالة اختيارية'))
         : '',
       termination_reason: exitDate
         ? (terminationReason === 'إنهاء عمل (+ استثناء)' && eosbExceptionAmount
-            ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
-            : (terminationReason || 'استقالة اختيارية'))
+          ? `إنهاء عمل (+ استثناء) | مبلغ الاستثناء: ${eosbExceptionAmount}`
+          : (terminationReason || 'استقالة اختيارية'))
         : '',
       nationality,
       childrenList,
@@ -2188,7 +2228,7 @@ export const Category3EmployeeView: React.FC = () => {
           new_position: change.new_position,
           start_date: change.start_date,
           end_date: change.end_date
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       for (const training of employeeTrainings) {
@@ -2196,7 +2236,7 @@ export const Category3EmployeeView: React.FC = () => {
           course_name: training.course_name,
           start_date: training.start_date,
           end_date: training.end_date
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       const finalEmp = { ...newEmp, id: String(savedId) };
@@ -2210,7 +2250,7 @@ export const Category3EmployeeView: React.FC = () => {
           ) ? { ...e, ...finalEmp } : e);
           try {
             localStorage.setItem('vitas_employees', JSON.stringify(updated));
-          } catch (err) {}
+          } catch (err) { }
           return updated;
         });
       } else {
@@ -2219,12 +2259,12 @@ export const Category3EmployeeView: React.FC = () => {
           const updated = [finalEmp, ...filtered];
           try {
             localStorage.setItem('vitas_employees', JSON.stringify(updated));
-          } catch (err) {}
+          } catch (err) { }
           return updated;
         });
       }
 
-      setSaveSuccessMessage(isEditMode 
+      setSaveSuccessMessage(isEditMode
         ? (language === 'ar' ? 'تم تحديث بيانات الموظف بنجاح في قاعدة البيانات!' : 'Employee data updated successfully in database!')
         : (language === 'ar' ? 'تم تسجيل وحفظ الموظف الجديد بنجاح في النظام!' : 'New employee registered and saved successfully!')
       );
@@ -2267,7 +2307,7 @@ export const Category3EmployeeView: React.FC = () => {
         });
         setLocations(normalizedBranches);
         setBranchLocations(normalizedBranches);
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [activeModuleId, employees.length]);
 
@@ -2295,56 +2335,55 @@ export const Category3EmployeeView: React.FC = () => {
     <div className={`${(activeModuleId === 'emp-profile' || activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') ? 'space-y-1.5' : 'space-y-6'} animate-in fade-in duration-300`}>
       {/* Page Header */}
       {activeModuleId !== 'emp-management-tables' && (
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className={`${(activeModuleId === 'emp-profile' || activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') ? 'text-base sm:text-lg' : 'text-2xl'} font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            {activeModuleId === 'emp-directory' && t('دليل الموظفين المؤسسي', 'Corporate Employee Directory')}
-            {activeModuleId === 'emp-hr-directory' && t('دليل الموظفين - إدارة الموارد البشرية', 'Employee Directory - HR')}
-            {(activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') && (
-              (activeModuleId === 'emp-edit' || selectedEmpId) 
-                ? t('تعديل بيانات الموظف (نموذج 7 تبويبات)', 'Edit Employee Data (7-Tab Form)')
-                : t('تسجيل وإضافة موظف جديد (نموذج 7 تبويبات)', 'Register & Add New Employee (7-Tab Form)')
-            )}
-            {activeModuleId === 'emp-profile' && t('ملفات الموظفين - HR Employees Profiles', 'HR Employees Profiles')}
-            {activeModuleId === 'emp-branches' && t('إدارة الفروع والمواقع الميدانية في العراق', 'Branch & Field Location Management in Iraq')}
-            {activeModuleId === 'emp-organization' && t('الهيكل التنظيمي التفاعلي (A4 Landscape)', 'Dynamic Organization Chart (A4 Landscape)')}
-            {activeModuleId === 'emp-company-profile' && t('إعدادات ملف مؤسسة فيتاس العراق', 'VITAS Iraq Institution Profile Settings')}
-            {activeModuleId === 'emp-calendar' && t('تقويم الفعاليات والعطل الرسمية', 'Events & Official Holidays Calendar')}
-            {activeModuleId === 'emp-news' && t('مركز الأخبار والتنويهات الداخلية', 'Internal News & Announcements Center')}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <h1 className={`${(activeModuleId === 'emp-profile' || activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') ? 'text-base sm:text-lg' : 'text-2xl'} font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              {activeModuleId === 'emp-directory' && t('دليل الموظفين المؤسسي', 'Corporate Employee Directory')}
+              {activeModuleId === 'emp-hr-directory' && t('دليل الموظفين - إدارة الموارد البشرية', 'Employee Directory - HR')}
+              {(activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') && (
+                (activeModuleId === 'emp-edit' || selectedEmpId)
+                  ? t('تعديل بيانات الموظف (نموذج 7 تبويبات)', 'Edit Employee Data (7-Tab Form)')
+                  : t('تسجيل وإضافة موظف جديد (نموذج 7 تبويبات)', 'Register & Add New Employee (7-Tab Form)')
+              )}
+              {activeModuleId === 'emp-profile' && t('ملفات الموظفين - HR Employees Profiles', 'HR Employees Profiles')}
+              {activeModuleId === 'emp-branches' && t('إدارة الفروع والمواقع الميدانية في العراق', 'Branch & Field Location Management in Iraq')}
+              {activeModuleId === 'emp-organization' && t('الهيكل التنظيمي التفاعلي (A4 Landscape)', 'Dynamic Organization Chart (A4 Landscape)')}
+              {activeModuleId === 'emp-company-profile' && t('إعدادات ملف مؤسسة فيتاس العراق', 'VITAS Iraq Institution Profile Settings')}
+              {activeModuleId === 'emp-calendar' && t('تقويم الفعاليات والعطل الرسمية', 'Events & Official Holidays Calendar')}
+              {activeModuleId === 'emp-news' && t('مركز الأخبار والتنويهات الداخلية', 'Internal News & Announcements Center')}
               {activeModuleId === 'emp-management-tables' && t('جداول المشرفين المباشرين، الاستثناءات، ورؤساء الأقسام (HODs)', 'Direct Supervisors, Exceptions & HODs Management')}
-          </h1>
+            </h1>
 
-          {(activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') && (
-            <span className={`text-[11px] font-mono font-bold ${isDark ? 'bg-teal-600/20 text-teal-300 border-teal-500/30' : 'bg-teal-50 text-teal-700 border-teal-200'} px-2.5 py-0.5 rounded-xl border shrink-0`}>
-              {t(`التبويب ${activeTab} من 7: ${TAB_ITEMS[activeTab - 1]?.title || ''}`, `Tab ${activeTab} of 7: ${TAB_ITEMS[activeTab - 1]?.title || ''}`)}
-            </span>
-          )}
-        </div>
-
-        {/* Action buttons for other modules if any */}
-        {(activeModuleId !== 'emp-directory' && activeModuleId !== 'emp-hr-directory') && (
-          <div className="flex items-center gap-2 flex-wrap">
             {(activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') && (
-              <button
-                type="button"
-                onClick={() => setActiveModuleId('emp-hr-directory')}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer shadow-xs ${
-                  isDark ? 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-                }`}
-              >
-                <span className="material-symbols-outlined text-xs">arrow_back</span>
-                <span>{t('العودة للدليل', 'Back to Directory')}</span>
-              </button>
-            )}
-            {isReadOnly() && (
-              <span className="px-3.5 py-1.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 shadow-sm">
-                <span className="material-symbols-outlined text-sm">visibility</span>
-                {t('وضع القراءة فقط (غير مصرح بالتعديل)', 'Read-Only Mode (Modifications Disabled)')}
+              <span className={`text-[11px] font-mono font-bold ${isDark ? 'bg-teal-600/20 text-teal-300 border-teal-500/30' : 'bg-teal-50 text-teal-700 border-teal-200'} px-2.5 py-0.5 rounded-xl border shrink-0`}>
+                {t(`التبويب ${activeTab} من 7: ${TAB_ITEMS[activeTab - 1]?.title || ''}`, `Tab ${activeTab} of 7: ${TAB_ITEMS[activeTab - 1]?.title || ''}`)}
               </span>
             )}
           </div>
-        )}
-      </div>
+
+          {/* Action buttons for other modules if any */}
+          {(activeModuleId !== 'emp-directory' && activeModuleId !== 'emp-hr-directory') && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {(activeModuleId === 'emp-add' || activeModuleId === 'emp-edit') && (
+                <button
+                  type="button"
+                  onClick={() => setActiveModuleId('emp-hr-directory')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer shadow-xs ${isDark ? 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+                    }`}
+                >
+                  <span className="material-symbols-outlined text-xs">arrow_back</span>
+                  <span>{t('العودة للدليل', 'Back to Directory')}</span>
+                </button>
+              )}
+              {isReadOnly() && (
+                <span className="px-3.5 py-1.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                  <span className="material-symbols-outlined text-sm">visibility</span>
+                  {t('وضع القراءة فقط (غير مصرح بالتعديل)', 'Read-Only Mode (Modifications Disabled)')}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Directory View */}
@@ -2364,15 +2403,13 @@ export const Category3EmployeeView: React.FC = () => {
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full h-10 px-3.5 ps-3.5 pe-10 rounded-xl text-xs transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${
-                  theme === 'dark'
+                className={`w-full h-10 px-3.5 ps-3.5 pe-10 rounded-xl text-xs transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${theme === 'dark'
                     ? 'bg-[#0a0c10] border border-white/10 text-white placeholder-slate-500 focus:border-teal-500/50'
                     : 'bg-[#eef2f6] border border-slate-300 text-slate-900 placeholder-slate-500 focus:border-teal-500 focus:bg-white shadow-2xs'
-                }`}
+                  }`}
               />
-              <span className={`material-symbols-outlined text-lg absolute top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none ${
-                language === 'ar' ? 'left-3' : 'right-3'
-              }`}>
+              <span className={`material-symbols-outlined text-lg absolute top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none ${language === 'ar' ? 'left-3' : 'right-3'
+                }`}>
                 search
               </span>
             </div>
@@ -2383,13 +2420,12 @@ export const Category3EmployeeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowRenewalAlertsModal(true)}
-                className={`relative h-10 px-3 py-1.5 rounded-xl font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer ${
-                  urgentContractAlertsCount > 0
+                className={`relative h-10 px-3 py-1.5 rounded-xl font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer ${urgentContractAlertsCount > 0
                     ? 'bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white shadow-rose-600/30 ring-2 ring-rose-500/50 animate-pulse'
                     : isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10'
-                    : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-2xs'
-                }`}
+                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10'
+                      : 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-2xs'
+                  }`}
                 title={t('تنبيهات العقود والتجديد والتقييم', 'Contract Renewal & Evaluation Alerts')}
               >
                 <span className={`material-symbols-outlined text-base ${urgentContractAlertsCount > 0 ? 'animate-bounce text-white' : isDark ? 'text-amber-400' : 'text-amber-600'}`}>
@@ -2411,13 +2447,12 @@ export const Category3EmployeeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveModuleId('emp-management-tables')}
-                className={`h-10 px-3 py-1.5 rounded-xl font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  activeModuleId === 'emp-management-tables'
+                className={`h-10 px-3 py-1.5 rounded-xl font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${activeModuleId === 'emp-management-tables'
                     ? 'bg-teal-500 text-white shadow-teal-500/25 ring-2 ring-teal-400'
                     : isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-teal-300 border border-teal-500/30'
-                    : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200'
-                }`}
+                      ? 'bg-slate-800 hover:bg-slate-700 text-teal-300 border border-teal-500/30'
+                      : 'bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200'
+                  }`}
                 title={t('جداول المشرفين المباشرين، الاستثناءات، ورؤساء الأقسام (HODs)', 'Direct Supervisors, Exceptions & HODs')}
               >
                 <span className="material-symbols-outlined text-base">supervised_user_circle</span>
@@ -2483,27 +2518,24 @@ export const Category3EmployeeView: React.FC = () => {
                     ? t('أرشيف الموظفين المستقيلين', 'Resigned Employees Archive')
                     : t('سجل الموظفين المسجلين', 'Registered Employee Directory')}
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${
-                  directoryStatusFilter === 'resigned'
+                <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${directoryStatusFilter === 'resigned'
                     ? (theme === 'dark' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-rose-50 text-rose-700 border border-rose-200')
                     : (theme === 'dark' ? 'bg-[#06080d] text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-200')
-                }`}>
+                  }`}>
                   {filteredEmployees.length} / {directoryStatusFilter === 'resigned' ? resignedEmployees.length : workingEmployees.length}
                 </span>
               </div>
 
               {/* Active vs Resigned Toggle */}
-              <div className={`flex items-center p-0.5 rounded-xl border ${
-                theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
-              }`}>
+              <div className={`flex items-center p-0.5 rounded-xl border ${theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
+                }`}>
                 <button
                   type="button"
                   onClick={() => setDirectoryStatusFilter('active')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    directoryStatusFilter === 'active'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${directoryStatusFilter === 'active'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                 >
                   <span>{t('النشطون', 'Active')}</span>
                   <span className="font-mono text-[10px] opacity-80">({workingEmployees.length})</span>
@@ -2511,11 +2543,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDirectoryStatusFilter('resigned')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    directoryStatusFilter === 'resigned'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${directoryStatusFilter === 'resigned'
                       ? (theme === 'dark' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-rose-700 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                 >
                   <span>{t('المستقيلون', 'Resigned')}</span>
                   <span className="font-mono text-[10px] opacity-80">({resignedEmployees.length})</span>
@@ -2525,17 +2556,15 @@ export const Category3EmployeeView: React.FC = () => {
 
             <div className="flex items-center gap-3">
               {/* View Switcher: Table Rows (Raw) / Record Strips / Cards */}
-              <div className={`flex items-center p-0.5 rounded-xl border ${
-                theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
-              }`}>
+              <div className={`flex items-center p-0.5 rounded-xl border ${theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
+                }`}>
                 <button
                   type="button"
                   onClick={() => setDirectoryViewMode('table')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    directoryViewMode === 'table'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${directoryViewMode === 'table'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض جدول السجلات (Row)', 'Table Rows View')}
                 >
                   <span className="material-symbols-outlined text-base">table_rows</span>
@@ -2545,11 +2574,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDirectoryViewMode('rows')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    directoryViewMode === 'rows'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${directoryViewMode === 'rows'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض شرائط السجلات الأفقية', 'Horizontal Record Strips')}
                 >
                   <span className="material-symbols-outlined text-base">view_agenda</span>
@@ -2559,11 +2587,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDirectoryViewMode('cards')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    directoryViewMode === 'cards'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${directoryViewMode === 'cards'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض البطاقات', 'Cards Grid View')}
                 >
                   <span className="material-symbols-outlined text-base">grid_view</span>
@@ -2583,17 +2610,15 @@ export const Category3EmployeeView: React.FC = () => {
             />
           ) : directoryViewMode === 'table' ? (
             /* VIEW 1: TABLE ROWS (RAW) - PRIMARY VIEW */
-            <div className={`overflow-x-auto rounded-2xl border transition-all ${
-              theme === 'dark'
+            <div className={`overflow-x-auto rounded-2xl border transition-all ${theme === 'dark'
                 ? 'bg-[#0a0c10] border-white/10 shadow-xl'
                 : 'bg-[#eef2f6] border-slate-300 shadow-xs'
-            }`}>
+              }`}>
               <table className={`w-full text-xs ${language === 'en' ? 'text-left' : 'text-right'} border-collapse`}>
-                <thead className={`border-b select-none app-table-header ${
-                  theme === 'dark'
+                <thead className={`border-b select-none app-table-header ${theme === 'dark'
                     ? 'bg-[#06080d] text-slate-300 border-white/10'
                     : 'bg-[#94a3b8] text-slate-950 border-slate-500 font-bold'
-                }`}>
+                  }`}>
                   <tr>
                     <th className="py-3 px-3 text-center w-12 font-bold">#</th>
                     <th className="py-3 px-4 font-bold">{t('الموظف', 'Employee')}</th>
@@ -2608,21 +2633,19 @@ export const Category3EmployeeView: React.FC = () => {
                     <th className="py-3 px-4 font-bold text-center whitespace-nowrap">{t('الإجراءات', 'Actions')}</th>
                   </tr>
                 </thead>
-                <tbody className={`divide-y font-medium ${
-                  theme === 'dark'
+                <tbody className={`divide-y font-medium ${theme === 'dark'
                     ? 'divide-white/5 text-slate-200'
                     : 'divide-slate-300/70 text-slate-800'
-                }`}>
+                  }`}>
                   {filteredEmployees.map((emp, idx) => {
                     const empTargetId = emp.id || emp.employeeId || emp.employee_id;
                     return (
                       <tr
                         key={emp.id}
-                        className={`transition-colors ${
-                          theme === 'dark'
+                        className={`transition-colors ${theme === 'dark'
                             ? 'hover:bg-white/5'
                             : 'hover:bg-[#e2e8f0]'
-                        }`}
+                          }`}
                       >
                         {/* Index */}
                         <td className="py-3 px-3 text-center font-mono text-slate-400">
@@ -2632,11 +2655,10 @@ export const Category3EmployeeView: React.FC = () => {
                         {/* Employee Avatar & Name */}
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-xl font-bold flex items-center justify-center border overflow-hidden shadow-xs shrink-0 ${
-                              emp.photoUrl
+                            <div className={`w-9 h-9 rounded-xl font-bold flex items-center justify-center border overflow-hidden shadow-xs shrink-0 ${emp.photoUrl
                                 ? (theme === 'dark' ? 'bg-[#1a1f2e] border-teal-500/30' : 'bg-white border-slate-300')
                                 : (theme === 'dark' ? 'bg-teal-500/20 text-teal-400 border-teal-500/30' : 'bg-teal-100/70 text-teal-800 border-teal-200')
-                            }`}>
+                              }`}>
                               {emp.photoUrl ? (
                                 <img src={emp.photoUrl} alt={getEmpFullName(emp)} className="w-full h-full object-contain p-0.5" />
                               ) : (
@@ -2665,11 +2687,10 @@ export const Category3EmployeeView: React.FC = () => {
 
                         {/* Badge No (V...) */}
                         <td className="py-3 px-3 text-center whitespace-nowrap">
-                          <span className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs border ${
-                            theme === 'dark'
+                          <span className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs border ${theme === 'dark'
                               ? 'bg-[#06080d] text-teal-400 border-teal-500/30'
                               : 'bg-teal-50 text-teal-800 border-teal-200/90 shadow-2xs'
-                          }`}>
+                            }`}>
                             {emp.badgeNo || emp.badge_no || emp.employeeId || '-'}
                           </span>
                         </td>
@@ -2704,7 +2725,7 @@ export const Category3EmployeeView: React.FC = () => {
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className={`font-medium text-xs ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
                             {(() => {
-                              const rawLoc = emp.workLocation || emp.work_location || inferGovernorateFromBranchName(emp.branch || emp.location_ar || '')?.ar || '';
+                              const rawLoc = emp.workLocation || emp.work_location || inferWorkLocationFromBranchName(emp.branch || emp.location_ar || '')?.ar || '';
                               return formatWorkLocation(rawLoc, language) || '-';
                             })()}
                           </span>
@@ -2800,7 +2821,7 @@ export const Category3EmployeeView: React.FC = () => {
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) {}
+                                try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) { }
                                 handleLoadEmployeeData(emp);
                                 setActiveModuleId('emp-edit');
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2853,19 +2874,17 @@ export const Category3EmployeeView: React.FC = () => {
                 return (
                   <div
                     key={emp.id}
-                    className={`p-3.5 px-4 rounded-2xl border flex flex-wrap md:flex-nowrap items-center justify-between gap-3 transition-all ${
-                      theme === 'dark'
+                    className={`p-3.5 px-4 rounded-2xl border flex flex-wrap md:flex-nowrap items-center justify-between gap-3 transition-all ${theme === 'dark'
                         ? 'bg-[#0a0c10] border-white/10 hover:border-teal-500/40 hover:bg-white/5 text-slate-200'
                         : 'bg-[#eef2f6] border-slate-300 hover:border-teal-400 hover:bg-[#e2e8f0] text-slate-900 shadow-2xs'
-                    }`}
+                      }`}
                   >
                     {/* Left: Avatar + Name + Title */}
                     <div className="flex items-center gap-3 min-w-[240px]">
-                      <div className={`w-10 h-10 rounded-xl font-bold flex items-center justify-center border overflow-hidden shadow-xs shrink-0 ${
-                        emp.photoUrl
+                      <div className={`w-10 h-10 rounded-xl font-bold flex items-center justify-center border overflow-hidden shadow-xs shrink-0 ${emp.photoUrl
                           ? (theme === 'dark' ? 'bg-[#1a1f2e] border-teal-500/30' : 'bg-white border-slate-300')
                           : (theme === 'dark' ? 'bg-teal-500/20 text-teal-400 border-teal-500/30' : 'bg-teal-100/70 text-teal-800 border-teal-200')
-                      }`}>
+                        }`}>
                         {emp.photoUrl ? (
                           <img src={emp.photoUrl} alt={getEmpFullName(emp)} className="w-full h-full object-contain p-0.5" />
                         ) : (
@@ -2886,11 +2905,10 @@ export const Category3EmployeeView: React.FC = () => {
                           >
                             {getEmpFullName(emp)}
                           </button>
-                          <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                            theme === 'dark'
+                          <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${theme === 'dark'
                               ? 'bg-[#06080d] text-teal-400 border-teal-500/30'
                               : 'bg-teal-50 text-teal-800 border-teal-200 shadow-2xs'
-                          }`}>
+                            }`}>
                             {emp.badgeNo || emp.badge_no || emp.employeeId || '-'}
                           </span>
                         </div>
@@ -2945,7 +2963,7 @@ export const Category3EmployeeView: React.FC = () => {
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) {}
+                          try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) { }
                           handleLoadEmployeeData(emp);
                           setActiveModuleId('emp-edit');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2991,20 +3009,18 @@ export const Category3EmployeeView: React.FC = () => {
               {filteredEmployees.map(emp => (
                 <div
                   key={emp.id}
-                  className={`p-5 rounded-2xl border transition-all shadow-lg flex flex-col justify-between ${
-                    theme === 'dark'
+                  className={`p-5 rounded-2xl border transition-all shadow-lg flex flex-col justify-between ${theme === 'dark'
                       ? 'bg-[#111827] border-white/10 hover:border-blue-500/40'
                       : 'bg-[#eef2f6] border-slate-300 hover:border-blue-500/40 shadow-xs'
-                  }`}
+                    }`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className={`w-11 h-11 rounded-xl font-black text-lg flex items-center justify-center shadow overflow-hidden shrink-0 ${
-                          emp.photoUrl
+                        <div className={`w-11 h-11 rounded-xl font-black text-lg flex items-center justify-center shadow overflow-hidden shrink-0 ${emp.photoUrl
                             ? (theme === 'dark' ? 'bg-[#1a1f2e] border border-blue-500/30' : 'bg-white border border-slate-300')
                             : (theme === 'dark' ? 'bg-teal-600/20 text-blue-400 border border-blue-500/30' : 'bg-teal-100/70 text-teal-800 border border-teal-200')
-                        }`}>
+                          }`}>
                           {emp.photoUrl ? (
                             <img src={emp.photoUrl} alt={getEmpFullName(emp)} className="w-full h-full object-contain p-0.5" />
                           ) : (
@@ -3027,20 +3043,18 @@ export const Category3EmployeeView: React.FC = () => {
                           <p className={`text-xs font-semibold ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{getEmpJobTitle(emp)}</p>
                         </div>
                       </div>
-                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
-                        theme === 'dark'
+                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${theme === 'dark'
                           ? 'bg-[#0a0c10] text-blue-400 border-blue-500/20'
                           : 'bg-teal-50 text-teal-800 border-teal-200'
-                      }`}>
+                        }`}>
                         {emp.employeeId || '-'}
                       </span>
                     </div>
 
-                    <div className={`p-3 rounded-xl text-xs space-y-1 border ${
-                      theme === 'dark'
+                    <div className={`p-3 rounded-xl text-xs space-y-1 border ${theme === 'dark'
                         ? 'bg-[#0a0c10] text-slate-400 border-white/5'
                         : 'bg-[#e2e8f0] text-slate-700 border-slate-300/80'
-                    }`}>
+                      }`}>
                       <p className="flex justify-between">
                         <span>{t('القسم:', 'Department:')}</span>
                         <span className={`font-medium ${theme === 'dark' ? 'text-slate-200' : 'text-slate-900'}`}>{getEmpDepartment(emp)}</span>
@@ -3056,9 +3070,8 @@ export const Category3EmployeeView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className={`pt-4 border-t mt-4 flex items-center justify-between gap-1 ${
-                    theme === 'dark' ? 'border-white/10' : 'border-slate-300'
-                  }`}>
+                  <div className={`pt-4 border-t mt-4 flex items-center justify-between gap-1 ${theme === 'dark' ? 'border-white/10' : 'border-slate-300'
+                    }`}>
                     {(() => {
                       const empTargetId = emp.id || emp.employeeId || emp.employee_id;
                       return (
@@ -3115,7 +3128,7 @@ export const Category3EmployeeView: React.FC = () => {
                             onClick={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) {}
+                              try { sessionStorage.setItem('vitas_editing_emp_id', String(empTargetId)); } catch (err) { }
                               handleLoadEmployeeData(emp);
                               setActiveModuleId('emp-edit');
                               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3170,9 +3183,8 @@ export const Category3EmployeeView: React.FC = () => {
                     </div>
 
                     {/* Status Indicator Badge (Bottom Right Corner) */}
-                    <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 ${isDark ? 'border-[#1a1f2e]' : 'border-white'} z-10 ${
-                      status === 'Active' ? 'bg-emerald-500 shadow-md shadow-emerald-500/40' : 'bg-amber-500'
-                    }`} title={status} />
+                    <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 ${isDark ? 'border-[#1a1f2e]' : 'border-white'} z-10 ${status === 'Active' ? 'bg-emerald-500 shadow-md shadow-emerald-500/40' : 'bg-amber-500'
+                      }`} title={status} />
 
                     {/* Upload / Change Photo button (Bottom Left Corner) */}
                     <label className="absolute -bottom-1 -left-1 w-7 h-7 rounded-full bg-teal-600 hover:bg-teal-500 text-white flex items-center justify-center shadow-md shadow-teal-600/40 border-2 border-white dark:border-[#1a1f2e] transition-all hover:scale-110 cursor-pointer z-10"
@@ -3268,1733 +3280,1729 @@ export const Category3EmployeeView: React.FC = () => {
                   </div>
                 )}
                 <form id="add-employee-form" onSubmit={handleAddEmployeeSubmit} className="flex-1 flex flex-col min-h-0">
-                  <div className={`p-3.5 sm:p-4 rounded-xl border ${
-                    isDark ? 'bg-[#06080d]/80 border-white/10' : 'bg-white border-slate-200 shadow-xs'
-                  } space-y-3 text-xs ${profileColors.text} h-[455px] min-h-[455px] max-h-[455px] overflow-y-auto profile-scrollbar flex-1`}>
-            {/* TAB 1: Basic & Personal Info */}
-            {activeTab === 1 && (
-              <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
-                  <span className="material-symbols-outlined text-teal-400 text-base">badge</span>
-                  <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 1: المعلومات الأساسية والشخصية', 'Tab 1: Basic & Personal Information')}</h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                  {/* Row 1: Names & Employee Codes (4 fields) */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الاسم الكامل الثلاثي (بالعربية) *', 'Full Name (Arabic) *')}</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder={t('مثال: علي حيدر حسن', 'Example: Ali Haider Hassan')}
-                      value={fullName}
-                      onChange={e => setFullName(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الاسم الكامل (بالإنجليزية)', 'Full Name (English)')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('Ali Haider Hassan', 'Ali Haider Hassan')}
-                      value={fullNameEn}
-                      onChange={e => setFullNameEn(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-black font-semibold text-[11px]">{t('الرقم الوظيفي', 'Employee ID')}</label>
-                      <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder={t('تلقائي: VTS-1008', 'Auto: VTS-1008')}
-                      value={empCode}
-                      onChange={e => setEmpCode(e.target.value)}
-                      className={`w-full bg-[#0a0c10] border ${duplicateEmpIdConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-blue-400 font-mono focus:outline-none`}
-                    />
-                    {duplicateEmpIdConflict && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
-                        <span>⚠️</span>
-                        <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateEmpIdConflict}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-black font-semibold text-[11px]">{t('رقم باج الدخول', 'Badge Number')}</label>
-                      <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder={t('مثال: B-9042', 'Example: B-9042')}
-                      value={badgeNo}
-                      onChange={e => setBadgeNo(e.target.value)}
-                      className={`w-full bg-[#0a0c10] border ${duplicateBadgeConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none placeholder:text-slate-500`}
-                    />
-                    {duplicateBadgeConflict && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
-                        <span>⚠️</span>
-                        <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateBadgeConflict}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Preserved Incentives WAID field: hidden from UI display per user instruction, but state and value are strictly maintained */}
-                  <input type="hidden" value={waid} />
-
-                  {/* Row 2: Communication & Contact Details (4 fields) */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('البريد الإلكتروني المؤسسي', 'Corporate Email')}</label>
-                    <input
-                      type="email"
-                      placeholder={t('ali.haider@vitasiraq.com', 'ali.haider@vitasiraq.com')}
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('البريد الإلكتروني الشخصي', 'Personal Email')}</label>
-                    <input
-                      type="email"
-                      placeholder={t('ali.personal@gmail.com', 'ali.personal@gmail.com')}
-                      value={personalEmail}
-                      onChange={e => setPersonalEmail(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم الهاتف التواصل الرئيسي', 'Primary Contact Phone')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('0770 123 4567', '0770 123 4567')}
-                      value={phone}
-                      onChange={e => setPhone(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('هاتف الطوارئ والتواصل الحرج', 'Emergency Contact Phone')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('0780 987 6543', '0780 987 6543')}
-                      value={emergencyPhone}
-                      onChange={e => setEmergencyPhone(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  {/* Row 3: Demographics & Personal Attributes (4 fields) */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ الميلاد', 'Date of Birth')}</label>
-                    <input
-                      type="date"
-                      value={dob}
-                      onChange={e => setDob(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنس', 'Gender')}</label>
-                    <select
-                      value={gender}
-                      onChange={e => setGender(e.target.value as any)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="ذكر">{t('ذكر', 'Male')}</option>
-                      <option value="أنثى">{t('أنثى', 'Female')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الحالة الاجتماعية', 'Marital Status')}</label>
-                    <select
-                      value={maritalStatus}
-                      onChange={e => setMaritalStatus(e.target.value as any)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="أعزب">{t('أعزب', 'Single')}</option>
-                      <option value="متأهل">{t('متأهل', 'Married')}</option>
-                      <option value="مطلق">{t('مطلق', 'Divorced')}</option>
-                      <option value="أرمل">{t('أرمل', 'Widowed')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنسية الأساسية', 'Primary Nationality')}</label>
-                    <input
-                      type="text"
-                      value={language === 'en' && nationality === 'عراقي' ? 'Iraqi' : (language === 'ar' && nationality === 'Iraqi' ? 'عراقي' : nationality)}
-                      onChange={e => setNationality(e.target.value)}
-                      placeholder={t('عراقي', 'Iraqi')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنسية الثانية (إن وجدت)', '2nd Citizenship (Optional)')}</label>
-                    <input
-                      type="text"
-                      value={secondCitizenship}
-                      onChange={e => setSecondCitizenship(e.target.value)}
-                      placeholder={t('مثال: ثانية أو N/A', 'e.g. Dual citizenship or N/A')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-xs text-teal-600">school</span>
-                      {t('الدرجة العلمية / المؤهل (Graduation Degree)', 'Graduation Degree (Diplome, Bachelar, Master)')}
-                    </label>
-                    <select
-                      value={graduationDegree}
-                      onChange={e => {
-                        const deg = e.target.value as any;
-                        setGraduationDegree(deg);
-                        if (deg) {
-                          const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1520') || 1520;
-                          const curr = appSettings['certificate_allowance_currency'] || 'IQD';
-                          let rawVal = 0;
-                          if (deg === 'Diplome') {
-                            rawVal = parseFloat(appSettings['certificate_allowance_diplome'] || '50000');
-                          } else if (deg === 'Bachelar') {
-                            rawVal = parseFloat(appSettings['certificate_allowance_bachelar'] || '100000');
-                          } else if (deg === 'Master') {
-                            rawVal = parseFloat(appSettings['certificate_allowance_master'] || '150000');
-                          }
-                          const finalVal = curr === 'USD' ? Math.round(rawVal * fx) : rawVal;
-                          setCertificateAllowance(finalVal);
-                        } else {
-                          setCertificateAllowance(0);
-                        }
-                      }}
-                      className="w-full bg-[#0a0c10] border border-teal-500/30 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-teal-300 font-semibold focus:outline-none focus:border-teal-400"
-                    >
-                      <option value="">{t('-- غير محدد / اختر الدرجة العلمية --', '-- Select Graduation Degree --')}</option>
-                      <option value="Diplome">Diplome (دبلوم)</option>
-                      <option value="Bachelar">Bachelar (بكالوريوس)</option>
-                      <option value="Master">Master (ماجستير)</option>
-                    </select>
-                  </div>
-
-                  {/* Row 4: Compact Employee Photo bar spanning all 4 columns */}
-                  <div className="col-span-1 sm:col-span-2 lg:col-span-4 bg-white/5 p-2 rounded-xl border border-white/10">
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-lg bg-[#0a0c10] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
-                          {photoUrl ? (
-                            <img src={photoUrl} alt="Preview" className="w-full h-full object-contain p-0.5" />
-                          ) : (
-                            <span className="material-symbols-outlined text-slate-500 text-lg">person</span>
-                          )}
+                  <div className={`p-3.5 sm:p-4 rounded-xl border ${isDark ? 'bg-[#06080d]/80 border-white/10' : 'bg-white border-slate-200 shadow-xs'
+                    } space-y-3 text-xs ${profileColors.text} h-[455px] min-h-[455px] max-h-[455px] overflow-y-auto profile-scrollbar flex-1`}>
+                    {/* TAB 1: Basic & Personal Info */}
+                    {activeTab === 1 && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
+                          <span className="material-symbols-outlined text-teal-400 text-base">badge</span>
+                          <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 1: المعلومات الأساسية والشخصية', 'Tab 1: Basic & Personal Information')}</h3>
                         </div>
-                        <div>
-                          <label className="block text-teal-400 font-bold text-xs flex items-center gap-1">
-                            <span className="material-symbols-outlined text-sm">account_box</span>
-                            {t('صورة الموظف الشخصية', 'Employee Photo')}
-                          </label>
-                          <span className="text-[10px] text-slate-400">
-                            {t('رفع من الجهاز أو إدخال رابط URL', 'Upload from device or enter URL')}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex-1 max-w-md flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <input
-                            type="text"
-                            placeholder={t('أدخل رابط الصورة (URL)...', 'Enter image URL...')}
-                            value={photoUrl}
-                            onChange={e => setPhotoUrl(e.target.value)}
-                            className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-teal-500 font-mono pr-7"
-                          />
-                          {photoUrl && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setPhotoUrl('');
-                                if (photoFileInputRef.current) photoFileInputRef.current.value = '';
-                              }}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/10 hover:bg-rose-500/30 text-slate-400 hover:text-rose-300 flex items-center justify-center text-[10px] cursor-pointer"
-                              title={t('مسح', 'Clear')}
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </div>
-                        <label className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer shadow transition-all flex items-center gap-1 shrink-0">
-                          <span className="material-symbols-outlined text-sm">upload_file</span>
-                          <span>{t('رفع', 'Upload')}</span>
-                          <input
-                            ref={photoFileInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={e => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onloadend = () => {
-                                  if (typeof reader.result === 'string') {
-                                    setPhotoUrl(reader.result);
-                                  }
-                                };
-                                reader.readAsDataURL(file);
-                              }
-                            }}
-                          />
-                        </label>
-                        {photoUrl && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setPhotoUrl('');
-                              if (photoFileInputRef.current) photoFileInputRef.current.value = '';
-                            }}
-                            className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold border border-rose-500/20 cursor-pointer transition-colors"
-                          >
-                            {t('إزالة', 'Remove')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: Contracts & Service Dates */}
-            {activeTab === 2 && (
-              <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-teal-400 text-base">description</span>
-                    <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 2: العقود وتواريخ الخدمة والمباشرة وسنوات الخدمة', 'Tab 2: Contracts & Service Dates')}</h3>
-                  </div>
-                  {(activeModuleId === 'emp-edit' || selectedEmpId) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const curEmp = selectedEmployee || activeEmployees.find(e => String(e.id) === String(selectedEmpId));
-                        if (curEmp) {
-                          handleOpenContractPreview(curEmp);
-                        } else {
-                          // Assemble current form state as employee preview object
-                          handleOpenContractPreview({
-                            fullName,
-                            fullNameEn,
-                            employeeId: empCode,
-                            jobTitle,
-                            jobTitleEn,
-                            department,
-                            departmentEn,
-                            branch,
-                            branchEn,
-                            termOfContract,
-                            contractStartDate,
-                            contractEndDate,
-                            originalStartDate,
-                            basicSalary,
-                            writtenBasicSalaryAr,
-                            transportationFixed,
-                            fixedBonus,
-                            phoneAllowance,
-                            certificateAllowance,
-                            familyAllowance,
-                            nationalId,
-                            passportNo,
-                            maritalStatus,
-                            bankName,
-                            iban
-                          });
-                        }
-                      }}
-                      className="px-3 py-1 rounded-lg bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow hover:scale-105"
-                      title={t('معاينة وطباعة عقد العمل', 'Preview & Print Contract')}
-                    >
-                      <span className="material-symbols-outlined text-xs">print</span>
-                      <span>{t('معاينة العقد', 'Preview Contract')}</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ المباشرة الأولى', 'Original Start Date')}</label>
-                    <input
-                      type="date"
-                      value={originalStartDate}
-                      onChange={e => setOriginalStartDate(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ بدء العقد الحالي', 'Current Contract Start Date')}</label>
-                    <input
-                      type="date"
-                      value={contractStartDate}
-                      onChange={e => setContractStartDate(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء العقد', 'Contract End Date')}</label>
-                    <input
-                      type="date"
-                      value={contractEndDate}
-                      onChange={e => setContractEndDate(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء فترة التجربة', 'Probation End Date')}</label>
-                    <input
-                      type="date"
-                      value={probationEndDate}
-                      onChange={e => setProbationEndDate(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('حالة الموظف الوظيفية', 'Employee Status')}</label>
-                    <select
-                      value={status}
-                      onChange={e => setStatus(e.target.value as 'Active' | 'On Leave' | 'Terminated' | 'Onboarding')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    >
-                      <option value="Active">{t('نشط (Active)', 'Active')}</option>
-                      <option value="On Leave">{t('في إجازة (On Leave)', 'On Leave')}</option>
-                      <option value="Terminated">{t('منتهي الخدمة / غير نشط (Terminated / Inactive)', 'Terminated / Inactive')}</option>
-                      <option value="Onboarding">{t('تحت التعيين (Onboarding)', 'Onboarding')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ إنهاء الخدمة / المغادرة', 'Exit Date / Service Termination')}</label>
-                    <input
-                      type="date"
-                      value={exitDate}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setExitDate(val);
-                        if (val) {
-                          setStatus('Terminated');
-                          if (!terminationReason) setTerminationReason('استقالة اختيارية');
-                        } else {
-                          setTerminationReason('');
-    setEosbExceptionAmount('');
-    setStatus('Active');
-                          setEosbExceptionAmount('');
-                          setStatus('Active');
-                        }
-                      }}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  {exitDate && (
-                    <div>
-                      <label className="block text-black font-semibold text-[11px] mb-1">{t('سبب إنهاء الخدمة / المغادرة', 'Termination / Departure Reason')}</label>
-                      <select
-                        value={terminationReason || 'استقالة اختيارية'}
-                        onChange={e => {
-                          const val = e.target.value;
-                          setTerminationReason(val);
-                          if (val !== 'إنهاء عمل (+ استثناء)') {
-                            setEosbExceptionAmount('');
-                          }
-                        }}
-                        className="w-full bg-[#0a0c10] border border-teal-500/40 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                      >
-                        <option value="استقالة اختيارية">{t('استقالة اختيارية (لا يستحق مكافأة)', 'Voluntary Resignation (No Bonus)')}</option>
-                        <option value="إنهاء عمل">{t('إنهاء عمل (لا يستحق مكافأة)', 'Termination of Employment (No Bonus)')}</option>
-                        <option value="إنهاء عمل (+ استثناء)">{t('إنهاء عمل (+ استثناء) — مكافأة محددة من الإدارة', 'Termination (+ Exception) — Management Fixed Bonus')}</option>
-                        <option value="انتفاء حاجة">{t('انتفاء حاجة (يستحق مكافأة نهاية الخدمة)', 'Redundancy / Position Eliminated (Eligible for EOSB)')}</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {exitDate && terminationReason === 'إنهاء عمل (+ استثناء)' && (
-                    <div>
-                      <label className="block text-black font-semibold text-[11px] mb-1">
-                        {t('مبلغ المكافأة الاستثنائية المحدد من الإدارة (د.ع)', 'Management Exception Bonus Amount (IQD)')}
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          value={eosbExceptionAmount}
-                          onChange={e => setEosbExceptionAmount(e.target.value)}
-                          placeholder={t('أدخل المبلغ المقرر بالدينار العراقي...', 'Enter approved IQD amount...')}
-                          className="w-full bg-[#0a0c10] border border-amber-500/50 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
-                        />
-                        {basicSalary > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setEosbExceptionAmount(String(basicSalary))}
-                            className="px-2 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold whitespace-nowrap cursor-pointer"
-                            title={t('تعيين راتب أساسي واحد', 'Set 1x Basic Salary')}
-                          >
-                            1×
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('سنوات الخدمة الكلية', 'Total Years of Employment')}
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <div className="w-full bg-[#0a0c10] border border-emerald-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                      <span className="text-emerald-400 font-mono font-bold text-sm">{yearsOfEmployment} {t('سنة', 'years')}</span>
-                      <span className="text-slate-500 text-[10px]">{t('من تاريخ المباشرة', 'from start date')}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('نوع مدة العقد', 'Term of Contract')}</label>
-                    <SearchableComboBox
-                      options={contractTypes}
-                      value={termOfContract}
-                      onChange={(value) => setTermOfContract(value)}
-                      placeholder={t('اختر نوع العقد', 'Select contract type')}
-                      language={language}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الدرجة السلمية', 'Grade Level')}</label>
-                    <input
-                      type="text"
-                      value={grade}
-                      onChange={e => setGrade(e.target.value)}
-                      placeholder={t('مثال: G-4 الدرجة الرابعة', 'e.g. G-4 Level')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 3: Position, Department & Branch */}
-            {activeTab === 3 && (
-              <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
-                  <span className="material-symbols-outlined text-teal-400 text-base">corporate_fare</span>
-                  <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 3: التعيين الوظيفي والقسم والفرع', 'Tab 3: Position, Department & Branch')}</h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى الوظيفي (بالعربية)', 'Job Title (Arabic)')}</label>
-                    <SearchableComboBox
-                      options={positions}
-                      value={jobTitle}
-                      onChange={(value, option) => {
-                        setJobTitle(value);
-                        const opt = option || positions.find((p: any) => p.name_ar === value || p.title_ar === value || p.name === value);
-                        const en = opt?.name_en || opt?.title || getJobTitleName(value, 'en', positions);
-                        if (en) {
-                          setJobTitleEn(en);
-                        }
-                      }}
-                      placeholder={t('اختر المسمى الوظيفي (بالعربية)', 'Select job title (Arabic)')}
-                      language="ar"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى الوظيفي (بالإنجليزية)', 'Job Title (English)')}</label>
-                    <SearchableComboBox
-                      options={positions}
-                      value={jobTitleEn}
-                      onChange={(value, option) => {
-                        setJobTitleEn(value);
-                        const opt = option || positions.find((p: any) => p.name_en === value || p.title === value || p.name === value);
-                        const ar = opt?.name_ar || opt?.title_ar || getJobTitleName(value, 'ar', positions);
-                        if (ar) {
-                          setJobTitle(ar);
-                        }
-                      }}
-                      placeholder={t('اختر المسمى الوظيفي (بالإنجليزية)', 'Select job title (English)')}
-                      language="en"
-                    />
-                  </div>
-
-                  {/* positionStartDate + computed yearsInPosition */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">
-                      {t('تاريخ آخر تغيير وظيفي / منصب', 'Last Position Change Date')}
-                      {statusChanges.length > 0 && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold mr-1.5">{t('تلقائي', 'Auto')}</span>
-                      )}
-                    </label>
-                    <input
-                      type="date"
-                      value={positionStartDate}
-                      onChange={e => setPositionStartDate(e.target.value)}
-                      readOnly={statusChanges.length > 0}
-                      className={`w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 ${statusChanges.length > 0 ? 'opacity-75 cursor-not-allowed' : ''}`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('سنوات في الوظيفة الحالية', 'Years in Current Position')}
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <div className="w-full bg-[#0a0c10] border border-blue-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                      <span className="text-blue-400 font-mono font-bold text-sm">{yearsInPosition} {t('سنة', 'years')}</span>
-                      <span className="text-slate-500 text-[10px]">{t('من تاريخ التغيير', 'from change date')}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('القسم / الإدارة التابعة (بالعربية)', 'Department (Arabic)')}</label>
-                    <SearchableComboBox
-                      options={departments}
-                      value={department}
-                      onChange={(value, option) => {
-                        setDepartment(value);
-                        const opt = option || departments.find((d: any) => d.name_ar === value || d.name === value);
-                        const en = opt?.name_en || getDepartmentName(value, 'en');
-                        if (en) {
-                          setDepartmentEn(en);
-                        }
-                      }}
-                      placeholder={t('اختر القسم (بالعربية)', 'Select department (Arabic)')}
-                      language="ar"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('القسم / الإدارة التابعة (بالإنجليزية)', 'Department (English)')}</label>
-                    <SearchableComboBox
-                      options={departments}
-                      value={departmentEn}
-                      onChange={(value, option) => {
-                        setDepartmentEn(value);
-                        const opt = option || departments.find((d: any) => d.name_en === value || d.name === value);
-                        const ar = opt?.name_ar || getDepartmentName(value, 'ar');
-                        if (ar) {
-                          setDepartment(ar);
-                        }
-                      }}
-                      placeholder={t('اختر القسم (بالإنجليزية)', 'Select department (English)')}
-                      language="en"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('فرع العمل الرئيسي في العراق (بالعربية)', 'Branch Name (Arabic)')}</label>
-                    <SearchableComboBox
-                      options={locations}
-                      value={branch}
-                      onChange={(value, option) => {
-                        const prevBranchObj = locations.find((b: any) => b.name_ar === branch || b.name === branch);
-                        const prevDefaultGov = prevBranchObj?.governorate_ar || prevBranchObj?.city || inferGovernorateFromBranchName(branch)?.ar || '';
-                        setBranch(value);
-                        const opt = option || locations.find((b: any) => b.name_ar === value || b.name === value);
-                        const en = opt?.name_en || getBranchName(value, null, 'en');
-                        if (en) {
-                          setBranchEn(en);
-                        }
-                        const nextDefaultGov = opt?.governorate_ar || opt?.city || inferGovernorateFromBranchName(value)?.ar || '';
-                        if (nextDefaultGov && (!workLocation || workLocation === prevDefaultGov)) {
-                          setWorkLocation(nextDefaultGov);
-                        }
-                      }}
-                      placeholder={t('اختر الفرع (بالعربية)', 'Select branch (Arabic)')}
-                      language="ar"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('فرع العمل الرئيسي في العراق (بالإنجليزية)', 'Branch Name (English)')}</label>
-                    <SearchableComboBox
-                      options={locations}
-                      value={branchEn}
-                      onChange={(value, option) => {
-                        const prevBranchObj = locations.find((b: any) => b.name_ar === branch || b.name === branch);
-                        const prevDefaultGov = prevBranchObj?.governorate_ar || prevBranchObj?.city || inferGovernorateFromBranchName(branch)?.ar || '';
-                        setBranchEn(value);
-                        const opt = option || locations.find((b: any) => b.name_en === value || b.name === value);
-                        const ar = opt?.name_ar || getBranchName(value, null, 'ar');
-                        if (ar) {
-                          setBranch(ar);
-                        }
-                        const nextDefaultGov = opt?.governorate_ar || opt?.city || inferGovernorateFromBranchName(ar || value)?.ar || '';
-                        if (nextDefaultGov && (!workLocation || workLocation === prevDefaultGov)) {
-                          setWorkLocation(nextDefaultGov);
-                        }
-                      }}
-                      placeholder={t('اختر الفرع (بالإنجليزية)', 'Select branch (English)')}
-                      language="en"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">
-                      {t('المشرف التقني (Technical Supervisor)', 'Technical Supervisor')}
-                    </label>
-                    <SupervisorCombobox
-                      value={supervisorName}
-                      onChange={(val) => {
-                        const prevSup = supervisorName;
-                        setSupervisorName(val);
-                        // Default administrative supervisor to match technical supervisor unless independently customized
-                        if (!adminSupervisorName || adminSupervisorName === prevSup) {
-                          setAdminSupervisorName(val);
-                        }
-                      }}
-                      placeholder={t('اختر المشرف التقني...', 'Select technical supervisor...')}
-                      isDark={isDark}
-                      language={language}
-                      employeesList={employees}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">
-                      {t('المشرف الإداري (Administrative Supervisor)', 'Administrative Supervisor')}
-                    </label>
-                    <SupervisorCombobox
-                      value={adminSupervisorName}
-                      onChange={(val) => setAdminSupervisorName(val)}
-                      placeholder={t('اختر المشرف الإداري (افتراضياً مطابق للتقني)...', 'Select administrative supervisor (defaults to technical)...')}
-                      isDark={isDark}
-                      language={language}
-                      employeesList={employees}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">
-                      {t('مكان عمل الموظف (المحافظة / القضاء)', 'Employee Work Location (Governorate / District)')}
-                    </label>
-                    <select
-                      value={workLocation}
-                      onChange={e => setWorkLocation(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="">{t('-- اختر المحافظة أو القضاء --', '-- Select Governorate or District --')}</option>
-                      {workLocation && !IRAQ_GOVERNORATES.some(g => g.ar === workLocation || g.districts.some(d => `${g.ar} - ${d.ar}` === workLocation)) && (
-                        <option value={workLocation}>{workLocation}</option>
-                      )}
-                      {IRAQ_GOVERNORATES.map(gov => (
-                        <optgroup key={gov.en} label={language === 'en' ? gov.en : gov.ar}>
-                          <option value={gov.ar}>
-                            {language === 'en' ? `${gov.en} (Governorate)` : `${gov.ar} (المحافظة)`}
-                          </option>
-                          {gov.districts.map(dist => (
-                            <option key={`${gov.en}-${dist.en}`} value={`${gov.ar} - ${dist.ar}`}>
-                              {language === 'en' ? `${gov.en} - ${dist.en}` : `${gov.ar} - ${dist.ar}`}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('نطاق وطبيعة العمل (Work Scope)', 'Work Scope (Office vs Field Job)')}</label>
-                    <select
-                      value={workScope}
-                      onChange={e => setWorkScope(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="Office Job">{t('Office Job – مكتبي / إداري', 'Office Job – Desk / Administrative')}</option>
-                      <option value="Field Job">{t('Field Job – ميداني', 'Field Job – Field Operations')}</option>
-                      <option value="Field & Admin">{t('Field & Admin – ميداني وإداري مشترك', 'Field & Admin – Hybrid')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الإداري (Management Tier)', 'Management Tier')}</label>
-                    <select
-                      value={managementTier}
-                      onChange={e => setManagementTier(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="Non Management">{t('Non Management – غير إداري', 'Non Management')}</option>
-                      <option value="Middle Management">{t('Middle Management – إدارة وسطى', 'Middle Management')}</option>
-                      <option value="Senior Management">{t('Senior Management – إدارة عليا', 'Senior Management')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تصنيف المكتب (Branch vs Main Office)', 'Branch vs Main Office')}</label>
-                    <select
-                      value={branchVsMo}
-                      onChange={e => setBranchVsMo(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="Branch">{t('Branch – فرع', 'Branch')}</option>
-                      <option value="Main Office">{t('Main Office – الإدارة العامة', 'Main Office')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الوظيفي 1 (Position Level 1)', 'Position Level 1')}</label>
-                    <input
-                      type="text"
-                      value={positionLevel1}
-                      onChange={e => setPositionLevel1(e.target.value)}
-                      placeholder={t('مثال: Specialist / Coordinator', 'e.g. Specialist / Coordinator')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الوظيفي 2 (Position Level 2)', 'Position Level 2')}</label>
-                    <input
-                      type="text"
-                      value={positionLevel2}
-                      onChange={e => setPositionLevel2(e.target.value)}
-                      placeholder={t('مثال: Senior / Officer', 'e.g. Senior / Officer')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى في ميكروفين (Microfin Position)', 'Microfin Position')}</label>
-                    <input
-                      type="text"
-                      value={microfinPosition}
-                      onChange={e => setMicrofinPosition(e.target.value)}
-                      placeholder={t('المسمى المعتمد في نظام القروض ميكروفين', 'Title in Microfin loan system')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('خط التبعية الإداري (Admin Line)', 'Admin Line')}</label>
-                    <input
-                      type="text"
-                      value={adminLine}
-                      onChange={e => setAdminLine(e.target.value)}
-                      placeholder={t('مثال: Operations Line / HR Line', 'e.g. Operations Line / HR Line')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تقييم الأداء الأخير (Perf Rating)', 'Last Review Perf Rating')}</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      max="100"
-                      value={perfRating}
-                      onChange={e => setPerfRating(e.target.value)}
-                      placeholder={t('مثال: 79.38', 'e.g. 79.38')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500 font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: Financial, Salary & Allowances */}
-
-                {/* Comprehensive Salary Hold & Release Audit Card */}
-                {selectedEmployee && (() => {
-                  const holdInfo = getEmployeeSalaryHoldInfo(selectedEmployee);
-                  if (!holdInfo) return null;
-                  return (
-                    <div className={`p-4 rounded-2xl border ${
-                      holdInfo.isOnHold
-                        ? 'bg-amber-500/10 border-amber-500/30'
-                        : holdInfo.isReleased
-                        ? 'bg-emerald-500/10 border-emerald-500/30'
-                        : 'bg-slate-500/5 border-slate-300 dark:border-white/10'
-                    } space-y-2`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 pb-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`material-symbols-outlined text-lg ${
-                            holdInfo.isOnHold ? 'text-amber-500' : holdInfo.isReleased ? 'text-emerald-500' : 'text-slate-400'
-                          }`}>
-                            {holdInfo.isOnHold ? 'front_hand' : holdInfo.isReleased ? 'verified' : 'payments'}
-                          </span>
-                          <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
-                            {t('حالة وتاريخ إيقاف / إطلاق الراتب (Salary Hold & Release Status)', 'Salary Hold & Release Status')}
-                          </span>
-                        </div>
-                        {holdInfo.isOnHold ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 inline-flex items-center gap-1 shadow-xs">
-                            <span className="material-symbols-outlined text-xs">front_hand</span>
-                            {t('موقوف حالياً (On Hold)', 'On Hold')}
-                          </span>
-                        ) : holdInfo.isReleased ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1 shadow-xs">
-                            <span className="material-symbols-outlined text-xs">check_circle</span>
-                            {t('تم إطلاق الراتب بنجاح (Released)', 'Released')}
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300">
-                            {t('نشط وغير موقوف (Active)', 'Active')}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
-                        <div>
-                          <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('تاريخ وضع الراتب On Hold:', 'Hold Date:')}</span>
-                          <span className="font-mono font-bold text-slate-900 dark:text-white">
-                            {holdInfo.holdDate || '—'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('بيرول الإيقاف (Hold Period):', 'Hold Payroll:')}</span>
-                          {holdInfo.holdYear && holdInfo.holdMonth ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEmployeePayrollPeriod(holdInfo.holdYear, holdInfo.holdMonth, selectedEmployee.id)}
-                              className="font-mono font-bold text-amber-700 dark:text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
-                              title={t('انقر للانتقال مباشرة إلى مسير هذا الشهر', 'Click to open payroll')}
-                            >
-                              <span>{holdInfo.holdMonth} / {holdInfo.holdYear}</span>
-                              <span className="material-symbols-outlined text-xs">open_in_new</span>
-                            </button>
-                          ) : (
-                            <span className="text-slate-400 font-mono">—</span>
-                          )}
-                        </div>
-                        <div>
-                          <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('تاريخ الإطلاق (Release Date):', 'Release Date:')}</span>
-                          <span className={`font-mono font-bold ${holdInfo.releaseDate ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400'}`}>
-                            {holdInfo.releaseDate || (holdInfo.isOnHold ? t('قيد الإيقاف (Pending)', 'Pending') : '—')}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('بيرول الإطلاق (Release Payroll):', 'Release Payroll:')}</span>
-                          {holdInfo.releaseYear && holdInfo.releaseMonth ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEmployeePayrollPeriod(holdInfo.releaseYear, holdInfo.releaseMonth, selectedEmployee.id)}
-                              className="font-mono font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
-                              title={t('انقر للانتقال مباشرة إلى مسير هذا الشهر', 'Click to open payroll')}
-                            >
-                              <span>{holdInfo.releaseMonth} / {holdInfo.releaseYear}</span>
-                              <span className="material-symbols-outlined text-xs">open_in_new</span>
-                            </button>
-                          ) : (
-                            <span className="text-slate-400 font-mono">—</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {(holdInfo.holdReason || holdInfo.releaseNote) && (
-                        <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-black/5 dark:bg-white/5 p-2 rounded-xl">
-                          {holdInfo.holdReason && <div><span className="font-bold">{t('سبب الإيقاف:', 'Hold Reason:')}</span> {holdInfo.holdReason}</div>}
-                          {holdInfo.releaseNote && <div><span className="font-bold text-emerald-600 dark:text-emerald-400">{t('ملاحظة الإطلاق:', 'Release Note:')}</span> {holdInfo.releaseNote}</div>}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-            {activeTab === 4 && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="material-symbols-outlined text-blue-400">payments</span>
-                  <h3 className="text-sm font-bold text-white">{t('التبويب 4: البيانات المالية والراتب والبدلات والحساب المصرفي', 'Tab 4: Financial Data, Salary & Allowances')}</h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الراتب الاسمي الشهري', 'Monthly Basic Salary')}</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={basicSalary > 0 ? formatWithCommas(basicSalary) : ''}
-                      onChange={e => {
-                        const val = parseFormatted(e.target.value);
-                        setBasicSalary(val);
-                        setWrittenBasicSalaryAr(val > 0 ? numberToArabicWords(val) : '');
-                      }}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-emerald-400 font-mono font-bold focus:outline-none focus:border-emerald-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('الراتب الاسمي كتابة', 'Basic Salary in Words')}</label>
-                    <input
-                      type="text"
-                      value={writtenBasicSalaryAr}
-                      onChange={e => setWrittenBasicSalaryAr(e.target.value)}
-                      placeholder={t('يُملأ تلقائياً عند إدخال الراتب...', 'Auto-filled when entering salary...')}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-amber-300 focus:outline-none focus:border-amber-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('بدل النقل الثابت', 'Fixed Transportation Allowance')}
-                      
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={transportationFixed > 0 ? formatWithCommas(transportationFixed) : ''}
-                      onChange={e => setTransportationFixed(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('المكافأة الثابتة', 'Fixed Bonus')}
-                      
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={fixedBonus > 0 ? formatWithCommas(fixedBonus) : ''}
-                      onChange={e => setFixedBonus(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('مخصصات الهاتف', 'Phone Allowance')}
-                      
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={phoneAllowance > 0 ? formatWithCommas(phoneAllowance) : ''}
-                      onChange={e => setPhoneAllowance(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('مخصصات الشهادة', 'Certificate Allowance')}</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={certificateAllowance > 0 ? formatWithCommas(certificateAllowance) : ''}
-                      onChange={e => setCertificateAllowance(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('بدل الزوج/ة', 'Spouse Allowance')}
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={spouseAllowance > 0 ? formatWithCommas(spouseAllowance) : ''}
-                      onChange={e => setSpouseAllowance(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('بدل الطفل الواحد', 'Child Allowance')}
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={childAllowance > 0 ? formatWithCommas(childAllowance) : ''}
-                      onChange={e => setChildAllowance(parseFormatted(e.target.value))}
-                      placeholder="0"
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      {t('إجمالي المخصصات العائلية', 'Total Family Allowance')}
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <div className="w-full bg-[#0a0c10] border border-teal-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                      <span className="text-teal-400 font-mono font-bold text-sm">{familyAllowance > 0 ? formatWithCommas(familyAllowance) : '0'}</span>
-                      <span className="text-slate-500 text-[10px]">{t('د.ع', 'IQD')}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('اسم البنك المحول إليه الراتب', 'Bank Name for Salary Transfer')}</label>
-                    <input
-                      type="text"
-                      value={bankName}
-                      onChange={e => setBankName(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم الحساب المصرفي الدولي (IBAN)', 'International Bank Account Number (IBAN)')}</label>
-                    <input
-                      type="text"
-                      value={iban}
-                      onChange={e => setIban(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-blue-400 font-mono focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-                </div>
-
-                <div className={`flex flex-col gap-2 rounded-2xl border p-3.5 ${
-                  isSsTaxExempt
-                    ? 'bg-amber-500/10 border-amber-500/30'
-                    : 'bg-slate-900/60 border-white/10'
-                }`}>
-                  <label className="flex items-center gap-3 cursor-pointer select-none" dir="rtl">
-                    <div className="relative">
-                      <input
-                        type="checkbox"
-                        checked={isSsTaxExempt}
-                        onChange={e => {
-                          setIsSsTaxExempt(e.target.checked);
-                          if (!e.target.checked) setSsTaxExemptionReason('');
-                        }}
-                        className="sr-only peer"
-                      />
-                      <div className={`w-10 h-5 rounded-full transition-colors ${
-                        isSsTaxExempt ? 'bg-amber-500' : 'bg-emerald-500'
-                      } relative`}>
-                        <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${
-                          isSsTaxExempt ? 'right-0.5' : 'left-0.5'
-                        }`} />
-                      </div>
-                    </div>
-                    <div className="flex flex-col">
-                      <span className={`text-sm font-bold ${
-                        isSsTaxExempt ? 'text-amber-400' : 'text-emerald-400'
-                      }`}>
-                        {isSsTaxExempt
-                          ? t('معفى من الضمان الاجتماعي وضريبة الدخل', 'Exempt from SS & Income Tax')
-                          : t('خاضع للضمان الاجتماعي وضريبة الدخل (الوضع الافتراضي)', 'Subject to SS & Income Tax (Default)')
-                        }
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        {isSsTaxExempt
-                          ? t('لن يظهر هذا الموظف في احتسابات الضمان والضريبة', 'Employee excluded from SS/Tax calculations')
-                          : t('يحتسب الضمان (5%) والضريبة وفق القانون 18 و113', 'SS (5%) and Tax calculated per Law 18 & 113')
-                        }
-                      </span>
-                    </div>
-                  </label>
-                  {isSsTaxExempt && (
-                    <div className="mt-1">
-                      <label className="block text-xs text-amber-400 font-medium mb-1">
-                        {t('سبب الإعفاء من الضمان والضريبة *', 'Exemption Reason *')}
-                      </label>
-                      <textarea
-                        value={ssTaxExemptionReason}
-                        onChange={e => setSsTaxExemptionReason(e.target.value)}
-                        rows={2}
-                        placeholder={t('مثال: موظف متعاقد / أجنبي / مشمول بعقد خاص...', 'e.g. Contracted employee / Foreigner / Special contract...')}
-                        className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 text-sm placeholder:text-slate-600 focus:outline-none resize-none"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3.5 rounded-2xl bg-teal-600/10 border border-blue-500/20 flex items-center justify-between font-mono">
-                  <span className="text-slate-300 font-sans">{t('إجمالي الراتب الاستحقاقي الشهري (قبل الاستقطاعات):', 'Total Gross Monthly Salary:')}</span>
-                  <span className="text-lg font-black text-emerald-400">{totalCalculatedSalary.toLocaleString()} {t('د.ع', 'IQD')}</span>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 5: Documents & Identity */}
-            {activeTab === 5 && (
-              <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
-                  <span className="material-symbols-outlined text-teal-400 text-base">id_card</span>
-                  <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 5: الوثائق الثبوتية ورقم الهوية', 'Tab 5: Identity Documents & ID Number')}</h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-black font-semibold text-[11px]">{t('رقم البطاقة الوطنية الموحدة / الهوية', 'National ID / Identity Card Number')}</label>
-                      <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder={t('199012345678', '199012345678')}
-                      value={nationalId}
-                      onChange={e => setNationalId(e.target.value)}
-                      className={`w-full bg-[#0a0c10] border ${duplicateNationalIdConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none`}
-                    />
-                    {duplicateNationalIdConflict && (
-                      <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
-                        <span>⚠️</span>
-                        <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateNationalIdConflict}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم جواز السفر', 'Passport Number')}</label>
-                    <input
-                      type="text"
-                      placeholder={t('A12345678', 'A12345678')}
-                      value={passportNo}
-                      onChange={e => setPassportNo(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء / نفاذ الجواز', 'Passport Expiry Date')}</label>
-                    <input
-                      type="date"
-                      value={passportExpiry}
-                      onChange={e => setPassportExpiry(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-black font-semibold text-[11px]">{t('رابط الصورة الشخصية', 'Profile Photo URL')}</label>
-                      {photoUrl && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setPhotoUrl('');
-                            if (photoFileInputRef.current) photoFileInputRef.current.value = '';
-                          }}
-                          className="text-rose-400 hover:text-rose-300 text-xs font-bold cursor-pointer"
-                        >
-                          ✕ {t('إزالة', 'Remove')}
-                        </button>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        placeholder={t('https://...', 'https://...')}
-                        value={photoUrl}
-                        onChange={e => setPhotoUrl(e.target.value)}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 pr-8"
-                      />
-                      {photoUrl && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setPhotoUrl('');
-                            if (photoFileInputRef.current) photoFileInputRef.current.value = '';
-                          }}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-300 text-xs font-bold cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 6: Family & Dependents */}
-            {activeTab === 6 && (
-              <div className="space-y-3 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
-                  <span className="material-symbols-outlined text-teal-400 text-base">family_restroom</span>
-                  <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 6: البيانات العائلية والأبناء', 'Tab 6: Family Data & Children')}</h3>
-                  <span className="mr-auto px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold">{t('جميع الحقول اختيارية', 'All fields optional')}</span>
-                </div>
-
-                {/* Marital Status, Spouse & Spouse Allowance */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 items-end">
-                  {/* 1. Marital Status */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      <span>{t('الحالة الاجتماعية', 'Marital Status')}</span>
-                    </label>
-                    <select
-                      value={maritalStatus}
-                      onChange={e => setMaritalStatus(e.target.value as any)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
-                    >
-                      <option value="أعزب">{t('أعزب', 'Single')}</option>
-                      <option value="متأهل">{t('متأهل', 'Married')}</option>
-                      <option value="مطلق">{t('مطلق', 'Divorced')}</option>
-                      <option value="أرمل">{t('أرمل', 'Widowed')}</option>
-                    </select>
-                  </div>
-
-                  {/* 2. Spouse Name */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      <span>{t('اسم الزوج / الزوجة', 'Spouse Name')}</span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-700 border border-slate-300 font-semibold">{t('اختياري', 'Optional')}</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t('اتركه فارغاً إن لم ينطبق / Optional', 'Leave blank if not applicable')}
-                      value={spouseName}
-                      onChange={e => setSpouseName(e.target.value)}
-                      className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-600"
-                    />
-                  </div>
-
-                  {/* 3. Spouse Allowance */}
-                  <div>
-                    <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
-                      <span>{t('مخصص الزوجية', 'Spouse Allowance')}</span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={spouseAllowance > 0 ? formatWithCommas(spouseAllowance) : ''}
-                        onChange={e => setSpouseAllowance(parseFormatted(e.target.value))}
-                        placeholder="0"
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500 pe-10"
-                      />
-                      <span className="absolute inset-y-0 end-0 pe-2.5 flex items-center pointer-events-none text-slate-400 font-mono text-[10px]">
-                        {t('د.ع', 'IQD')}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 4. Spouse Employed Here Checkbox */}
-                  <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-lg px-3 py-2 h-[38px]">
-                    <input
-                      type="checkbox"
-                      id="spouseEmp"
-                      checked={spouseEmployedHere}
-                      onChange={e => setSpouseEmployedHere(e.target.checked)}
-                      className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 bg-[#0a0c10] border-white/20"
-                    />
-                    <label htmlFor="spouseEmp" className="text-slate-200 text-[11px] font-semibold cursor-pointer select-none truncate">
-                      {t('الزوج/ة يعمل بمؤسسة فيتاس؟', 'Spouse works at VITAS?')}
-                    </label>
-                  </div>
-                </div>
-
-                {/* Children dynamic list */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 border-b border-white/5 pb-2">
-                    <span className="material-symbols-outlined text-teal-400 text-sm">child_care</span>
-                    <label className="text-teal-400 font-bold text-xs">{t('الأبناء وبيانات الميلاد والأعمار', 'Children & Birth Data')}</label>
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300 font-semibold">{t('اختياري', 'Optional')}</span>
-                    <span className="ml-auto px-2 py-0.5 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-400 font-mono text-[10px]">{childrenList.length} {t('ولد/بنت', 'child/children')}</span>
-                  </div>
-
-                  {/* Add / Edit child row */}
-                  <div className={`p-3 rounded-xl border transition-all space-y-2 ${
-                    editingChildId ? 'bg-amber-500/10 border-amber-500/40 ring-1 ring-amber-500/30' : 'bg-[#0a0c10] border-white/10'
-                  }`}>
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="text-slate-300 font-medium text-[11px]">
-                        {editingChildId ? t('تعديل بيانات الطفل المخزن:', 'Edit child record:') : t('إضافة ابن / بنت جديدة:', 'Add new son/daughter:')}
-                      </p>
-                      {editingChildId && (
-                        <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px] flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[12px]">edit</span>
-                          {t('وضع التعديل', 'Edit Mode')}
-                        </span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                      <input
-                        type="text"
-                        placeholder={t('الاسم الكامل (اختياري)', 'Full Name (Optional)')}
-                        value={newChildName}
-                        onChange={e => setNewChildName(e.target.value)}
-                        className="sm:col-span-1 bg-[#111827] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-teal-500"
-                      />
-                      <input
-                        type="date"
-                        value={newChildDob}
-                        onChange={e => setNewChildDob(e.target.value)}
-                        className="bg-[#111827] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-teal-500"
-                      />
-                      <div className="relative flex items-center">
-                        <input
-                          type="text"
-                          readOnly
-                          disabled
-                          value={newChildDob ? `${calcAge(newChildDob)} ${t('سنة', 'years')}` : ''}
-                          placeholder={t('العمر (تلقائي)', 'Age (Auto)')}
-                          className="w-full bg-[#111827]/80 border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 font-bold text-xs cursor-not-allowed text-center"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <select
-                          value={newChildRelation}
-                          onChange={e => setNewChildRelation(e.target.value as 'ولد' | 'بنت')}
-                          className="flex-1 bg-[#111827] border border-white/10 rounded-xl px-2 py-2 text-white text-xs focus:outline-none"
-                        >
-                          <option value="ولد">{t('ولد', 'Son')}</option>
-                          <option value="بنت">{t('بنت', 'Daughter')}</option>
-                        </select>
-                        {editingChildId ? (
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={handleSaveChild}
-                              className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition-all flex items-center gap-1 shrink-0 shadow-md shadow-amber-600/20 active:scale-95 cursor-pointer"
-                              title={t('حفظ التعديل', 'Save Edit')}
-                            >
-                              <span className="material-symbols-outlined text-sm">check_circle</span>
-                              <span>{t('حفظ', 'Save')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={cancelEditChild}
-                              className="px-2.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold text-xs transition-all flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
-                              title={t('إلغاء', 'Cancel')}
-                            >
-                              <span className="material-symbols-outlined text-sm">close</span>
-                            </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                          {/* Row 1: Names & Employee Codes (4 fields) */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الاسم الكامل الثلاثي (بالعربية) *', 'Full Name (Arabic) *')}</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder={t('مثال: علي حيدر حسن', 'Example: Ali Haider Hassan')}
+                              value={fullName}
+                              onChange={e => setFullName(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
                           </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={handleSaveChild}
-                            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition-all flex items-center gap-1.5 shrink-0 shadow-md shadow-teal-600/20 active:scale-95 cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-sm">add_circle</span>
-                            <span>{t('إضافة طفل', 'Add Child')}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Children list table */}
-                  {childrenList.length > 0 ? (
-                    <div className="rounded-xl border border-white/10 overflow-hidden">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-white/5 text-slate-400">
-                            <th className="w-10 px-3 py-2 text-start font-bold">#</th>
-                            <th className="px-3 py-2 text-start font-bold">{t('الاسم', 'Name')}</th>
-                            <th className="w-24 px-3 py-2 text-start font-bold">{t('النوع', 'Gender')}</th>
-                            <th className="w-36 px-3 py-2 text-start font-bold">{t('تاريخ الميلاد', 'Date of Birth')}</th>
-                            <th className="w-28 px-3 py-2 text-start font-bold">{t('العمر', 'Age')}</th>
-                            <th className="w-28 px-3 py-2 text-center font-bold">{t('إجراءات', 'Actions')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {childrenList.map((child, idx) => {
-                            const childAgeDisplay = child.dob ? calcAge(child.dob) : (child.age || 0);
-                            const isBeingEdited = editingChildId === child.id;
-                            return (
-                              <tr key={child.id || idx} className={`border-t border-white/5 transition-colors ${
-                                isBeingEdited ? 'bg-amber-500/15' : 'hover:bg-white/3'
-                              }`}>
-                                <td className="px-3 py-2 text-start text-slate-500 font-mono">{idx + 1}</td>
-                                <td className="px-3 py-2 text-start text-white font-medium">{child.name}</td>
-                                <td className="px-3 py-2 text-start">
-                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    child.relation === 'ولد' || child.relation === 'Son'
-                                      ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20'
-                                      : 'bg-pink-500/15 text-pink-400 border border-pink-500/20'
-                                  }`}>{((child.relation === 'ولد' || child.relation === 'Son') ? t('ولد', 'Son') : t('بنت', 'Daughter'))}</span>
-                                </td>
-                                <td className="px-3 py-2 text-start text-slate-300 font-mono">{child.dob || '-'}</td>
-                                <td className="px-3 py-2 text-start">
-                                  <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold font-mono text-[10px]">
-                                    {childAgeDisplay} {t('سنة', 'years')}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الاسم الكامل (بالإنجليزية)', 'Full Name (English)')}</label>
+                            <input
+                              type="text"
+                              placeholder={t('Ali Haider Hassan', 'Ali Haider Hassan')}
+                              value={fullNameEn}
+                              onChange={e => setFullNameEn(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-black font-semibold text-[11px]">{t('الرقم الوظيفي', 'Employee ID')}</label>
+                              <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder={t('تلقائي: VTS-1008', 'Auto: VTS-1008')}
+                              value={empCode}
+                              onChange={e => setEmpCode(e.target.value)}
+                              className={`w-full bg-[#0a0c10] border ${duplicateEmpIdConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-blue-400 font-mono focus:outline-none`}
+                            />
+                            {duplicateEmpIdConflict && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                                <span>⚠️</span>
+                                <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateEmpIdConflict}</span>
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-black font-semibold text-[11px]">{t('رقم باج الدخول', 'Badge Number')}</label>
+                              <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder={t('مثال: B-9042', 'Example: B-9042')}
+                              value={badgeNo}
+                              onChange={e => setBadgeNo(e.target.value)}
+                              className={`w-full bg-[#0a0c10] border ${duplicateBadgeConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none placeholder:text-slate-500`}
+                            />
+                            {duplicateBadgeConflict && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                                <span>⚠️</span>
+                                <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateBadgeConflict}</span>
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Preserved Incentives WAID field: hidden from UI display per user instruction, but state and value are strictly maintained */}
+                          <input type="hidden" value={waid} />
+
+                          {/* Row 2: Communication & Contact Details (4 fields) */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('البريد الإلكتروني المؤسسي', 'Corporate Email')}</label>
+                            <input
+                              type="email"
+                              placeholder={t('ali.haider@vitasiraq.com', 'ali.haider@vitasiraq.com')}
+                              value={email}
+                              onChange={e => setEmail(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('البريد الإلكتروني الشخصي', 'Personal Email')}</label>
+                            <input
+                              type="email"
+                              placeholder={t('ali.personal@gmail.com', 'ali.personal@gmail.com')}
+                              value={personalEmail}
+                              onChange={e => setPersonalEmail(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم الهاتف التواصل الرئيسي', 'Primary Contact Phone')}</label>
+                            <input
+                              type="text"
+                              placeholder={t('0770 123 4567', '0770 123 4567')}
+                              value={phone}
+                              onChange={e => setPhone(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('هاتف الطوارئ والتواصل الحرج', 'Emergency Contact Phone')}</label>
+                            <input
+                              type="text"
+                              placeholder={t('0780 987 6543', '0780 987 6543')}
+                              value={emergencyPhone}
+                              onChange={e => setEmergencyPhone(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          {/* Row 3: Demographics & Personal Attributes (4 fields) */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ الميلاد', 'Date of Birth')}</label>
+                            <input
+                              type="date"
+                              value={dob}
+                              onChange={e => setDob(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنس', 'Gender')}</label>
+                            <select
+                              value={gender}
+                              onChange={e => setGender(e.target.value as any)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="ذكر">{t('ذكر', 'Male')}</option>
+                              <option value="أنثى">{t('أنثى', 'Female')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الحالة الاجتماعية', 'Marital Status')}</label>
+                            <select
+                              value={maritalStatus}
+                              onChange={e => setMaritalStatus(e.target.value as any)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="أعزب">{t('أعزب', 'Single')}</option>
+                              <option value="متأهل">{t('متأهل', 'Married')}</option>
+                              <option value="مطلق">{t('مطلق', 'Divorced')}</option>
+                              <option value="أرمل">{t('أرمل', 'Widowed')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنسية الأساسية', 'Primary Nationality')}</label>
+                            <input
+                              type="text"
+                              value={language === 'en' && nationality === 'عراقي' ? 'Iraqi' : (language === 'ar' && nationality === 'Iraqi' ? 'عراقي' : nationality)}
+                              onChange={e => setNationality(e.target.value)}
+                              placeholder={t('عراقي', 'Iraqi')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الجنسية الثانية (إن وجدت)', '2nd Citizenship (Optional)')}</label>
+                            <input
+                              type="text"
+                              value={secondCitizenship}
+                              onChange={e => setSecondCitizenship(e.target.value)}
+                              placeholder={t('مثال: ثانية أو N/A', 'e.g. Dual citizenship or N/A')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              <span className="material-symbols-outlined text-xs text-teal-600">school</span>
+                              {t('الدرجة العلمية / المؤهل (Graduation Degree)', 'Graduation Degree (Diplome, Bachelar, Master)')}
+                            </label>
+                            <select
+                              value={graduationDegree}
+                              onChange={e => {
+                                const deg = e.target.value as any;
+                                setGraduationDegree(deg);
+                                if (deg) {
+                                  const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
+                                  const curr = appSettings['certificate_allowance_currency'] || 'USD';
+                                  const posCheck = `${jobTitle || ''} ${jobTitleEn || ''} ${microfinPosition || ''}`.toLowerCase();
+                                  const isHigher =
+                                    posCheck.includes('general manager') || posCheck.includes('general mangar') || posCheck.includes('co-general') ||
+                                    posCheck.includes('مدير عام') || posCheck.includes('المدير العام') ||
+                                    posCheck.includes('authorized manager') || posCheck.includes('athuraty maanager') ||
+                                    posCheck.includes('المدير المفوض') || posCheck.includes('مدير مفوض') ||
+                                    (!(posCheck.includes('office manager') || posCheck.includes('مدير مكتب') || posCheck.includes('assistant') || posCheck.includes('مساعد') || posCheck.includes('coordinator') || posCheck.includes('منسق') || posCheck.includes('receptionist') || posCheck.includes('استقبال') || posCheck.includes('analyst') || posCheck.includes('محلل') || posCheck.includes('clerk') || posCheck.includes('admin') || posCheck.includes('staff')) &&
+                                      (posCheck.includes('loan officer') || posCheck.includes('مسؤول قروض') || posCheck.includes('مسؤول القروض') || posCheck.includes('ضابط قروض')));
+                                  let rawVal = 0;
+                                  if (deg === 'Diplome') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0')) || 0;
+                                  } else if (deg === 'Bachelar') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9')) || 0;
+                                  } else if (deg === 'Master') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14')) || 0;
+                                  }
+                                  const finalVal = curr === 'USD' ? Math.round(rawVal * fx) : rawVal;
+                                  setCertificateAllowance(finalVal);
+                                } else {
+                                  setCertificateAllowance(0);
+                                }
+                              }}
+                              className="w-full bg-[#0a0c10] border border-teal-500/30 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-teal-300 font-semibold focus:outline-none focus:border-teal-400"
+                            >
+                              <option value="">{t('-- غير محدد / اختر الدرجة العلمية --', '-- Select Graduation Degree --')}</option>
+                              <option value="Diplome">Diplome (دبلوم)</option>
+                              <option value="Bachelar">Bachelar (بكالوريوس)</option>
+                              <option value="Master">Master (ماجستير)</option>
+                            </select>
+                          </div>
+
+                          {/* Row 4: Compact Employee Photo bar spanning all 4 columns */}
+                          <div className="col-span-1 sm:col-span-2 lg:col-span-4 bg-white/5 p-2 rounded-xl border border-white/10">
+                            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-9 h-9 rounded-lg bg-[#0a0c10] border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+                                  {photoUrl ? (
+                                    <img src={photoUrl} alt="Preview" className="w-full h-full object-contain p-0.5" />
+                                  ) : (
+                                    <span className="material-symbols-outlined text-slate-500 text-lg">person</span>
+                                  )}
+                                </div>
+                                <div>
+                                  <label className="block text-teal-400 font-bold text-xs flex items-center gap-1">
+                                    <span className="material-symbols-outlined text-sm">account_box</span>
+                                    {t('صورة الموظف الشخصية', 'Employee Photo')}
+                                  </label>
+                                  <span className="text-[10px] text-slate-400">
+                                    {t('رفع من الجهاز أو إدخال رابط URL', 'Upload from device or enter URL')}
                                   </span>
-                                </td>
-                                <td className="px-3 py-2 text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
+                                </div>
+                              </div>
+
+                              <div className="flex-1 max-w-md flex items-center gap-2">
+                                <div className="relative flex-1">
+                                  <input
+                                    type="text"
+                                    placeholder={t('أدخل رابط الصورة (URL)...', 'Enter image URL...')}
+                                    value={photoUrl}
+                                    onChange={e => setPhotoUrl(e.target.value)}
+                                    className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-teal-500 font-mono pr-7"
+                                  />
+                                  {photoUrl && (
                                     <button
                                       type="button"
-                                      onClick={() => handleEditChild(child)}
-                                      className="p-1 rounded-lg text-teal-400 hover:bg-teal-500/20 transition-colors cursor-pointer"
-                                      title={t('تعديل', 'Edit')}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setPhotoUrl('');
+                                        if (photoFileInputRef.current) photoFileInputRef.current.value = '';
+                                      }}
+                                      className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/10 hover:bg-rose-500/30 text-slate-400 hover:text-rose-300 flex items-center justify-center text-[10px] cursor-pointer"
+                                      title={t('مسح', 'Clear')}
                                     >
-                                      <span className="material-symbols-outlined text-sm">edit</span>
+                                      ✕
+                                    </button>
+                                  )}
+                                </div>
+                                <label className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer shadow transition-all flex items-center gap-1 shrink-0">
+                                  <span className="material-symbols-outlined text-sm">upload_file</span>
+                                  <span>{t('رفع', 'Upload')}</span>
+                                  <input
+                                    ref={photoFileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={e => {
+                                      const file = e.target.files?.[0];
+                                      if (file) {
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => {
+                                          if (typeof reader.result === 'string') {
+                                            setPhotoUrl(reader.result);
+                                          }
+                                        };
+                                        reader.readAsDataURL(file);
+                                      }
+                                    }}
+                                  />
+                                </label>
+                                {photoUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setPhotoUrl('');
+                                      if (photoFileInputRef.current) photoFileInputRef.current.value = '';
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-bold border border-rose-500/20 cursor-pointer transition-colors"
+                                  >
+                                    {t('إزالة', 'Remove')}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 2: Contracts & Service Dates */}
+                    {activeTab === 2 && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="material-symbols-outlined text-teal-400 text-base">description</span>
+                            <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 2: العقود وتواريخ الخدمة والمباشرة وسنوات الخدمة', 'Tab 2: Contracts & Service Dates')}</h3>
+                          </div>
+                          {(activeModuleId === 'emp-edit' || selectedEmpId) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const curEmp = selectedEmployee || activeEmployees.find(e => String(e.id) === String(selectedEmpId));
+                                if (curEmp) {
+                                  handleOpenContractPreview(curEmp);
+                                } else {
+                                  // Assemble current form state as employee preview object
+                                  handleOpenContractPreview({
+                                    fullName,
+                                    fullNameEn,
+                                    employeeId: empCode,
+                                    jobTitle,
+                                    jobTitleEn,
+                                    department,
+                                    departmentEn,
+                                    branch,
+                                    branchEn,
+                                    termOfContract,
+                                    contractStartDate,
+                                    contractEndDate,
+                                    originalStartDate,
+                                    basicSalary,
+                                    writtenBasicSalaryAr,
+                                    transportationFixed,
+                                    fixedBonus,
+                                    phoneAllowance,
+                                    certificateAllowance,
+                                    familyAllowance,
+                                    nationalId,
+                                    passportNo,
+                                    maritalStatus,
+                                    bankName,
+                                    iban
+                                  });
+                                }
+                              }}
+                              className="px-3 py-1 rounded-lg bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow hover:scale-105"
+                              title={t('معاينة وطباعة عقد العمل', 'Preview & Print Contract')}
+                            >
+                              <span className="material-symbols-outlined text-xs">print</span>
+                              <span>{t('معاينة العقد', 'Preview Contract')}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ المباشرة الأولى', 'Original Start Date')}</label>
+                            <input
+                              type="date"
+                              value={originalStartDate}
+                              onChange={e => setOriginalStartDate(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ بدء العقد الحالي', 'Current Contract Start Date')}</label>
+                            <input
+                              type="date"
+                              value={contractStartDate}
+                              onChange={e => setContractStartDate(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء العقد', 'Contract End Date')}</label>
+                            <input
+                              type="date"
+                              value={contractEndDate}
+                              onChange={e => setContractEndDate(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء فترة التجربة', 'Probation End Date')}</label>
+                            <input
+                              type="date"
+                              value={probationEndDate}
+                              onChange={e => setProbationEndDate(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('حالة الموظف الوظيفية', 'Employee Status')}</label>
+                            <select
+                              value={status}
+                              onChange={e => setStatus(e.target.value as 'Active' | 'On Leave' | 'Terminated' | 'Onboarding')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            >
+                              <option value="Active">{t('نشط (Active)', 'Active')}</option>
+                              <option value="On Leave">{t('في إجازة (On Leave)', 'On Leave')}</option>
+                              <option value="Terminated">{t('منتهي الخدمة / غير نشط (Terminated / Inactive)', 'Terminated / Inactive')}</option>
+                              <option value="Onboarding">{t('تحت التعيين (Onboarding)', 'Onboarding')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ إنهاء الخدمة / المغادرة', 'Exit Date / Service Termination')}</label>
+                            <input
+                              type="date"
+                              value={exitDate}
+                              onChange={e => {
+                                const val = e.target.value;
+                                setExitDate(val);
+                                if (val) {
+                                  setStatus('Terminated');
+                                  if (!terminationReason) setTerminationReason('استقالة اختيارية');
+                                } else {
+                                  setTerminationReason('');
+                                  setEosbExceptionAmount('');
+                                  setStatus('Active');
+                                  setEosbExceptionAmount('');
+                                  setStatus('Active');
+                                }
+                              }}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          {exitDate && (
+                            <div>
+                              <label className="block text-black font-semibold text-[11px] mb-1">{t('سبب إنهاء الخدمة / المغادرة', 'Termination / Departure Reason')}</label>
+                              <select
+                                value={terminationReason || 'استقالة اختيارية'}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  setTerminationReason(val);
+                                  if (val !== 'إنهاء عمل (+ استثناء)') {
+                                    setEosbExceptionAmount('');
+                                  }
+                                }}
+                                className="w-full bg-[#0a0c10] border border-teal-500/40 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                              >
+                                <option value="استقالة اختيارية">{t('استقالة اختيارية (لا يستحق مكافأة)', 'Voluntary Resignation (No Bonus)')}</option>
+                                <option value="إنهاء عمل">{t('إنهاء عمل (لا يستحق مكافأة)', 'Termination of Employment (No Bonus)')}</option>
+                                <option value="إنهاء عمل (+ استثناء)">{t('إنهاء عمل (+ استثناء) — مكافأة محددة من الإدارة', 'Termination (+ Exception) — Management Fixed Bonus')}</option>
+                                <option value="انتفاء حاجة">{t('انتفاء حاجة (يستحق مكافأة نهاية الخدمة)', 'Redundancy / Position Eliminated (Eligible for EOSB)')}</option>
+                              </select>
+                            </div>
+                          )}
+
+                          {exitDate && terminationReason === 'إنهاء عمل (+ استثناء)' && (
+                            <div>
+                              <label className="block text-black font-semibold text-[11px] mb-1">
+                                {t('مبلغ المكافأة الاستثنائية المحدد من الإدارة (د.ع)', 'Management Exception Bonus Amount (IQD)')}
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={eosbExceptionAmount}
+                                  onChange={e => setEosbExceptionAmount(e.target.value)}
+                                  placeholder={t('أدخل المبلغ المقرر بالدينار العراقي...', 'Enter approved IQD amount...')}
+                                  className="w-full bg-[#0a0c10] border border-amber-500/50 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
+                                />
+                                {basicSalary > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEosbExceptionAmount(String(basicSalary))}
+                                    className="px-2 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold whitespace-nowrap cursor-pointer"
+                                    title={t('تعيين راتب أساسي واحد', 'Set 1x Basic Salary')}
+                                  >
+                                    1×
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('سنوات الخدمة الكلية', 'Total Years of Employment')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <div className="w-full bg-[#0a0c10] border border-emerald-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                              <span className="text-emerald-400 font-mono font-bold text-sm">{yearsOfEmployment} {t('سنة', 'years')}</span>
+                              <span className="text-slate-500 text-[10px]">{t('من تاريخ المباشرة', 'from start date')}</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('نوع مدة العقد', 'Term of Contract')}</label>
+                            <SearchableComboBox
+                              options={contractTypes}
+                              value={termOfContract}
+                              onChange={(value) => setTermOfContract(value)}
+                              placeholder={t('اختر نوع العقد', 'Select contract type')}
+                              language={language}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الدرجة السلمية', 'Grade Level')}</label>
+                            <input
+                              type="text"
+                              value={grade}
+                              onChange={e => setGrade(e.target.value)}
+                              placeholder={t('مثال: G-4 الدرجة الرابعة', 'e.g. G-4 Level')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 3: Position, Department & Branch */}
+                    {activeTab === 3 && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
+                          <span className="material-symbols-outlined text-teal-400 text-base">corporate_fare</span>
+                          <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 3: التعيين الوظيفي والقسم والفرع', 'Tab 3: Position, Department & Branch')}</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى الوظيفي (بالعربية)', 'Job Title (Arabic)')}</label>
+                            <SearchableComboBox
+                              options={positions}
+                              value={jobTitle}
+                              onChange={(value, option) => {
+                                setJobTitle(value);
+                                const opt = option || positions.find((p: any) => p.name_ar === value || p.title_ar === value || p.name === value);
+                                const en = opt?.name_en || opt?.title || getJobTitleName(value, 'en', positions);
+                                if (en) {
+                                  setJobTitleEn(en);
+                                }
+                              }}
+                              placeholder={t('اختر المسمى الوظيفي (بالعربية)', 'Select job title (Arabic)')}
+                              language="ar"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى الوظيفي (بالإنجليزية)', 'Job Title (English)')}</label>
+                            <SearchableComboBox
+                              options={positions}
+                              value={jobTitleEn}
+                              onChange={(value, option) => {
+                                setJobTitleEn(value);
+                                const opt = option || positions.find((p: any) => p.name_en === value || p.title === value || p.name === value);
+                                const ar = opt?.name_ar || opt?.title_ar || getJobTitleName(value, 'ar', positions);
+                                if (ar) {
+                                  setJobTitle(ar);
+                                }
+                              }}
+                              placeholder={t('اختر المسمى الوظيفي (بالإنجليزية)', 'Select job title (English)')}
+                              language="en"
+                            />
+                          </div>
+
+                          {/* positionStartDate + computed yearsInPosition */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">
+                              {t('تاريخ آخر تغيير وظيفي / منصب', 'Last Position Change Date')}
+                              {statusChanges.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold mr-1.5">{t('تلقائي', 'Auto')}</span>
+                              )}
+                            </label>
+                            <input
+                              type="date"
+                              value={positionStartDate}
+                              onChange={e => setPositionStartDate(e.target.value)}
+                              readOnly={statusChanges.length > 0}
+                              className={`w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 ${statusChanges.length > 0 ? 'opacity-75 cursor-not-allowed' : ''}`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('سنوات في الوظيفة الحالية', 'Years in Current Position')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <div className="w-full bg-[#0a0c10] border border-blue-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                              <span className="text-blue-400 font-mono font-bold text-sm">{yearsInPosition} {t('سنة', 'years')}</span>
+                              <span className="text-slate-500 text-[10px]">{t('من تاريخ التغيير', 'from change date')}</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('القسم / الإدارة التابعة (بالعربية)', 'Department (Arabic)')}</label>
+                            <SearchableComboBox
+                              options={departments}
+                              value={department}
+                              onChange={(value, option) => {
+                                setDepartment(value);
+                                const opt = option || departments.find((d: any) => d.name_ar === value || d.name === value);
+                                const en = opt?.name_en || getDepartmentName(value, 'en');
+                                if (en) {
+                                  setDepartmentEn(en);
+                                }
+                              }}
+                              placeholder={t('اختر القسم (بالعربية)', 'Select department (Arabic)')}
+                              language="ar"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('القسم / الإدارة التابعة (بالإنجليزية)', 'Department (English)')}</label>
+                            <SearchableComboBox
+                              options={departments}
+                              value={departmentEn}
+                              onChange={(value, option) => {
+                                setDepartmentEn(value);
+                                const opt = option || departments.find((d: any) => d.name_en === value || d.name === value);
+                                const ar = opt?.name_ar || getDepartmentName(value, 'ar');
+                                if (ar) {
+                                  setDepartment(ar);
+                                }
+                              }}
+                              placeholder={t('اختر القسم (بالإنجليزية)', 'Select department (English)')}
+                              language="en"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('فرع العمل الرئيسي في العراق (بالعربية)', 'Branch Name (Arabic)')}</label>
+                            <SearchableComboBox
+                              options={locations}
+                              value={branch}
+                              onChange={(value, option) => {
+                                const prevBranchObj = locations.find((b: any) => b.name_ar === branch || b.name === branch);
+                                const prevDefaultGov = prevBranchObj?.governorate_ar || prevBranchObj?.city || inferGovernorateFromBranchName(branch)?.ar || '';
+                                setBranch(value);
+                                const opt = option || locations.find((b: any) => b.name_ar === value || b.name === value);
+                                const en = opt?.name_en || getBranchName(value, null, 'en');
+                                if (en) {
+                                  setBranchEn(en);
+                                }
+                                const nextDefaultGov = inferWorkLocationFromBranchName(value)?.ar || opt?.governorate_ar || opt?.city || '';
+                                if (nextDefaultGov && (!workLocation || workLocation === prevDefaultGov)) {
+                                  setWorkLocation(nextDefaultGov);
+                                }
+                              }}
+                              placeholder={t('اختر الفرع (بالعربية)', 'Select branch (Arabic)')}
+                              language="ar"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('فرع العمل الرئيسي في العراق (بالإنجليزية)', 'Branch Name (English)')}</label>
+                            <SearchableComboBox
+                              options={locations}
+                              value={branchEn}
+                              onChange={(value, option) => {
+                                const prevBranchObj = locations.find((b: any) => b.name_ar === branch || b.name === branch);
+                                const prevDefaultGov = prevBranchObj?.governorate_ar || prevBranchObj?.city || inferGovernorateFromBranchName(branch)?.ar || '';
+                                setBranchEn(value);
+                                const opt = option || locations.find((b: any) => b.name_en === value || b.name === value);
+                                const ar = opt?.name_ar || getBranchName(value, null, 'ar');
+                                if (ar) {
+                                  setBranch(ar);
+                                }
+                                const nextDefaultGov = inferWorkLocationFromBranchName(ar || value)?.ar || opt?.governorate_ar || opt?.city || '';
+                                if (nextDefaultGov && (!workLocation || workLocation === prevDefaultGov)) {
+                                  setWorkLocation(nextDefaultGov);
+                                }
+                              }}
+                              placeholder={t('اختر الفرع (بالإنجليزية)', 'Select branch (English)')}
+                              language="en"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">
+                              {t('المشرف التقني (Technical Supervisor)', 'Technical Supervisor')}
+                            </label>
+                            <SupervisorCombobox
+                              value={supervisorName}
+                              onChange={(val) => {
+                                const prevSup = supervisorName;
+                                setSupervisorName(val);
+                                // Default administrative supervisor to match technical supervisor unless independently customized
+                                if (!adminSupervisorName || adminSupervisorName === prevSup) {
+                                  setAdminSupervisorName(val);
+                                }
+                              }}
+                              placeholder={t('اختر المشرف التقني...', 'Select technical supervisor...')}
+                              isDark={isDark}
+                              language={language}
+                              employeesList={employees}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">
+                              {t('المشرف الإداري (Administrative Supervisor)', 'Administrative Supervisor')}
+                            </label>
+                            <SupervisorCombobox
+                              value={adminSupervisorName}
+                              onChange={(val) => setAdminSupervisorName(val)}
+                              placeholder={t('اختر المشرف الإداري (افتراضياً مطابق للتقني)...', 'Select administrative supervisor (defaults to technical)...')}
+                              isDark={isDark}
+                              language={language}
+                              employeesList={employees}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">
+                              {t('مكان عمل الموظف (المحافظة / القضاء)', 'Employee Work Location (Governorate / District)')}
+                            </label>
+                            <select
+                              value={workLocation}
+                              onChange={e => setWorkLocation(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="">{t('-- اختر المحافظة أو القضاء --', '-- Select Governorate or District --')}</option>
+                              {workLocation && !IRAQ_GOVERNORATES.some(g => g.ar === workLocation || g.districts.some(d => `${g.ar} - ${d.ar}` === workLocation)) && (
+                                <option value={workLocation}>{workLocation}</option>
+                              )}
+                              {IRAQ_GOVERNORATES.map(gov => (
+                                <optgroup key={gov.en} label={language === 'en' ? gov.en : gov.ar}>
+                                  <option value={gov.ar}>
+                                    {language === 'en' ? `${gov.en} (Governorate)` : `${gov.ar} (المحافظة)`}
+                                  </option>
+                                  {gov.districts.map(dist => (
+                                    <option key={`${gov.en}-${dist.en}`} value={`${gov.ar} - ${dist.ar}`}>
+                                      {language === 'en' ? `${gov.en} - ${dist.en}` : `${gov.ar} - ${dist.ar}`}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('نطاق وطبيعة العمل (Work Scope)', 'Work Scope (Office vs Field Job)')}</label>
+                            <select
+                              value={workScope}
+                              onChange={e => setWorkScope(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="Office Job">{t('Office Job – مكتبي / إداري', 'Office Job – Desk / Administrative')}</option>
+                              <option value="Field Job">{t('Field Job – ميداني', 'Field Job – Field Operations')}</option>
+                              <option value="Field & Admin">{t('Field & Admin – ميداني وإداري مشترك', 'Field & Admin – Hybrid')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الإداري (Management Tier)', 'Management Tier')}</label>
+                            <select
+                              value={managementTier}
+                              onChange={e => setManagementTier(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="Non Management">{t('Non Management – غير إداري', 'Non Management')}</option>
+                              <option value="Middle Management">{t('Middle Management – إدارة وسطى', 'Middle Management')}</option>
+                              <option value="Senior Management">{t('Senior Management – إدارة عليا', 'Senior Management')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تصنيف المكتب (Branch vs Main Office)', 'Branch vs Main Office')}</label>
+                            <select
+                              value={branchVsMo}
+                              onChange={e => setBranchVsMo(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none"
+                            >
+                              <option value="Branch">{t('Branch – فرع', 'Branch')}</option>
+                              <option value="Main Office">{t('Main Office – الإدارة العامة', 'Main Office')}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الوظيفي 1 (Position Level 1)', 'Position Level 1')}</label>
+                            <input
+                              type="text"
+                              value={positionLevel1}
+                              onChange={e => setPositionLevel1(e.target.value)}
+                              placeholder={t('مثال: Specialist / Coordinator', 'e.g. Specialist / Coordinator')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المستوى الوظيفي 2 (Position Level 2)', 'Position Level 2')}</label>
+                            <input
+                              type="text"
+                              value={positionLevel2}
+                              onChange={e => setPositionLevel2(e.target.value)}
+                              placeholder={t('مثال: Senior / Officer', 'e.g. Senior / Officer')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('المسمى في ميكروفين (Microfin Position)', 'Microfin Position')}</label>
+                            <input
+                              type="text"
+                              value={microfinPosition}
+                              onChange={e => setMicrofinPosition(e.target.value)}
+                              placeholder={t('المسمى المعتمد في نظام القروض ميكروفين', 'Title in Microfin loan system')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('خط التبعية الإداري (Admin Line)', 'Admin Line')}</label>
+                            <input
+                              type="text"
+                              value={adminLine}
+                              onChange={e => setAdminLine(e.target.value)}
+                              placeholder={t('مثال: Operations Line / HR Line', 'e.g. Operations Line / HR Line')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تقييم الأداء الأخير (Perf Rating)', 'Last Review Perf Rating')}</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              max="100"
+                              value={perfRating}
+                              onChange={e => setPerfRating(e.target.value)}
+                              placeholder={t('مثال: 79.38', 'e.g. 79.38')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none placeholder:text-slate-500 font-mono"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 4: Financial, Salary & Allowances */}
+
+                    {/* Comprehensive Salary Hold & Release Audit Card */}
+                    {selectedEmployee && (() => {
+                      const holdInfo = getEmployeeSalaryHoldInfo(selectedEmployee);
+                      if (!holdInfo) return null;
+                      return (
+                        <div className={`p-4 rounded-2xl border ${holdInfo.isOnHold
+                            ? 'bg-amber-500/10 border-amber-500/30'
+                            : holdInfo.isReleased
+                              ? 'bg-emerald-500/10 border-emerald-500/30'
+                              : 'bg-slate-500/5 border-slate-300 dark:border-white/10'
+                          } space-y-2`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 pb-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`material-symbols-outlined text-lg ${holdInfo.isOnHold ? 'text-amber-500' : holdInfo.isReleased ? 'text-emerald-500' : 'text-slate-400'
+                                }`}>
+                                {holdInfo.isOnHold ? 'front_hand' : holdInfo.isReleased ? 'verified' : 'payments'}
+                              </span>
+                              <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
+                                {t('حالة وتاريخ إيقاف / إطلاق الراتب (Salary Hold & Release Status)', 'Salary Hold & Release Status')}
+                              </span>
+                            </div>
+                            {holdInfo.isOnHold ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40 inline-flex items-center gap-1 shadow-xs">
+                                <span className="material-symbols-outlined text-xs">front_hand</span>
+                                {t('موقوف حالياً (On Hold)', 'On Hold')}
+                              </span>
+                            ) : holdInfo.isReleased ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/40 inline-flex items-center gap-1 shadow-xs">
+                                <span className="material-symbols-outlined text-xs">check_circle</span>
+                                {t('تم إطلاق الراتب بنجاح (Released)', 'Released')}
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                                {t('نشط وغير موقوف (Active)', 'Active')}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
+                            <div>
+                              <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('تاريخ وضع الراتب On Hold:', 'Hold Date:')}</span>
+                              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                {holdInfo.holdDate || '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('بيرول الإيقاف (Hold Period):', 'Hold Payroll:')}</span>
+                              {holdInfo.holdYear && holdInfo.holdMonth ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEmployeePayrollPeriod(holdInfo.holdYear, holdInfo.holdMonth, selectedEmployee.id)}
+                                  className="font-mono font-bold text-amber-700 dark:text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
+                                  title={t('انقر للانتقال مباشرة إلى مسير هذا الشهر', 'Click to open payroll')}
+                                >
+                                  <span>{holdInfo.holdMonth} / {holdInfo.holdYear}</span>
+                                  <span className="material-symbols-outlined text-xs">open_in_new</span>
+                                </button>
+                              ) : (
+                                <span className="text-slate-400 font-mono">—</span>
+                              )}
+                            </div>
+                            <div>
+                              <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('تاريخ الإطلاق (Release Date):', 'Release Date:')}</span>
+                              <span className={`font-mono font-bold ${holdInfo.releaseDate ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-400'}`}>
+                                {holdInfo.releaseDate || (holdInfo.isOnHold ? t('قيد الإيقاف (Pending)', 'Pending') : '—')}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 dark:text-slate-400 block text-[11px]">{t('بيرول الإطلاق (Release Payroll):', 'Release Payroll:')}</span>
+                              {holdInfo.releaseYear && holdInfo.releaseMonth ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEmployeePayrollPeriod(holdInfo.releaseYear, holdInfo.releaseMonth, selectedEmployee.id)}
+                                  className="font-mono font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
+                                  title={t('انقر للانتقال مباشرة إلى مسير هذا الشهر', 'Click to open payroll')}
+                                >
+                                  <span>{holdInfo.releaseMonth} / {holdInfo.releaseYear}</span>
+                                  <span className="material-symbols-outlined text-xs">open_in_new</span>
+                                </button>
+                              ) : (
+                                <span className="text-slate-400 font-mono">—</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {(holdInfo.holdReason || holdInfo.releaseNote) && (
+                            <div className="text-[11px] text-slate-600 dark:text-slate-300 bg-black/5 dark:bg-white/5 p-2 rounded-xl">
+                              {holdInfo.holdReason && <div><span className="font-bold">{t('سبب الإيقاف:', 'Hold Reason:')}</span> {holdInfo.holdReason}</div>}
+                              {holdInfo.releaseNote && <div><span className="font-bold text-emerald-600 dark:text-emerald-400">{t('ملاحظة الإطلاق:', 'Release Note:')}</span> {holdInfo.releaseNote}</div>}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {activeTab === 4 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                          <span className="material-symbols-outlined text-blue-400">payments</span>
+                          <h3 className="text-sm font-bold text-white">{t('التبويب 4: البيانات المالية والراتب والبدلات والحساب المصرفي', 'Tab 4: Financial Data, Salary & Allowances')}</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الراتب الاسمي الشهري', 'Monthly Basic Salary')}</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={basicSalary > 0 ? formatWithCommas(basicSalary) : ''}
+                              onChange={e => {
+                                const val = parseFormatted(e.target.value);
+                                setBasicSalary(val);
+                                setWrittenBasicSalaryAr(val > 0 ? numberToArabicWords(val) : '');
+                              }}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-emerald-400 font-mono font-bold focus:outline-none focus:border-emerald-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('الراتب الاسمي كتابة', 'Basic Salary in Words')}</label>
+                            <input
+                              type="text"
+                              value={writtenBasicSalaryAr}
+                              onChange={e => setWrittenBasicSalaryAr(e.target.value)}
+                              placeholder={t('يُملأ تلقائياً عند إدخال الراتب...', 'Auto-filled when entering salary...')}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-amber-300 focus:outline-none focus:border-amber-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('بدل النقل الثابت', 'Fixed Transportation Allowance')}
+
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={transportationFixed > 0 ? formatWithCommas(transportationFixed) : ''}
+                              onChange={e => setTransportationFixed(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('المكافأة الثابتة', 'Fixed Bonus')}
+
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={fixedBonus > 0 ? formatWithCommas(fixedBonus) : ''}
+                              onChange={e => setFixedBonus(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('مخصصات الهاتف', 'Phone Allowance')}
+
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={phoneAllowance > 0 ? formatWithCommas(phoneAllowance) : ''}
+                              onChange={e => setPhoneAllowance(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('مخصصات الشهادة', 'Certificate Allowance')}</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={certificateAllowance > 0 ? formatWithCommas(certificateAllowance) : ''}
+                              onChange={e => setCertificateAllowance(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('بدل الزوج/ة', 'Spouse Allowance')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={spouseAllowance > 0 ? formatWithCommas(spouseAllowance) : ''}
+                              onChange={e => setSpouseAllowance(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('بدل الطفل الواحد', 'Child Allowance')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={childAllowance > 0 ? formatWithCommas(childAllowance) : ''}
+                              onChange={e => setChildAllowance(parseFormatted(e.target.value))}
+                              placeholder="0"
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('إجمالي المخصصات العائلية', 'Total Family Allowance')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <div className="w-full bg-[#0a0c10] border border-teal-500/20 rounded-lg px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                              <span className="text-teal-400 font-mono font-bold text-sm">{familyAllowance > 0 ? formatWithCommas(familyAllowance) : '0'}</span>
+                              <span className="text-slate-500 text-[10px]">{t('د.ع', 'IQD')}</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('اسم البنك المحول إليه الراتب', 'Bank Name for Salary Transfer')}</label>
+                            <input
+                              type="text"
+                              value={bankName}
+                              onChange={e => setBankName(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم الحساب المصرفي الدولي (IBAN)', 'International Bank Account Number (IBAN)')}</label>
+                            <input
+                              type="text"
+                              value={iban}
+                              onChange={e => setIban(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-blue-400 font-mono focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className={`flex flex-col gap-2 rounded-2xl border p-3.5 ${isSsTaxExempt
+                            ? 'bg-amber-500/10 border-amber-500/30'
+                            : 'bg-slate-900/60 border-white/10'
+                          }`}>
+                          <label className="flex items-center gap-3 cursor-pointer select-none" dir="rtl">
+                            <div className="relative">
+                              <input
+                                type="checkbox"
+                                checked={isSsTaxExempt}
+                                onChange={e => {
+                                  setIsSsTaxExempt(e.target.checked);
+                                  if (!e.target.checked) setSsTaxExemptionReason('');
+                                }}
+                                className="sr-only peer"
+                              />
+                              <div className={`w-10 h-5 rounded-full transition-colors ${isSsTaxExempt ? 'bg-amber-500' : 'bg-emerald-500'
+                                } relative`}>
+                                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${isSsTaxExempt ? 'right-0.5' : 'left-0.5'
+                                  }`} />
+                              </div>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className={`text-sm font-bold ${isSsTaxExempt ? 'text-amber-400' : 'text-emerald-400'
+                                }`}>
+                                {isSsTaxExempt
+                                  ? t('معفى من الضمان الاجتماعي وضريبة الدخل', 'Exempt from SS & Income Tax')
+                                  : t('خاضع للضمان الاجتماعي وضريبة الدخل (الوضع الافتراضي)', 'Subject to SS & Income Tax (Default)')
+                                }
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {isSsTaxExempt
+                                  ? t('لن يظهر هذا الموظف في احتسابات الضمان والضريبة', 'Employee excluded from SS/Tax calculations')
+                                  : t('يحتسب الضمان (5%) والضريبة وفق القانون 18 و113', 'SS (5%) and Tax calculated per Law 18 & 113')
+                                }
+                              </span>
+                            </div>
+                          </label>
+                          {isSsTaxExempt && (
+                            <div className="mt-1">
+                              <label className="block text-xs text-amber-400 font-medium mb-1">
+                                {t('سبب الإعفاء من الضمان والضريبة *', 'Exemption Reason *')}
+                              </label>
+                              <textarea
+                                value={ssTaxExemptionReason}
+                                onChange={e => setSsTaxExemptionReason(e.target.value)}
+                                rows={2}
+                                placeholder={t('مثال: موظف متعاقد / أجنبي / مشمول بعقد خاص...', 'e.g. Contracted employee / Foreigner / Special contract...')}
+                                className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 text-sm placeholder:text-slate-600 focus:outline-none resize-none"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="p-3.5 rounded-2xl bg-teal-600/10 border border-blue-500/20 flex items-center justify-between font-mono">
+                          <span className="text-slate-300 font-sans">{t('إجمالي الراتب الاستحقاقي الشهري (قبل الاستقطاعات):', 'Total Gross Monthly Salary:')}</span>
+                          <span className="text-lg font-black text-emerald-400">{totalCalculatedSalary.toLocaleString()} {t('د.ع', 'IQD')}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 5: Documents & Identity */}
+                    {activeTab === 5 && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
+                          <span className="material-symbols-outlined text-teal-400 text-base">id_card</span>
+                          <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 5: الوثائق الثبوتية ورقم الهوية', 'Tab 5: Identity Documents & ID Number')}</h3>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-black font-semibold text-[11px]">{t('رقم البطاقة الوطنية الموحدة / الهوية', 'National ID / Identity Card Number')}</label>
+                              <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">{t('فريد (Unique)', 'Unique')}</span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder={t('199012345678', '199012345678')}
+                              value={nationalId}
+                              onChange={e => setNationalId(e.target.value)}
+                              className={`w-full bg-[#0a0c10] border ${duplicateNationalIdConflict ? 'border-rose-500 focus:border-rose-500' : 'border-white/10 focus:border-teal-500'} rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none`}
+                            />
+                            {duplicateNationalIdConflict && (
+                              <p className="mt-1 text-[11px] font-medium text-rose-500 flex items-center gap-1">
+                                <span>⚠️</span>
+                                <span>{t('مستخدم بالفعل للموظف:', 'Already in use by:')} {duplicateNationalIdConflict}</span>
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('رقم جواز السفر', 'Passport Number')}</label>
+                            <input
+                              type="text"
+                              placeholder={t('A12345678', 'A12345678')}
+                              value={passportNo}
+                              onChange={e => setPassportNo(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1">{t('تاريخ انتهاء / نفاذ الجواز', 'Passport Expiry Date')}</label>
+                            <input
+                              type="date"
+                              value={passportExpiry}
+                              onChange={e => setPassportExpiry(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            />
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block text-black font-semibold text-[11px]">{t('رابط الصورة الشخصية', 'Profile Photo URL')}</label>
+                              {photoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setPhotoUrl('');
+                                    if (photoFileInputRef.current) photoFileInputRef.current.value = '';
+                                  }}
+                                  className="text-rose-400 hover:text-rose-300 text-xs font-bold cursor-pointer"
+                                >
+                                  ✕ {t('إزالة', 'Remove')}
+                                </button>
+                              )}
+                            </div>
+                            <div className="relative">
+                              <input
+                                type="text"
+                                placeholder={t('https://...', 'https://...')}
+                                value={photoUrl}
+                                onChange={e => setPhotoUrl(e.target.value)}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 pr-8"
+                              />
+                              {photoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setPhotoUrl('');
+                                    if (photoFileInputRef.current) photoFileInputRef.current.value = '';
+                                  }}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-300 text-xs font-bold cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* TAB 6: Family & Dependents */}
+                    {activeTab === 6 && (
+                      <div className="space-y-3 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-1.5">
+                          <span className="material-symbols-outlined text-teal-400 text-base">family_restroom</span>
+                          <h3 className="text-xs sm:text-sm font-bold text-white">{t('التبويب 6: البيانات العائلية والأبناء', 'Tab 6: Family Data & Children')}</h3>
+                          <span className="mr-auto px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold">{t('جميع الحقول اختيارية', 'All fields optional')}</span>
+                        </div>
+
+                        {/* Marital Status, Spouse & Spouse Allowance */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 items-end">
+                          {/* 1. Marital Status */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              <span>{t('الحالة الاجتماعية', 'Marital Status')}</span>
+                            </label>
+                            <select
+                              value={maritalStatus}
+                              onChange={e => setMaritalStatus(e.target.value as any)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
+                            >
+                              <option value="أعزب">{t('أعزب', 'Single')}</option>
+                              <option value="متأهل">{t('متأهل', 'Married')}</option>
+                              <option value="مطلق">{t('مطلق', 'Divorced')}</option>
+                              <option value="أرمل">{t('أرمل', 'Widowed')}</option>
+                            </select>
+                          </div>
+
+                          {/* 2. Spouse Name */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              <span>{t('اسم الزوج / الزوجة', 'Spouse Name')}</span>
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-700 border border-slate-300 font-semibold">{t('اختياري', 'Optional')}</span>
+                            </label>
+                            <input
+                              type="text"
+                              placeholder={t('اتركه فارغاً إن لم ينطبق / Optional', 'Leave blank if not applicable')}
+                              value={spouseName}
+                              onChange={e => setSpouseName(e.target.value)}
+                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500 placeholder:text-slate-600"
+                            />
+                          </div>
+
+                          {/* 3. Spouse Allowance */}
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              <span>{t('مخصص الزوجية', 'Spouse Allowance')}</span>
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={spouseAllowance > 0 ? formatWithCommas(spouseAllowance) : ''}
+                                onChange={e => setSpouseAllowance(parseFormatted(e.target.value))}
+                                placeholder="0"
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500 pe-10"
+                              />
+                              <span className="absolute inset-y-0 end-0 pe-2.5 flex items-center pointer-events-none text-slate-400 font-mono text-[10px]">
+                                {t('د.ع', 'IQD')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 4. Spouse Employed Here Checkbox */}
+                          <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-lg px-3 py-2 h-[38px]">
+                            <input
+                              type="checkbox"
+                              id="spouseEmp"
+                              checked={spouseEmployedHere}
+                              onChange={e => setSpouseEmployedHere(e.target.checked)}
+                              className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 bg-[#0a0c10] border-white/20"
+                            />
+                            <label htmlFor="spouseEmp" className="text-slate-200 text-[11px] font-semibold cursor-pointer select-none truncate">
+                              {t('الزوج/ة يعمل بمؤسسة فيتاس؟', 'Spouse works at VITAS?')}
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Children dynamic list */}
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2 border-b border-white/5 pb-2">
+                            <span className="material-symbols-outlined text-teal-400 text-sm">child_care</span>
+                            <label className="text-teal-400 font-bold text-xs">{t('الأبناء وبيانات الميلاد والأعمار', 'Children & Birth Data')}</label>
+                            <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300 font-semibold">{t('اختياري', 'Optional')}</span>
+                            <span className="ml-auto px-2 py-0.5 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-400 font-mono text-[10px]">{childrenList.length} {t('ولد/بنت', 'child/children')}</span>
+                          </div>
+
+                          {/* Add / Edit child row */}
+                          <div className={`p-3 rounded-xl border transition-all space-y-2 ${editingChildId ? 'bg-amber-500/10 border-amber-500/40 ring-1 ring-amber-500/30' : 'bg-[#0a0c10] border-white/10'
+                            }`}>
+                            <div className="flex items-center justify-between mb-1">
+                              <p className="text-slate-300 font-medium text-[11px]">
+                                {editingChildId ? t('تعديل بيانات الطفل المخزن:', 'Edit child record:') : t('إضافة ابن / بنت جديدة:', 'Add new son/daughter:')}
+                              </p>
+                              {editingChildId && (
+                                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px] flex items-center gap-1">
+                                  <span className="material-symbols-outlined text-[12px]">edit</span>
+                                  {t('وضع التعديل', 'Edit Mode')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                              <input
+                                type="text"
+                                placeholder={t('الاسم الكامل (اختياري)', 'Full Name (Optional)')}
+                                value={newChildName}
+                                onChange={e => setNewChildName(e.target.value)}
+                                className="sm:col-span-1 bg-[#111827] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-teal-500"
+                              />
+                              <input
+                                type="date"
+                                value={newChildDob}
+                                onChange={e => setNewChildDob(e.target.value)}
+                                className="bg-[#111827] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-teal-500"
+                              />
+                              <div className="relative flex items-center">
+                                <input
+                                  type="text"
+                                  readOnly
+                                  disabled
+                                  value={newChildDob ? `${calcAge(newChildDob)} ${t('سنة', 'years')}` : ''}
+                                  placeholder={t('العمر (تلقائي)', 'Age (Auto)')}
+                                  className="w-full bg-[#111827]/80 border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 font-bold text-xs cursor-not-allowed text-center"
+                                />
+                              </div>
+                              <div className="flex gap-2">
+                                <select
+                                  value={newChildRelation}
+                                  onChange={e => setNewChildRelation(e.target.value as 'ولد' | 'بنت')}
+                                  className="flex-1 bg-[#111827] border border-white/10 rounded-xl px-2 py-2 text-white text-xs focus:outline-none"
+                                >
+                                  <option value="ولد">{t('ولد', 'Son')}</option>
+                                  <option value="بنت">{t('بنت', 'Daughter')}</option>
+                                </select>
+                                {editingChildId ? (
+                                  <div className="flex gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={handleSaveChild}
+                                      className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition-all flex items-center gap-1 shrink-0 shadow-md shadow-amber-600/20 active:scale-95 cursor-pointer"
+                                      title={t('حفظ التعديل', 'Save Edit')}
+                                    >
+                                      <span className="material-symbols-outlined text-sm">check_circle</span>
+                                      <span>{t('حفظ', 'Save')}</span>
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => removeChild(child.id!)}
-                                      className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                                      title={t('حذف', 'Delete')}
+                                      onClick={cancelEditChild}
+                                      className="px-2.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold text-xs transition-all flex items-center gap-1 shrink-0 active:scale-95 cursor-pointer"
+                                      title={t('إلغاء', 'Cancel')}
                                     >
-                                      <span className="material-symbols-outlined text-sm">delete</span>
+                                      <span className="material-symbols-outlined text-sm">close</span>
                                     </button>
                                   </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-slate-500 text-[11px] text-center py-4 border border-dashed border-white/10 rounded-xl">
-                      {t('لم يتم إضافة أي أبناء بعد. استخدم النموذج أعلاه لإضافة بيانات الأطفال.', 'No children added yet. Use the form above to add children data.')}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 7: Trainings & Administrative Record */}
-            {activeTab === 7 && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 border-b border-white/10 pb-2">
-                  <span className="material-symbols-outlined text-blue-400">history_edu</span>
-                  <h3 className="text-sm font-bold text-white">{t('التبويب 7: التدريبات والسجل الإداري وحالة الموظف', 'Tab 7: Trainings & Administrative Record')}</h3>
-                </div>
-
-                {/* Status Changes Section */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <span className="material-symbols-outlined text-teal-400">published_with_changes</span>
-                      {t('تغييرات الحالة الوظيفية', 'Job Status Changes')}
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const newChange = {
-                          id: Date.now(),
-                          new_position: newStatusChange.new_position,
-                          start_date: newStatusChange.start_date,
-                          end_date: newStatusChange.end_date
-                        };
-                        setStatusChanges([...statusChanges, newChange]);
-                        // Immediately update positionStartDate
-                        if (newStatusChange.start_date) {
-                          setPositionStartDate(newStatusChange.start_date);
-                        }
-                        setNewStatusChange({ new_position: '', start_date: '', end_date: '' });
-                      }}
-                      className="px-3 py-1.5 bg-teal-600 text-white shadow-md rounded-lg text-xs font-bold hover:bg-teal-600/30 flex items-center gap-1"
-                    >
-                      <span className="material-symbols-outlined text-sm">add</span>
-                      {t('إضافة تغيير', 'Add Change')}
-                    </button>
-                  </div>
-
-                  {/* Add New Status Change Form */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/5 p-3 rounded-lg">
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('المسمى الوظيفي الجديد', 'New Job Title')}</label>
-                      <input
-                        type="text"
-                        value={newStatusChange.new_position}
-                        onChange={e => setNewStatusChange({ ...newStatusChange, new_position: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
-                        placeholder={t('المسمى الجديد', 'New title')}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('تاريخ البدء', 'Start Date')}</label>
-                      <input
-                        type="date"
-                        value={newStatusChange.start_date}
-                        onChange={e => setNewStatusChange({ ...newStatusChange, start_date: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('تاريخ الانتهاء', 'End Date')}</label>
-                      <input
-                        type="date"
-                        value={newStatusChange.end_date}
-                        onChange={e => setNewStatusChange({ ...newStatusChange, end_date: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Status Changes List */}
-                  {statusChanges.length > 0 && (
-                    <div className="space-y-2">
-                      {statusChanges.map((change, index) => (
-                        <div key={change.id} className="flex items-center justify-between bg-white/5 border border-white/10 p-3 rounded-lg">
-                          <div className="flex-1 grid grid-cols-3 gap-3">
-                            <div>
-                              <span className="text-xs text-slate-400">{t('المسمى:', 'Title:')}</span>
-                              <p className="text-sm text-white">{change.new_position}</p>
-                            </div>
-                            <div>
-                              <span className="text-xs text-slate-400">{t('البدء:', 'Start:')}</span>
-                              <p className="text-sm text-white">{change.start_date}</p>
-                            </div>
-                            <div>
-                              <span className="text-xs text-slate-400">{t('الانتهاء:', 'End:')}</span>
-                              <p className="text-sm text-white">{change.end_date || '-'}</p>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={handleSaveChild}
+                                    className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition-all flex items-center gap-1.5 shrink-0 shadow-md shadow-teal-600/20 active:scale-95 cursor-pointer"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">add_circle</span>
+                                    <span>{t('إضافة طفل', 'Add Child')}</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setStatusChanges(statusChanges.filter(c => c.id !== change.id))}
-                            className="text-rose-400 hover:text-rose-300 ml-3"
-                          >
-                            <span className="material-symbols-outlined text-sm">delete</span>
-                          </button>
+
+                          {/* Children list table */}
+                          {childrenList.length > 0 ? (
+                            <div className="rounded-xl border border-white/10 overflow-hidden">
+                              <table className="w-full text-xs">
+                                <thead>
+                                  <tr className="bg-white/5 text-slate-400">
+                                    <th className="w-10 px-3 py-2 text-start font-bold">#</th>
+                                    <th className="px-3 py-2 text-start font-bold">{t('الاسم', 'Name')}</th>
+                                    <th className="w-24 px-3 py-2 text-start font-bold">{t('النوع', 'Gender')}</th>
+                                    <th className="w-36 px-3 py-2 text-start font-bold">{t('تاريخ الميلاد', 'Date of Birth')}</th>
+                                    <th className="w-28 px-3 py-2 text-start font-bold">{t('العمر', 'Age')}</th>
+                                    <th className="w-28 px-3 py-2 text-center font-bold">{t('إجراءات', 'Actions')}</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {childrenList.map((child, idx) => {
+                                    const childAgeDisplay = child.dob ? calcAge(child.dob) : (child.age || 0);
+                                    const isBeingEdited = editingChildId === child.id;
+                                    return (
+                                      <tr key={child.id || idx} className={`border-t border-white/5 transition-colors ${isBeingEdited ? 'bg-amber-500/15' : 'hover:bg-white/3'
+                                        }`}>
+                                        <td className="px-3 py-2 text-start text-slate-500 font-mono">{idx + 1}</td>
+                                        <td className="px-3 py-2 text-start text-white font-medium">{child.name}</td>
+                                        <td className="px-3 py-2 text-start">
+                                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${child.relation === 'ولد' || child.relation === 'Son'
+                                              ? 'bg-blue-500/15 text-blue-400 border border-blue-500/20'
+                                              : 'bg-pink-500/15 text-pink-400 border border-pink-500/20'
+                                            }`}>{((child.relation === 'ولد' || child.relation === 'Son') ? t('ولد', 'Son') : t('بنت', 'Daughter'))}</span>
+                                        </td>
+                                        <td className="px-3 py-2 text-start text-slate-300 font-mono">{child.dob || '-'}</td>
+                                        <td className="px-3 py-2 text-start">
+                                          <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold font-mono text-[10px]">
+                                            {childAgeDisplay} {t('سنة', 'years')}
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-2 text-center">
+                                          <div className="flex items-center justify-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleEditChild(child)}
+                                              className="p-1 rounded-lg text-teal-400 hover:bg-teal-500/20 transition-colors cursor-pointer"
+                                              title={t('تعديل', 'Edit')}
+                                            >
+                                              <span className="material-symbols-outlined text-sm">edit</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => removeChild(child.id!)}
+                                              className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                                              title={t('حذف', 'Delete')}
+                                            >
+                                              <span className="material-symbols-outlined text-sm">delete</span>
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : (
+                            <p className="text-slate-500 text-[11px] text-center py-4 border border-dashed border-white/10 rounded-xl">
+                              {t('لم يتم إضافة أي أبناء بعد. استخدم النموذج أعلاه لإضافة بيانات الأطفال.', 'No children added yet. Use the form above to add children data.')}
+                            </p>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                      </div>
+                    )}
 
-                {/* Employee Trainings Section */}
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <span className="material-symbols-outlined text-blue-400">school</span>
-                      {t('الدورات التدريبية', 'Training Courses')}
-                    </h4>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const trainingToAdd = {
-                          id: Date.now(),
-                          course_name: newTraining.course_name,
-                          start_date: newTraining.start_date,
-                          end_date: newTraining.end_date
-                        };
-                        setEmployeeTrainings([...employeeTrainings, trainingToAdd]);
-                        setNewTraining({ course_name: '', start_date: '', end_date: '' });
-                      }}
-                      className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-sm">add</span>
-                      {t('إضافة دورة', 'Add Course')}
-                    </button>
-                  </div>
+                    {/* TAB 7: Trainings & Administrative Record */}
+                    {activeTab === 7 && (
+                      <div className="space-y-4 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+                          <span className="material-symbols-outlined text-blue-400">history_edu</span>
+                          <h3 className="text-sm font-bold text-white">{t('التبويب 7: التدريبات والسجل الإداري وحالة الموظف', 'Tab 7: Trainings & Administrative Record')}</h3>
+                        </div>
 
-                  {/* Add New Training Form */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/5 p-3 rounded-lg">
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('اسم الدورة التدريبية', 'Training Course Name')}</label>
-                      <input
-                        type="text"
-                        value={newTraining.course_name}
-                        onChange={e => setNewTraining({ ...newTraining, course_name: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
-                        placeholder={t('اسم الدورة', 'Course name')}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('تاريخ البدء', 'Start Date')}</label>
-                      <input
-                        type="date"
-                        value={newTraining.start_date}
-                        onChange={e => setNewTraining({ ...newTraining, start_date: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">{t('تاريخ الانتهاء', 'End Date')}</label>
-                      <input
-                        type="date"
-                        value={newTraining.end_date}
-                        onChange={e => setNewTraining({ ...newTraining, end_date: e.target.value })}
-                        className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
+                        {/* Status Changes Section */}
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                              <span className="material-symbols-outlined text-teal-400">published_with_changes</span>
+                              {t('تغييرات الحالة الوظيفية', 'Job Status Changes')}
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newChange = {
+                                  id: Date.now(),
+                                  new_position: newStatusChange.new_position,
+                                  start_date: newStatusChange.start_date,
+                                  end_date: newStatusChange.end_date
+                                };
+                                setStatusChanges([...statusChanges, newChange]);
+                                // Immediately update positionStartDate
+                                if (newStatusChange.start_date) {
+                                  setPositionStartDate(newStatusChange.start_date);
+                                }
+                                setNewStatusChange({ new_position: '', start_date: '', end_date: '' });
+                              }}
+                              className="px-3 py-1.5 bg-teal-600 text-white shadow-md rounded-lg text-xs font-bold hover:bg-teal-600/30 flex items-center gap-1"
+                            >
+                              <span className="material-symbols-outlined text-sm">add</span>
+                              {t('إضافة تغيير', 'Add Change')}
+                            </button>
+                          </div>
 
-                  {/* Trainings List */}
-                  {employeeTrainings.length > 0 && (
-                    <div className="space-y-2">
-                      {employeeTrainings.map((training, index) => (
-                        <div key={training.id} className="flex items-center justify-between bg-white/5 border border-white/10 p-3 rounded-lg">
-                          <div className="flex-1 grid grid-cols-3 gap-3">
+                          {/* Add New Status Change Form */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/5 p-3 rounded-lg">
                             <div>
-                              <span className="text-xs text-slate-400">{t('الدورة:', 'Course:')}</span>
-                              <p className="text-sm text-white">{training.course_name}</p>
+                              <label className="block text-xs text-slate-400 mb-1">{t('المسمى الوظيفي الجديد', 'New Job Title')}</label>
+                              <input
+                                type="text"
+                                value={newStatusChange.new_position}
+                                onChange={e => setNewStatusChange({ ...newStatusChange, new_position: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
+                                placeholder={t('المسمى الجديد', 'New title')}
+                              />
                             </div>
                             <div>
-                              <span className="text-xs text-slate-400">{t('البدء:', 'Start:')}</span>
-                              <p className="text-sm text-white">{training.start_date}</p>
+                              <label className="block text-xs text-slate-400 mb-1">{t('تاريخ البدء', 'Start Date')}</label>
+                              <input
+                                type="date"
+                                value={newStatusChange.start_date}
+                                onChange={e => setNewStatusChange({ ...newStatusChange, start_date: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
+                              />
                             </div>
                             <div>
-                              <span className="text-xs text-slate-400">{t('الانتهاء:', 'End:')}</span>
-                              <p className="text-sm text-white">{training.end_date}</p>
+                              <label className="block text-xs text-slate-400 mb-1">{t('تاريخ الانتهاء', 'End Date')}</label>
+                              <input
+                                type="date"
+                                value={newStatusChange.end_date}
+                                onChange={e => setNewStatusChange({ ...newStatusChange, end_date: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500"
+                              />
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setEmployeeTrainings(employeeTrainings.filter(t => t.id !== training.id))}
-                            className="text-rose-400 hover:text-rose-300 ml-3"
-                          >
-                            <span className="material-symbols-outlined text-sm">delete</span>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </form>
-      </div>
-          </div>
-        </div>
 
-        {/* TABBED NAVIGATION BAR DIRECTLY UNDER THE WINDOW AND OUTSIDE OF THE CONTAINER */}
-        <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl border ${
-          isDark ? 'bg-[#06080d] border-white/10 shadow-lg' : 'bg-white border-slate-300 shadow-sm'
-        } overflow-x-auto no-scrollbar [direction:ltr]`}>
-          {TAB_ITEMS.map(tab => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap hover:scale-[1.02] active:scale-98 ${
-                  isActive
-                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
-                    : isDark
-                    ? 'text-slate-400 hover:text-white hover:bg-white/10'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                <span className="material-symbols-outlined text-sm">{tab.icon}</span>
-                <span>{tab.title}</span>
-              </button>
-            );
-          })}
+                          {/* Status Changes List */}
+                          {statusChanges.length > 0 && (
+                            <div className="space-y-2">
+                              {statusChanges.map((change, index) => (
+                                <div key={change.id} className="flex items-center justify-between bg-white/5 border border-white/10 p-3 rounded-lg">
+                                  <div className="flex-1 grid grid-cols-3 gap-3">
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('المسمى:', 'Title:')}</span>
+                                      <p className="text-sm text-white">{change.new_position}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('البدء:', 'Start:')}</span>
+                                      <p className="text-sm text-white">{change.start_date}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('الانتهاء:', 'End:')}</span>
+                                      <p className="text-sm text-white">{change.end_date || '-'}</p>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setStatusChanges(statusChanges.filter(c => c.id !== change.id))}
+                                    className="text-rose-400 hover:text-rose-300 ml-3"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">delete</span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Employee Trainings Section */}
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                              <span className="material-symbols-outlined text-blue-400">school</span>
+                              {t('الدورات التدريبية', 'Training Courses')}
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const trainingToAdd = {
+                                  id: Date.now(),
+                                  course_name: newTraining.course_name,
+                                  start_date: newTraining.start_date,
+                                  end_date: newTraining.end_date
+                                };
+                                setEmployeeTrainings([...employeeTrainings, trainingToAdd]);
+                                setNewTraining({ course_name: '', start_date: '', end_date: '' });
+                              }}
+                              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-sm">add</span>
+                              {t('إضافة دورة', 'Add Course')}
+                            </button>
+                          </div>
+
+                          {/* Add New Training Form */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/5 p-3 rounded-lg">
+                            <div>
+                              <label className="block text-xs text-slate-400 mb-1">{t('اسم الدورة التدريبية', 'Training Course Name')}</label>
+                              <input
+                                type="text"
+                                value={newTraining.course_name}
+                                onChange={e => setNewTraining({ ...newTraining, course_name: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                                placeholder={t('اسم الدورة', 'Course name')}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-400 mb-1">{t('تاريخ البدء', 'Start Date')}</label>
+                              <input
+                                type="date"
+                                value={newTraining.start_date}
+                                onChange={e => setNewTraining({ ...newTraining, start_date: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-400 mb-1">{t('تاريخ الانتهاء', 'End Date')}</label>
+                              <input
+                                type="date"
+                                value={newTraining.end_date}
+                                onChange={e => setNewTraining({ ...newTraining, end_date: e.target.value })}
+                                className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Trainings List */}
+                          {employeeTrainings.length > 0 && (
+                            <div className="space-y-2">
+                              {employeeTrainings.map((training, index) => (
+                                <div key={training.id} className="flex items-center justify-between bg-white/5 border border-white/10 p-3 rounded-lg">
+                                  <div className="flex-1 grid grid-cols-3 gap-3">
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('الدورة:', 'Course:')}</span>
+                                      <p className="text-sm text-white">{training.course_name}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('البدء:', 'Start:')}</span>
+                                      <p className="text-sm text-white">{training.start_date}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-slate-400">{t('الانتهاء:', 'End:')}</span>
+                                      <p className="text-sm text-white">{training.end_date}</p>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEmployeeTrainings(employeeTrainings.filter(t => t.id !== training.id))}
+                                    className="text-rose-400 hover:text-rose-300 ml-3"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">delete</span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          {/* TABBED NAVIGATION BAR DIRECTLY UNDER THE WINDOW AND OUTSIDE OF THE CONTAINER */}
+          <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl border ${isDark ? 'bg-[#06080d] border-white/10 shadow-lg' : 'bg-white border-slate-300 shadow-sm'
+            } overflow-x-auto no-scrollbar [direction:ltr]`}>
+            {TAB_ITEMS.map(tab => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap hover:scale-[1.02] active:scale-98 ${isActive
+                      ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                      : isDark
+                        ? 'text-slate-400 hover:text-white hover:bg-white/10'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                >
+                  <span className="material-symbols-outlined text-sm">{tab.icon}</span>
+                  <span>{tab.title}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
-    )}
+      )}
 
       {/* Employee Full 7-Tabs Profile View (HR Employees Profiles) */}
       {activeModuleId === 'emp-profile' && (
@@ -5102,11 +5110,10 @@ export const Category3EmployeeView: React.FC = () => {
                             onClick={() => {
                               handleSelectProfileEmployee(emp);
                             }}
-                            className={`w-full ${language === 'ar' ? 'text-right' : 'text-left'} p-2.5 flex items-center justify-between transition-colors group cursor-pointer ${
-                              isHighlighted
+                            className={`w-full ${language === 'ar' ? 'text-right' : 'text-left'} p-2.5 flex items-center justify-between transition-colors group cursor-pointer ${isHighlighted
                                 ? (isDark ? 'bg-teal-600/30 text-white' : 'bg-teal-50 text-teal-900 font-bold')
                                 : profileColors.dropdownHover
-                            } ${isCurrent ? (isDark ? 'border-r-4 border-r-teal-400' : 'border-r-4 border-r-teal-600') : ''}`}
+                              } ${isCurrent ? (isDark ? 'border-r-4 border-r-teal-400' : 'border-r-4 border-r-teal-600') : ''}`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className={`w-8 h-8 rounded-full ${profileColors.badgeBg} ${profileColors.badgeText} font-black text-xs flex items-center justify-center overflow-hidden shrink-0`}>
@@ -5126,9 +5133,8 @@ export const Category3EmployeeView: React.FC = () => {
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0 ms-2">
-                              <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                                isDark ? 'text-blue-400 bg-teal-600/20 border-teal-500/30' : 'text-white bg-teal-600 border-teal-700'
-                              }`}>
+                              <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${isDark ? 'text-blue-400 bg-teal-600/20 border-teal-500/30' : 'text-white bg-teal-600 border-teal-700'
+                                }`}>
                                 {emp.employeeId || emp.badgeNo || 'EMP'}
                               </span>
                               {isCurrent && (
@@ -5157,8 +5163,8 @@ export const Category3EmployeeView: React.FC = () => {
                     const found = activeEmployees.find(emp => {
                       const tVal = String(val).toLowerCase().trim();
                       return String(emp.id).toLowerCase().trim() === tVal ||
-                             (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === tVal) ||
-                             (emp.employee_id && String(emp.employee_id).toLowerCase().trim() === tVal);
+                        (emp.employeeId && String(emp.employeeId).toLowerCase().trim() === tVal) ||
+                        (emp.employee_id && String(emp.employee_id).toLowerCase().trim() === tVal);
                     });
                     if (found) {
                       handleSelectProfileEmployee(found);
@@ -5179,20 +5185,19 @@ export const Category3EmployeeView: React.FC = () => {
               </div>
 
               {/* Total / Filtered Employees Count Badge */}
-              <span className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-xl border shrink-0 whitespace-nowrap transition-colors ${
-                (profileSearchQuery || '').trim()
+              <span className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-xl border shrink-0 whitespace-nowrap transition-colors ${(profileSearchQuery || '').trim()
                   ? (matchingProfileEmployees.length > 0
-                      ? (isDark ? 'text-teal-300 bg-teal-500/10 border-teal-500/30' : 'text-teal-700 bg-teal-50 border-teal-200')
-                      : (isDark ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : 'text-rose-600 bg-rose-50 border-rose-200'))
+                    ? (isDark ? 'text-teal-300 bg-teal-500/10 border-teal-500/30' : 'text-teal-700 bg-teal-50 border-teal-200')
+                    : (isDark ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : 'text-rose-600 bg-rose-50 border-rose-200'))
                   : `${profileColors.textSecondary} ${isDark ? 'bg-white/5' : 'bg-slate-100'} ${profileColors.border}`
-              }`}>
+                }`}>
                 {(profileSearchQuery || '').trim()
                   ? (language === 'ar'
-                      ? `النتائج: ${matchingProfileEmployees.length} من ${activeEmployees.length}`
-                      : `Results: ${matchingProfileEmployees.length} of ${activeEmployees.length}`)
+                    ? `النتائج: ${matchingProfileEmployees.length} من ${activeEmployees.length}`
+                    : `Results: ${matchingProfileEmployees.length} of ${activeEmployees.length}`)
                   : (language === 'ar'
-                      ? `إجمالي الموظفين: ${activeEmployees.length}`
-                      : `Total Employees: ${activeEmployees.length}`)}
+                    ? `إجمالي الموظفين: ${activeEmployees.length}`
+                    : `Total Employees: ${activeEmployees.length}`)}
               </span>
             </div>
           </div>
@@ -5234,9 +5239,8 @@ export const Category3EmployeeView: React.FC = () => {
                       </div>
 
                       {/* Status Indicator Badge (Bottom Right Corner) */}
-                      <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 ${isDark ? 'border-[#1a1f2e]' : 'border-white'} z-10 ${
-                        selectedEmployee.status === 'Active' ? 'bg-emerald-500 shadow-md shadow-emerald-500/40' : 'bg-amber-500'
-                      }`} title={selectedEmployee.status} />
+                      <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 ${isDark ? 'border-[#1a1f2e]' : 'border-white'} z-10 ${selectedEmployee.status === 'Active' ? 'bg-emerald-500 shadow-md shadow-emerald-500/40' : 'bg-amber-500'
+                        }`} title={selectedEmployee.status} />
 
                       {/* EDIT PHOTO / PROFILE OVERLAY ICON BUTTON */}
                       {canWrite() && (
@@ -5244,7 +5248,7 @@ export const Category3EmployeeView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             const tId = selectedEmployee.id || selectedEmployee.employeeId || selectedEmployee.employee_id;
-                            try { sessionStorage.setItem('vitas_editing_emp_id', String(tId)); } catch (err) {}
+                            try { sessionStorage.setItem('vitas_editing_emp_id', String(tId)); } catch (err) { }
                             handleLoadEmployeeData(selectedEmployee);
                             setActiveModuleId('emp-edit');
                             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5357,7 +5361,7 @@ export const Category3EmployeeView: React.FC = () => {
                           type="button"
                           onClick={() => {
                             const tId = selectedEmployee.id || selectedEmployee.employeeId || selectedEmployee.employee_id;
-                            try { sessionStorage.setItem('vitas_editing_emp_id', String(tId)); } catch (err) {}
+                            try { sessionStorage.setItem('vitas_editing_emp_id', String(tId)); } catch (err) { }
                             handleLoadEmployeeData(selectedEmployee);
                             setActiveModuleId('emp-edit');
                             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5375,9 +5379,8 @@ export const Category3EmployeeView: React.FC = () => {
                   {/* RIGHT PANE: Tab Content Panels on Top + Tab Navigation Bar at the Bottom */}
                   <div className={`flex-1 min-w-0 w-full space-y-2.5 ${language === 'ar' ? '[direction:rtl]' : '[direction:ltr]'}`}>
                     {/* TAB CONTENT PANELS ("النوافذ التابعة لكل تاب") */}
-                    <div className={`p-3 sm:p-3.5 rounded-xl border ${
-                      isDark ? 'bg-[#06080d]/80 border-white/10' : 'bg-white border-slate-200 shadow-xs'
-                    } space-y-2.5 text-xs ${profileColors.text} min-h-[335px] max-h-[335px] overflow-y-auto profile-scrollbar`}>
+                    <div className={`p-3 sm:p-3.5 rounded-xl border ${isDark ? 'bg-[#06080d]/80 border-white/10' : 'bg-white border-slate-200 shadow-xs'
+                      } space-y-2.5 text-xs ${profileColors.text} min-h-[335px] max-h-[335px] overflow-y-auto profile-scrollbar`}>
                       {/* 1. OVERVIEW TAB */}
                       {profileViewTab === 'overview' && (
                         <div className="space-y-2.5 animate-in fade-in duration-200">
@@ -5604,16 +5607,16 @@ export const Category3EmployeeView: React.FC = () => {
                                 </p>
                                 <p className={`${profileColors.textSecondary}`}>
                                   {t('مخصص الزوجية:', 'Spouse Allowance:')} <span className="text-emerald-500 font-mono font-bold">{(() => {
-                                     const mStat = String(selectedEmployee.maritalStatus || selectedEmployee.marital_status || '').toLowerCase().trim();
-                                     const isMarriedEmp = mStat === 'متأهل' || mStat === 'متزوج' || mStat === 'married';
-                                     const spouseWorksHereEmp = selectedEmployee.spouseEmployedHere === true || String(selectedEmployee.spouse_employed_here) === '1';
-                                     if (!isMarriedEmp || spouseWorksHereEmp) return `0 ${t('د.ع', 'IQD')}`;
-                                     const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
-                                     const rawS = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '50000');
-                                     const sCurr = appSettings['marriage_allowance_currency'] || 'IQD';
-                                     const policyAmt = sCurr === 'USD' ? Math.round(rawS * fxRate) : rawS;
-                                     return `${policyAmt.toLocaleString('en-US')} ${t('د.ع', 'IQD')}`;
-                                   })()}</span>
+                                    const mStat = String(selectedEmployee.maritalStatus || selectedEmployee.marital_status || '').toLowerCase().trim();
+                                    const isMarriedEmp = mStat === 'متأهل' || mStat === 'متزوج' || mStat === 'married';
+                                    const spouseWorksHereEmp = selectedEmployee.spouseEmployedHere === true || String(selectedEmployee.spouse_employed_here) === '1';
+                                    if (!isMarriedEmp || spouseWorksHereEmp) return `0 ${t('د.ع', 'IQD')}`;
+                                    const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
+                                    const rawS = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '50000');
+                                    const sCurr = appSettings['marriage_allowance_currency'] || 'IQD';
+                                    const policyAmt = sCurr === 'USD' ? Math.round(rawS * fxRate) : rawS;
+                                    return `${policyAmt.toLocaleString('en-US')} ${t('د.ع', 'IQD')}`;
+                                  })()}</span>
                                 </p>
                                 <p className={`${profileColors.textSecondary}`}>
                                   {t('اسم الزوج / الزوجة:', 'Spouse Name:')} <span className={`${isDark ? 'text-white' : 'text-slate-900'} font-bold`}>{selectedEmployee.spouseName && selectedEmployee.spouseName !== 'N/A' ? selectedEmployee.spouseName : '-'}</span>
@@ -5651,11 +5654,10 @@ export const Category3EmployeeView: React.FC = () => {
                                           <tr key={idx} className={`border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
                                             <td className={`px-2.5 py-1 ${isDark ? 'text-white' : 'text-slate-900'} font-medium`}>{child.name && child.name !== 'N/A' ? child.name : '-'}</td>
                                             <td className="px-2.5 py-1">
-                                              <span className={`px-2 py-0.5 rounded-full font-bold ${
-                                                child.relation === 'ولد' || child.relation === 'Son'
+                                              <span className={`px-2 py-0.5 rounded-full font-bold ${child.relation === 'ولد' || child.relation === 'Son'
                                                   ? isDark ? 'bg-teal-600/20 text-blue-400' : 'bg-blue-100 text-blue-700'
                                                   : isDark ? 'bg-pink-600/20 text-pink-400' : 'bg-pink-100 text-pink-700'
-                                              }`}>{child.relation && child.relation !== 'N/A' ? child.relation : '-'}</span>
+                                                }`}>{child.relation && child.relation !== 'N/A' ? child.relation : '-'}</span>
                                             </td>
                                             <td className={`px-2.5 py-1 ${profileColors.textSecondary} font-mono`}>{child.dob && child.dob !== 'N/A' ? child.dob : '-'}</td>
                                             <td className="px-2.5 py-1">
@@ -5721,9 +5723,8 @@ export const Category3EmployeeView: React.FC = () => {
               </div>
 
               {/* TABBED NAVIGATION BAR DIRECTLY UNDER THE WINDOW AND OUTSIDE OF THE CONTAINER */}
-              <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl border ${
-                isDark ? 'bg-[#06080d] border-white/10 shadow-lg' : 'bg-white border-slate-300 shadow-sm'
-              } overflow-x-auto no-scrollbar [direction:ltr]`}>
+              <div className={`flex items-center gap-1.5 p-1.5 rounded-2xl border ${isDark ? 'bg-[#06080d] border-white/10 shadow-lg' : 'bg-white border-slate-300 shadow-sm'
+                } overflow-x-auto no-scrollbar [direction:ltr]`}>
                 {[
                   { id: 'overview', label: t('نظرة عامة', 'Overview'), icon: 'grid_view' },
                   { id: 'personal', label: t('المعلومات الشخصية', 'Personal'), icon: 'person' },
@@ -5742,19 +5743,18 @@ export const Category3EmployeeView: React.FC = () => {
                       key={tab.id}
                       type="button"
                       onClick={() => setProfileViewTab(tab.id as any)}
-                      className={`px-2.5 py-1 rounded-xl text-[11px] xl:text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap hover:scale-[1.02] active:scale-98 ${
-                        isActive
+                      className={`px-2.5 py-1 rounded-xl text-[11px] xl:text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap hover:scale-[1.02] active:scale-98 ${isActive
                           ? tab.id === 'status-change'
                             ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                             : tab.id === 'trainings'
-                            ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
-                            : tab.id === 'warnings'
-                            ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                            : 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                              ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                              : tab.id === 'warnings'
+                                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
+                                : 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
                           : isDark
-                          ? 'text-slate-400 hover:text-white hover:bg-white/10'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                            ? 'text-slate-400 hover:text-white hover:bg-white/10'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       <span className="material-symbols-outlined text-sm">{tab.icon}</span>
                       <span>{tab.label}</span>
@@ -5769,14 +5769,12 @@ export const Category3EmployeeView: React.FC = () => {
 
       {/* Branches & Company Profiles */}
       {activeModuleId === 'emp-branches' && (
-        <div className={`p-6 rounded-3xl border shadow-xl space-y-4 ${
-          isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-[#f8fafc] border-slate-300 text-slate-900'
-        }`}>
+        <div className={`p-6 rounded-3xl border shadow-xl space-y-4 ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-[#f8fafc] border-slate-300 text-slate-900'
+          }`}>
           {/* Search & Actions Bar on ONE row */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className={`relative flex-1 min-w-0 flex items-center rounded-2xl border transition-all ${
-              theme === 'dark' ? 'bg-[#06080d] border-white/10 focus-within:border-teal-500/50' : 'bg-white border-slate-300 focus-within:border-teal-500'
-            }`}>
+            <div className={`relative flex-1 min-w-0 flex items-center rounded-2xl border transition-all ${theme === 'dark' ? 'bg-[#06080d] border-white/10 focus-within:border-teal-500/50' : 'bg-white border-slate-300 focus-within:border-teal-500'
+              }`}>
               <span className={`material-symbols-outlined text-xl pl-3 pr-2 select-none ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
                 search
               </span>
@@ -5785,9 +5783,8 @@ export const Category3EmployeeView: React.FC = () => {
                 value={branchSearchQuery}
                 onChange={(e) => setBranchSearchQuery(e.target.value)}
                 placeholder={t('البحث في الفروع والمكاتب... (الاسم، المدينة، العنوان، الهاتف)', 'Search branches... (Name, City, Address, Phone)')}
-                className={`w-full bg-transparent py-2.5 px-1 text-xs focus:outline-none ${
-                  theme === 'dark' ? 'text-white placeholder-slate-500' : 'text-slate-900 placeholder-slate-600'
-                }`}
+                className={`w-full bg-transparent py-2.5 px-1 text-xs focus:outline-none ${theme === 'dark' ? 'text-white placeholder-slate-500' : 'text-slate-900 placeholder-slate-600'
+                  }`}
               />
               {branchSearchQuery && (
                 <button
@@ -5820,26 +5817,23 @@ export const Category3EmployeeView: React.FC = () => {
                 location_city
               </span>
               <span>{t('فروع ومراكز مؤسسة فيتاس العراق', 'VITAS Iraq Branches & Locations')}</span>
-              <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${
-                theme === 'dark' ? 'bg-[#06080d] text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-200'
-              }`}>
+              <span className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${theme === 'dark' ? 'bg-[#06080d] text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-200'
+                }`}>
                 {filteredBranches.length} / {branchLocations.length}
               </span>
             </div>
 
             <div className="flex items-center gap-3">
               {/* View Switcher: Table Rows (Raw) / Record Strips / Cards */}
-              <div className={`flex items-center p-0.5 rounded-xl border ${
-                theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
-              }`}>
+              <div className={`flex items-center p-0.5 rounded-xl border ${theme === 'dark' ? 'bg-[#06080d] border-white/10' : 'bg-[#e2e8f0] border-slate-300'
+                }`}>
                 <button
                   type="button"
                   onClick={() => setBranchesViewMode('table')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    branchesViewMode === 'table'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${branchesViewMode === 'table'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض جدول السجلات (Row)', 'Table Rows View')}
                 >
                   <span className="material-symbols-outlined text-base">table_rows</span>
@@ -5849,11 +5843,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBranchesViewMode('rows')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    branchesViewMode === 'rows'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${branchesViewMode === 'rows'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض شرائط السجلات الأفقية', 'Horizontal Record Strips')}
                 >
                   <span className="material-symbols-outlined text-base">view_agenda</span>
@@ -5863,11 +5856,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBranchesViewMode('cards')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                    branchesViewMode === 'cards'
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${branchesViewMode === 'cards'
                       ? (theme === 'dark' ? 'bg-teal-600 text-white shadow-xs' : 'bg-white text-teal-800 shadow-xs')
                       : (theme === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')
-                  }`}
+                    }`}
                   title={t('عرض البطاقات', 'Cards Grid View')}
                 >
                   <span className="material-symbols-outlined text-base">grid_view</span>
@@ -5887,17 +5879,15 @@ export const Category3EmployeeView: React.FC = () => {
             />
           ) : branchesViewMode === 'table' ? (
             /* VIEW 1: TABLE ROWS (RAW) - PRIMARY VIEW */
-            <div className={`overflow-x-auto rounded-2xl border transition-all ${
-              theme === 'dark'
+            <div className={`overflow-x-auto rounded-2xl border transition-all ${theme === 'dark'
                 ? 'bg-[#0a0c10] border-white/10 shadow-xl'
                 : 'bg-[#eef2f6] border-slate-300 shadow-xs'
-            }`}>
+              }`}>
               <table className={`w-full text-xs ${language === 'en' ? 'text-left' : 'text-right'} border-collapse`}>
-                <thead className={`border-b select-none app-table-header ${
-                  theme === 'dark'
+                <thead className={`border-b select-none app-table-header ${theme === 'dark'
                     ? 'bg-[#06080d] text-slate-300 border-white/10'
                     : 'bg-[#94a3b8] text-slate-950 border-slate-500 font-bold'
-                }`}>
+                  }`}>
                   <tr>
                     <th className="py-3 px-3 text-center w-12 font-bold">#</th>
                     <th className="py-3 px-4 font-bold">{t('اسم المكتب (عربي / إنكليزي)', 'Office Name (AR / EN)')}</th>
@@ -5918,20 +5908,18 @@ export const Category3EmployeeView: React.FC = () => {
                     return (
                       <tr
                         key={branch.id}
-                        className={`transition-colors duration-150 ${
-                          theme === 'dark'
+                        className={`transition-colors duration-150 ${theme === 'dark'
                             ? 'hover:bg-white/[0.04] text-slate-200'
                             : 'hover:bg-slate-200/50 text-slate-900 bg-white/70'
-                        }`}
+                          }`}
                       >
                         <td className="py-3 px-3 text-center font-mono font-bold text-slate-500 text-[11px]">
                           {idx + 1}
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              theme === 'dark' ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-100 text-teal-700 border border-teal-200'
-                            }`}>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${theme === 'dark' ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-100 text-teal-700 border border-teal-200'
+                              }`}>
                               <span className="material-symbols-outlined text-base">pin_drop</span>
                             </div>
                             <div className="min-w-0">
@@ -5981,21 +5969,19 @@ export const Category3EmployeeView: React.FC = () => {
                           </div>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-xs font-bold ${
-                            assignedCount > 0
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-xs font-bold ${assignedCount > 0
                               ? (theme === 'dark' ? 'bg-teal-500/15 text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-300')
                               : (theme === 'dark' ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600')
-                          }`}>
+                            }`}>
                             <span className="material-symbols-outlined text-[13px]">group</span>
                             <span>{assignedCount}</span>
                           </span>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                            branch.status === 'Inactive' || branch.status === 'غير نشط'
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${branch.status === 'Inactive' || branch.status === 'غير نشط'
                               ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
                               : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                          }`}>
+                            }`}>
                             {branch.status || 'Active'}
                           </span>
                         </td>
@@ -6014,11 +6000,10 @@ export const Category3EmployeeView: React.FC = () => {
                                 type="button"
                                 onClick={() => handleDeleteBranchClick(branch)}
                                 disabled={assignedCount > 0}
-                                className={`p-1.5 rounded-lg shadow-sm border transition-all flex items-center justify-center ${
-                                  assignedCount > 0
+                                className={`p-1.5 rounded-lg shadow-sm border transition-all flex items-center justify-center ${assignedCount > 0
                                     ? 'bg-slate-200 dark:bg-slate-800/50 text-slate-400 border-slate-300 dark:border-slate-700/40 opacity-45 cursor-not-allowed'
                                     : 'bg-slate-800 hover:bg-slate-700 text-rose-400 hover:text-rose-300 border-slate-700/60 hover:scale-110 active:scale-95 cursor-pointer'
-                                }`}
+                                  }`}
                                 title={
                                   assignedCount > 0
                                     ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
@@ -6046,16 +6031,14 @@ export const Category3EmployeeView: React.FC = () => {
                 return (
                   <div
                     key={branch.id}
-                    className={`p-3.5 rounded-2xl border transition-all duration-200 flex flex-wrap items-center justify-between gap-3 ${
-                      theme === 'dark'
+                    className={`p-3.5 rounded-2xl border transition-all duration-200 flex flex-wrap items-center justify-between gap-3 ${theme === 'dark'
                         ? 'bg-[#0a0c10] border-white/10 hover:border-teal-500/30'
                         : 'bg-white border-slate-300 shadow-xs hover:border-teal-500/40 hover:shadow-md'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-3 min-w-[240px]">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        theme === 'dark' ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-100 text-teal-700 border border-teal-200'
-                      }`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${theme === 'dark' ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20' : 'bg-teal-100 text-teal-700 border border-teal-200'
+                        }`}>
                         <span className="material-symbols-outlined text-xl">pin_drop</span>
                       </div>
                       <div>
@@ -6089,11 +6072,10 @@ export const Category3EmployeeView: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono text-xs font-bold ${
-                          assignedCount > 0
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono text-xs font-bold ${assignedCount > 0
                             ? (theme === 'dark' ? 'bg-teal-500/15 text-teal-400 border border-teal-500/30' : 'bg-teal-50 text-teal-800 border border-teal-300')
                             : (theme === 'dark' ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600')
-                        }`}>
+                          }`}>
                           <span className="material-symbols-outlined text-sm">group</span>
                           <span>{assignedCount} {t('موظف', 'Employees')}</span>
                         </span>
@@ -6114,11 +6096,10 @@ export const Category3EmployeeView: React.FC = () => {
                           type="button"
                           onClick={() => handleDeleteBranchClick(branch)}
                           disabled={assignedCount > 0}
-                          className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${
-                            assignedCount > 0
+                          className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${assignedCount > 0
                               ? 'text-slate-400 opacity-40 cursor-not-allowed'
                               : 'text-red-500 hover:text-red-400 hover:scale-125 active:scale-95 cursor-pointer'
-                          }`}
+                            }`}
                           title={
                             assignedCount > 0
                               ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
@@ -6142,11 +6123,10 @@ export const Category3EmployeeView: React.FC = () => {
                 return (
                   <div
                     key={branch.id}
-                    className={`p-4 rounded-2xl border space-y-2.5 transition-all ${
-                      isDark
+                    className={`p-4 rounded-2xl border space-y-2.5 transition-all ${isDark
                         ? 'bg-[#0a0c10] border-white/10 hover:border-teal-500/30'
                         : 'bg-white border-slate-200 shadow-xs hover:border-teal-500/40 hover:shadow-md'
-                    }`}
+                      }`}
                     style={{ color: isDark ? '#ffffff' : '#000000' }}
                   >
                     <div className="flex items-center justify-between">
@@ -6170,11 +6150,10 @@ export const Category3EmployeeView: React.FC = () => {
                             type="button"
                             onClick={() => handleDeleteBranchClick(branch)}
                             disabled={assignedCount > 0}
-                            className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${
-                              assignedCount > 0
+                            className={`p-1.5 bg-transparent border-0 transition-all duration-150 flex items-center justify-center ${assignedCount > 0
                                 ? 'text-slate-400 opacity-40 cursor-not-allowed'
                                 : 'text-red-500 hover:text-red-400 hover:scale-125 active:scale-95 cursor-pointer'
-                            }`}
+                              }`}
                             title={
                               assignedCount > 0
                                 ? t(`لا يمكن حذف المكتب لوجود ${assignedCount} موظفاً فيه`, `Cannot delete office: ${assignedCount} assigned employee(s)`)
@@ -6391,9 +6370,8 @@ export const Category3EmployeeView: React.FC = () => {
       {/* Save Confirmation Modal for Employee 7-Tabs Form */}
       {showSaveConfirmModal && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className={`border rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4 ${
-            isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}>
+          <div className={`border rounded-3xl shadow-2xl max-w-lg w-full p-6 space-y-4 ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}>
             {saveSuccessMessage ? (
               // Success Screen View
               <div className="text-center py-4 space-y-4">
@@ -6428,9 +6406,8 @@ export const Category3EmployeeView: React.FC = () => {
                       setShowSaveConfirmModal(false);
                       setSaveSuccessMessage(null);
                     }}
-                    className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      isDark ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                    }`}
+                    className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${isDark ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                      }`}
                   >
                     {t('البقاء في صفحة النموذج', 'Stay on Form')}
                   </button>
@@ -6456,9 +6433,8 @@ export const Category3EmployeeView: React.FC = () => {
                 </div>
 
                 {/* Summary Card */}
-                <div className={`p-3.5 rounded-2xl border space-y-2 text-xs ${
-                  isDark ? 'bg-[#0a0c10] border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
+                <div className={`p-3.5 rounded-2xl border space-y-2 text-xs ${isDark ? 'bg-[#0a0c10] border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}>
                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-1.5">
                     <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>{t('الاسم الكامل (عربي):', 'Full Name (Ar):')}</span>
                     <span className="font-bold text-teal-500">{fullName}</span>
@@ -6494,9 +6470,8 @@ export const Category3EmployeeView: React.FC = () => {
                     type="button"
                     disabled={isSavingEmployee}
                     onClick={() => setShowSaveConfirmModal(false)}
-                    className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      isDark ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                    }`}
+                    className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${isDark ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
+                      }`}
                   >
                     {t('إلغاء ومتابعة التعديل', 'Cancel & Continue Editing')}
                   </button>
@@ -6528,12 +6503,10 @@ export const Category3EmployeeView: React.FC = () => {
       {/* Branch Add/Edit Modal */}
       {showBranchModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className={`border rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 ${
-            isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}>
-            <div className={`flex items-center justify-between border-b pb-3 ${
-              isDark ? 'border-white/10' : 'border-slate-200'
+          <div className={`border rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
             }`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${isDark ? 'border-white/10' : 'border-slate-200'
+              }`}>
               <div className="flex items-center gap-3 text-teal-600 dark:text-teal-400">
                 <span className="material-symbols-outlined text-2xl">location_city</span>
                 <h3 className="text-base font-bold" style={{ color: isDark ? '#ffffff' : '#000000' }}>
@@ -6547,11 +6520,10 @@ export const Category3EmployeeView: React.FC = () => {
                   setEditingBranch(null);
                   setBranchFormData({ name: '', name_en: '', governorate_ar: '', governorate_en: '', district_ar: '', district_en: '', status: 'Active' });
                 }}
-                className={`p-2 rounded-xl border transition-all cursor-pointer ${
-                  isDark
+                className={`p-2 rounded-xl border transition-all cursor-pointer ${isDark
                     ? 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10 hover:text-white'
                     : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-black'
-                }`}
+                  }`}
               >
                 <span className="material-symbols-outlined text-sm">close</span>
               </button>
@@ -6566,11 +6538,10 @@ export const Category3EmployeeView: React.FC = () => {
                   type="text"
                   value={branchFormData.name}
                   onChange={(e) => setBranchFormData({ ...branchFormData, name: e.target.value })}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                    isDark
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                       ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                       : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                  }`}
+                    }`}
                   style={{ color: isDark ? '#ffffff' : '#000000' }}
                   placeholder={t('مثال: فرع بغداد - الكرادة', 'e.g., Baghdad Branch - Karrada')}
                   required
@@ -6585,11 +6556,10 @@ export const Category3EmployeeView: React.FC = () => {
                   type="text"
                   value={branchFormData.name_en}
                   onChange={(e) => setBranchFormData({ ...branchFormData, name_en: e.target.value })}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                    isDark
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                       ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                       : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                  }`}
+                    }`}
                   style={{ color: isDark ? '#ffffff' : '#000000' }}
                   placeholder={t('e.g., Baghdad Branch - Karrada', 'e.g., Baghdad Branch - Karrada')}
                   required
@@ -6606,11 +6576,10 @@ export const Category3EmployeeView: React.FC = () => {
                     dir="rtl"
                     value={branchFormData.governorate_ar}
                     onChange={(e) => setBranchFormData({ ...branchFormData, governorate_ar: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                      isDark
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                         ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                         : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                    }`}
+                      }`}
                     style={{ color: isDark ? '#ffffff' : '#000000' }}
                     placeholder={t('مثال: بابل', 'e.g., بابل')}
                   />
@@ -6624,11 +6593,10 @@ export const Category3EmployeeView: React.FC = () => {
                     dir="ltr"
                     value={branchFormData.governorate_en}
                     onChange={(e) => setBranchFormData({ ...branchFormData, governorate_en: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                      isDark
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                         ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                         : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                    }`}
+                      }`}
                     style={{ color: isDark ? '#ffffff' : '#000000' }}
                     placeholder="e.g., Babil"
                   />
@@ -6645,11 +6613,10 @@ export const Category3EmployeeView: React.FC = () => {
                     dir="rtl"
                     value={branchFormData.district_ar}
                     onChange={(e) => setBranchFormData({ ...branchFormData, district_ar: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                      isDark
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                         ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                         : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                    }`}
+                      }`}
                     style={{ color: isDark ? '#ffffff' : '#000000' }}
                     placeholder={t('مثال: الحلة', 'e.g., الحلة')}
                   />
@@ -6663,11 +6630,10 @@ export const Category3EmployeeView: React.FC = () => {
                     dir="ltr"
                     value={branchFormData.district_en}
                     onChange={(e) => setBranchFormData({ ...branchFormData, district_en: e.target.value })}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${
-                      isDark
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all ${isDark
                         ? 'bg-[#0a0c10] border-slate-700 text-white placeholder-slate-500 focus:border-teal-500'
                         : 'bg-white border-slate-300 text-black placeholder-slate-400 focus:border-teal-600 shadow-2xs'
-                    }`}
+                      }`}
                     style={{ color: isDark ? '#ffffff' : '#000000' }}
                     placeholder="e.g., Al-Hillah"
                   />
@@ -6681,11 +6647,10 @@ export const Category3EmployeeView: React.FC = () => {
                 <select
                   value={branchFormData.status}
                   onChange={(e) => setBranchFormData({ ...branchFormData, status: e.target.value })}
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all cursor-pointer ${
-                    isDark
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold outline-none transition-all cursor-pointer ${isDark
                       ? 'bg-[#0a0c10] border-slate-700 text-white focus:border-teal-500'
                       : 'bg-white border-slate-300 text-black focus:border-teal-600 shadow-2xs'
-                  }`}
+                    }`}
                   style={{ color: isDark ? '#ffffff' : '#000000' }}
                 >
                   <option value="Active">{t('نشط', 'Active')}</option>
@@ -6701,11 +6666,10 @@ export const Category3EmployeeView: React.FC = () => {
                     setEditingBranch(null);
                     setBranchFormData({ name: '', name_en: '', governorate_ar: '', governorate_en: '', district_ar: '', district_en: '', status: 'Active' });
                   }}
-                  className={`px-4 py-2.5 rounded-xl border font-bold text-xs cursor-pointer transition-all ${
-                    isDark
+                  className={`px-4 py-2.5 rounded-xl border font-bold text-xs cursor-pointer transition-all ${isDark
                       ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
                       : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                  }`}
+                    }`}
                 >
                   {t('إلغاء', 'Cancel')}
                 </button>
@@ -7068,9 +7032,8 @@ export const Category3EmployeeView: React.FC = () => {
       {/* Branch Delete Confirmation Modal */}
       {branchDeleteConfirm.show && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className={`border rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 ${
-            isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}>
+          <div className={`border rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4 ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}>
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <span className="material-symbols-outlined text-3xl">warning</span>
               <h3 className="text-base font-bold" style={{ color: isDark ? '#ffffff' : '#000000' }}>
@@ -7088,11 +7051,10 @@ export const Category3EmployeeView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setBranchDeleteConfirm({ show: false, id: '', name: '' })}
-                className={`px-4 py-2.5 rounded-xl border font-bold text-xs cursor-pointer transition-all ${
-                  isDark
+                className={`px-4 py-2.5 rounded-xl border font-bold text-xs cursor-pointer transition-all ${isDark
                     ? 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
                     : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                }`}
+                  }`}
               >
                 {t('إلغاء', 'Cancel')}
               </button>

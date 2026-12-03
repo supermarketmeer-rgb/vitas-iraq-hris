@@ -301,11 +301,54 @@ export function inferGovernorateFromBranchName(branchName: string): { ar: string
   if (raw.includes('كربلاء') || raw.includes('كربلا') || raw.includes('karbala')) {
     return { ar: 'كربلاء', en: 'Karbala' };
   }
-  if (raw.includes('كرادة') || raw.includes('منصور') || raw.includes('رصافة') || raw.includes('كرخ') || raw.includes('وحدة') || raw.includes('بغداد') || raw.includes('baghdad')) {
+  if (raw.includes('كرادة') || raw.includes('منصور') || raw.includes('رصافة') || raw.includes('كرخ') || raw.includes('وحدة') || raw.includes('بغداد') || raw.includes('baghdad') || raw.includes('المكتب الرئيسي') || raw.includes('main office') || raw.includes('head office') || raw.includes('wehda') || raw.includes('mansour')) {
     return { ar: 'بغداد', en: 'Baghdad' };
+  }
+  if (raw.includes('هندية') || raw.includes('هنديه') || raw.includes('hindia') || raw.includes('hindiya')) {
+    return { ar: 'كربلاء', en: 'Karbala' };
+  }
+  if (raw.includes('مدينة') || raw.includes('مدينه') || raw.includes('mudayna') || raw.includes('midaina')) {
+    return { ar: 'البصرة', en: 'Basra' };
+  }
+  if (raw.includes('هاشمية') || raw.includes('هاشميه') || raw.includes('hashmiya') || raw.includes('hashimiya')) {
+    return { ar: 'بابل', en: 'Babil' };
+  }
+  if (raw.includes('سليمانية') || raw.includes('سليمانيه') || raw.includes('sulaymaniy')) {
+    return { ar: 'السليمانية', en: 'Sulaymaniyah' };
+  }
+  if (raw.includes('أربيل') || raw.includes('اربيل') || raw.includes('erbil')) {
+    return { ar: 'أربيل', en: 'Erbil' };
   }
 
   return null;
+}
+
+/**
+ * Infer Employee Work Location from Branch/Office name using VITAS Iraq business rules:
+ * Governorate name by default, with 4 explicit office exceptions:
+ * - Mudayna (المدينة) -> المدينة
+ * - Baghdad Mansour (المنصور) -> المنصور
+ * - Baghdad Wehda (الوحدة) -> الكرادة
+ * - Babylon Hashimiya (الهاشمية) -> الهاشمية
+ */
+export function inferWorkLocationFromBranchName(branchName: string): { ar: string; en: string } | null {
+  const raw = String(branchName || '').trim().toLowerCase();
+  if (!raw) return null;
+
+  if (raw.includes('المدينة') || raw.includes('المدينه') || raw.includes('mudayna') || raw.includes('midaina')) {
+    return { ar: 'المدينة', en: 'Al-Midaina' };
+  }
+  if (raw.includes('المنصور') || raw.includes('منصور') || raw.includes('mansour')) {
+    return { ar: 'المنصور', en: 'Al-Mansour' };
+  }
+  if (raw.includes('الوحدة') || raw.includes('الوحده') || raw.includes('wehda') || raw.includes('wahda')) {
+    return { ar: 'الكرادة', en: 'Karrada' };
+  }
+  if (raw.includes('الهاشمية') || raw.includes('الهاشميه') || raw.includes('هاشمية') || raw.includes('hashmiya') || raw.includes('hashimiya')) {
+    return { ar: 'الهاشمية', en: 'Al-Hashimiyah' };
+  }
+
+  return inferGovernorateFromBranchName(branchName);
 }
 
 /**
@@ -323,13 +366,11 @@ export function formatWorkLocation(value: string | null | undefined, lang: 'ar' 
     for (const dist of gov.districts) {
       const arFull = `${gov.ar} - ${dist.ar}`;
       const enFull = `${gov.en} - ${dist.en}`;
-      if (
-        norm === arFull.toLowerCase() ||
-        norm === enFull.toLowerCase() ||
-        norm === dist.ar.toLowerCase() ||
-        norm === dist.en.toLowerCase()
-      ) {
+      if (norm === arFull.toLowerCase() || norm === enFull.toLowerCase()) {
         return lang === 'en' ? enFull : arFull;
+      }
+      if (norm === dist.ar.toLowerCase() || norm === dist.en.toLowerCase()) {
+        return lang === 'en' ? dist.en : dist.ar;
       }
     }
   }

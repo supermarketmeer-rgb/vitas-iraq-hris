@@ -21,6 +21,7 @@ import {
   calculateOvertimeCompensation,
 } from '../utils/overtimePolicy';
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
+import { getDepartmentName } from '../utils/orgDictionary';
 
 interface EmployeeAdjustment {
   absenceDays?: number;
@@ -197,7 +198,7 @@ export const Category5PayrollView: React.FC = () => {
   useEffect(() => {
     try {
       localStorage.setItem('vitas_payroll_annual_ss_baseline', JSON.stringify(annualSsBaselines));
-    } catch (e) {}
+    } catch (e) { }
   }, [annualSsBaselines]);
   const [taxBrackets, setTaxBrackets] = useState<TaxBracketConfig[]>(getDefaultTaxBrackets());
   const [traceCalculationResult, setTraceCalculationResult] = useState<FullPayrollTaxResult | null>(null);
@@ -225,19 +226,19 @@ export const Category5PayrollView: React.FC = () => {
       .then(d => {
         if (d?.active) {
           setLegalSettings(d.active);
-          try { localStorage.setItem('iraq_payroll_legal_settings', JSON.stringify(d.active)); } catch (e) {}
+          try { localStorage.setItem('iraq_payroll_legal_settings', JSON.stringify(d.active)); } catch (e) { }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     fetch('/api/tax-module/tax-brackets')
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (Array.isArray(d) && d.length > 0) {
           setTaxBrackets(d);
-          try { localStorage.setItem('iraq_tax_brackets', JSON.stringify(d)); } catch (e) {}
+          try { localStorage.setItem('iraq_tax_brackets', JSON.stringify(d)); } catch (e) { }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const handleOpenTraceModal = (row: any) => {
@@ -346,7 +347,7 @@ export const Category5PayrollView: React.FC = () => {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => { cancelled = true; };
   }, [selectedYear, selectedMonth]);
 
@@ -358,7 +359,7 @@ export const Category5PayrollView: React.FC = () => {
         if (saved) {
           setAdjustments(JSON.parse(saved));
         }
-      } catch (e) {}
+      } catch (e) { }
     };
     window.addEventListener('vitas_payroll_adjustments_updated', reloadAdjustments);
     window.addEventListener('storage', reloadAdjustments);
@@ -589,12 +590,12 @@ export const Category5PayrollView: React.FC = () => {
             const merged = Array.from(map.values());
             try {
               localStorage.setItem('vitas_payroll_salary_holds_history', JSON.stringify(merged));
-            } catch (e) {}
+            } catch (e) { }
             return merged;
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Save salary hold records to localStorage whenever updated
@@ -631,7 +632,7 @@ export const Category5PayrollView: React.FC = () => {
           localStorage.removeItem('vitas_payroll_target_period');
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     return () => {
       window.removeEventListener('vitas_navigate_payroll_period', handleNavigate);
@@ -716,26 +717,26 @@ export const Category5PayrollView: React.FC = () => {
       !isConsultantEmployee(emp) &&
       index === self.findIndex(e => String(e.id) === String(emp.id))
     );
-    
+
     // Log for debugging
     if (employees.length !== uniqueEmployees.length) {
       console.log(`Removed ${employees.length - uniqueEmployees.length} duplicate employees from payroll calculation`);
     }
-    
+
     return uniqueEmployees.map(emp => {
       // Resolve manual adjustments via emp.id, badgeNo, badge_no, employeeId
-      const adj = adjustments[emp.id] || 
-        (emp.badgeNo ? adjustments[emp.badgeNo] : undefined) || 
-        (emp.badge_no ? adjustments[emp.badge_no] : undefined) || 
-        (emp.employeeId ? adjustments[emp.employeeId] : undefined) || 
-        (emp.employee_id ? adjustments[emp.employee_id] : undefined) || 
+      const adj = adjustments[emp.id] ||
+        (emp.badgeNo ? adjustments[emp.badgeNo] : undefined) ||
+        (emp.badge_no ? adjustments[emp.badge_no] : undefined) ||
+        (emp.employeeId ? adjustments[emp.employeeId] : undefined) ||
+        (emp.employee_id ? adjustments[emp.employee_id] : undefined) ||
         {};
 
       // XAMPP Field: basic_salary
       const basic_salary = adj.basicSalary !== undefined ? adj.basicSalary : Number(emp.basicSalary ?? emp.basic_salary ?? emp.salary ?? 1250000);
       // SS/Tax exemption flag (from DB column is_ss_tax_exempt)
       const isExemptFromSsTax = Number(emp.isSsTaxExempt ?? emp.is_ss_tax_exempt ?? 0) === 1;
-      
+
       // Live biometric attendance absence (missing check-in or check-out, excluding approved leaves & supervisor corrections)
       const autoAtt = attendanceSummary[String(emp.id)] ||
         (emp.employeeId ? attendanceSummary[String(emp.employeeId)] : undefined) ||
@@ -748,41 +749,88 @@ export const Category5PayrollView: React.FC = () => {
       const absenceDeduction = adj.absenceDays !== undefined
         ? calculatedAbsence
         : (adj.absenceDeduction !== undefined ? adj.absenceDeduction : (adj.absence_deduction !== undefined ? adj.absence_deduction : calculatedAbsence));
-      
+
       // XAMPP Field: current_month_basic (Deduct absence directly from basic salary for this month)
       const current_month_basic = (adj.currentMonthBasic !== undefined && adj.absenceDays === undefined)
         ? (adj.currentMonthBasic !== undefined ? adj.currentMonthBasic : adj.current_month_basic)
         : Math.max(0, basic_salary - calculatedAbsence);
 
+      // Determine role tier shared by BOTH Child Allowance AND Certificate Allowance:
+      // Loan Officers (Loan Officer, Senior Loan Officer, SE Loan Officer, Collection/Field Loan Officers, etc.)
+      // + General Managers (Co-General Manager / مدير عام) + Authorized Manager (المدير المفوض) use the higher tier;
+      // All other employees use the "Other Employees" tier.
+      const empPos = `${emp.position || ''} ${emp.position_en || ''} ${emp.position_ar || ''} ${emp.title || ''} ${emp.jobTitle || ''} ${emp.jobTitleEn || ''} ${emp.job_title || ''} ${emp.job_title_en || ''} ${emp.job_title_ar || ''} ${emp.microfinPosition || ''} ${emp.microfin_position || ''}`.toLowerCase();
+      const isGeneralOrAuthorizedManager =
+        empPos.includes('general manager') ||
+        empPos.includes('general mangar') ||
+        empPos.includes('co-general') ||
+        empPos.includes('مدير عام') ||
+        empPos.includes('المدير العام') ||
+        empPos.includes('authorized manager') ||
+        empPos.includes('athuraty maanager') ||
+        empPos.includes('المدير المفوض') ||
+        empPos.includes('مدير مفوض');
+
+      const isLoanOfficer = ((): boolean => {
+        if (isGeneralOrAuthorizedManager) return true;
+        if (
+          empPos.includes('office manager') || empPos.includes('مدير مكتب') ||
+          empPos.includes('assistant') || empPos.includes('مساعد') ||
+          empPos.includes('coordinator') || empPos.includes('منسق') ||
+          empPos.includes('receptionist') || empPos.includes('استقبال') ||
+          empPos.includes('analyst') || empPos.includes('محلل') ||
+          empPos.includes('clerk') || empPos.includes('admin') || empPos.includes('staff')
+        ) {
+          return false;
+        }
+        return empPos.includes('loan officer') ||
+          empPos.includes('مسؤول قروض') ||
+          empPos.includes('مسؤول القروض') ||
+          empPos.includes('ضابط قروض');
+      })();
+
       // XAMPP Allowances Fields (supporting camelCase & snake_case)
       const phone_allowance = adj.phoneAllowance !== undefined ? adj.phoneAllowance : Number(emp.phoneAllowance ?? emp.phone_allowance ?? 0);
-      // Dynamic certificate allowance from graduation degree policy if not individually overridden
+      // Dynamic certificate allowance from graduation degree policy (role-tiered just like Child Allowance)
       const deg = emp.graduationDegree || emp.graduation_degree || '';
+      const certCurr = appSettings['certificate_allowance_currency'] || 'USD';
       let policyCertVal = 0;
       if (deg === 'Diplome') {
-        const raw = parseFloat(appSettings['certificate_allowance_diplome'] || '50000');
-        policyCertVal = appSettings['certificate_allowance_currency'] === 'USD' ? Math.round(raw * fxRate) : raw;
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0'));
+        policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Bachelar') {
-        const raw = parseFloat(appSettings['certificate_allowance_bachelar'] || '100000');
-        policyCertVal = appSettings['certificate_allowance_currency'] === 'USD' ? Math.round(raw * fxRate) : raw;
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9'));
+        policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Master') {
-        const raw = parseFloat(appSettings['certificate_allowance_master'] || '150000');
-        policyCertVal = appSettings['certificate_allowance_currency'] === 'USD' ? Math.round(raw * fxRate) : raw;
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14'));
+        policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       }
 
-      const cert_allowance = adj.certAllowance !== undefined 
-        ? adj.certAllowance 
-        : (emp.certificateAllowance && Number(emp.certificateAllowance) > 0 
-            ? Number(emp.certificateAllowance) 
-            : (emp.certificate_allowance && Number(emp.certificate_allowance) > 0 
-                ? Number(emp.certificate_allowance) 
-                : policyCertVal));
-      // 2. transportation: Fixed baseline + Monthly report amount (or direct cell edit override)
-      const fixedTransportation = Number(emp.transportationFixed ?? emp.transportation_fixed ?? 0);
+      // When an employee has a graduationDegree set, always use the live Policies amount (policyCertVal)
+      // so changes in Policies Settings reflect immediately in Payroll (unless manually overridden via adj.certAllowance).
+      // Fallback to stored emp.certificateAllowance only if no graduationDegree is selected.
+      const cert_allowance = adj.certAllowance !== undefined
+        ? adj.certAllowance
+        : (deg
+          ? policyCertVal
+          : Number(emp.certificateAllowance ?? emp.certificate_allowance ?? 0));
+      // 2. transportation: Fixed baseline (or Policies default transport if > 0) + Monthly report amount (or direct cell edit override)
+      const rawPolicyTrans = parseFloat(appSettings['transportation_allowance_default'] ?? '0');
+      const policyDefaultTrans = (!isNaN(rawPolicyTrans) && rawPolicyTrans > 0)
+        ? (appSettings['transportation_allowance_currency'] === 'USD' ? Math.round(rawPolicyTrans * fxRate) : rawPolicyTrans)
+        : 0;
+      const fixedTransportation = Number(emp.transportationFixed ?? emp.transportation_fixed ?? 0) || policyDefaultTrans;
       const monthlyTransportation = adj.transportation !== undefined ? Number(adj.transportation) : 0;
       const transportation = adj.transportationOverride !== undefined
         ? adj.transportationOverride
         : (fixedTransportation + monthlyTransportation);
+
+      // Policy default housing allowance (from Policies settings)
+      const rawPolicyHousing = parseFloat(appSettings['housing_allowance_default'] ?? '0');
+      const policyDefaultHousing = (!isNaN(rawPolicyHousing) && rawPolicyHousing > 0)
+        ? (appSettings['housing_allowance_currency'] === 'USD' ? Math.round(rawPolicyHousing * fxRate) : rawPolicyHousing)
+        : 0;
+      const housing_allowance = Number(emp.housingAllowance ?? emp.housing_allowance ?? 0) || policyDefaultHousing;
 
       // 3. bonus: Fixed baseline + Monthly report amount / bonusExtra (or direct cell edit override)
       const fixedBonus = Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
@@ -801,30 +849,7 @@ export const Category5PayrollView: React.FC = () => {
       const earned_leave = adj.earnedLeave !== undefined ? adj.earnedLeave : Number(emp.earnedLeave ?? emp.earned_leave ?? 0);
 
       // Family allowance calculation (spouse + children under 18) -> family_allowance
-      // Values are fetched directly from Policies settings in appSettings (or defaults)
-
-      // Determine if employee is eligible for the 5 USD child rate
-      // Per company policy: ONLY Loan Officers (Loan Officer, Senior Loan Officer, SE Loan Officer, Collection/Field Loan Officers, etc.) get 5 USD.
-      // Other employees (including Office Managers, Credit Assistants, Coordinators, Branch Staff, and all other departments) get 4 USD.
-      const empPos = `${emp.position || ''} ${emp.position_en || ''} ${emp.position_ar || ''} ${emp.title || ''} ${emp.job_title || ''} ${emp.job_title_en || ''} ${emp.job_title_ar || ''}`.toLowerCase();
-      const isLoanOfficer = ((): boolean => {
-        // Explicitly exclude non-loan-officer roles (even if in Credit department)
-        if (
-          empPos.includes('office manager') || empPos.includes('مدير مكتب') ||
-          empPos.includes('assistant') || empPos.includes('مساعد') ||
-          empPos.includes('coordinator') || empPos.includes('منسق') ||
-          empPos.includes('receptionist') || empPos.includes('استقبال') ||
-          empPos.includes('analyst') || empPos.includes('محلل') ||
-          empPos.includes('clerk') || empPos.includes('admin') || empPos.includes('staff')
-        ) {
-          return false;
-        }
-
-        return empPos.includes('loan officer') || 
-               empPos.includes('مسؤول قروض') || 
-               empPos.includes('مسؤول القروض') || 
-               empPos.includes('ضابط قروض');
-      })();
+      // Uses the same role tier (isLoanOfficer / General Manager / Authorized Manager) computed above.
 
       // Loan Officer: 5 USD default, Others: 4 USD default
       const loChildValRaw = parseFloat(appSettings['child_allowance_loan_officer_default'] || '5');
@@ -839,13 +864,14 @@ export const Category5PayrollView: React.FC = () => {
 
       const rawSpouse = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '10');
       const spouseAllowanceDefault = (appSettings['marriage_allowance_currency'] === 'USD') ? Math.round(rawSpouse * fxRate) : rawSpouse;
-      
-      const childAllowanceVal = emp.childAllowance && emp.childAllowance > 0 ? emp.childAllowance : childAllowanceDefault;
-      const spouseAllowanceVal = emp.spouseAllowance && emp.spouseAllowance > 0 ? emp.spouseAllowance : spouseAllowanceDefault;
+
+      // Always follow live Policies values for Child & Spouse Allowance so Policy changes apply automatically
+      const childAllowanceVal = childAllowanceDefault;
+      const spouseAllowanceVal = spouseAllowanceDefault;
 
       // Check if spouse works at same institution - if yes, no spouse allowance
       const spouseWorksHere = emp.spouseEmployedHere === true || emp.spouse_employed_here === true || String(emp.spouse_employed_here) === '1' || String(emp.spouseEmployedHere) === '1';
-      
+
       // Determine if employee is married
       const mStatus = String(emp.maritalStatus || emp.marital_status || '').toLowerCase().trim();
       const isExplicitlySingle = mStatus === 'single' || mStatus === 'أعزب' || mStatus === 'مطلق' || mStatus === 'divorced' || mStatus === 'أرمل' || mStatus === 'widow';
@@ -860,17 +886,17 @@ export const Category5PayrollView: React.FC = () => {
       if (isMarried && !spouseWorksHere) {
         spouseAllow = spouseAllowanceVal;
       }
-      
+
       // Parse children list from all possible sources
       let rawChildren: any[] = [];
       if (Array.isArray(emp.childrenList)) {
         rawChildren = emp.childrenList;
       } else if (typeof emp.childrenList === 'string') {
-        try { rawChildren = JSON.parse(emp.childrenList); } catch (e) {}
+        try { rawChildren = JSON.parse(emp.childrenList); } catch (e) { }
       } else if (emp.children_details) {
-        try { rawChildren = JSON.parse(emp.children_details); } catch (e) {}
+        try { rawChildren = JSON.parse(emp.children_details); } catch (e) { }
       } else if (emp.children_json) {
-        try { rawChildren = JSON.parse(emp.children_json); } catch (e) {}
+        try { rawChildren = JSON.parse(emp.children_json); } catch (e) { }
       }
 
       // Filter out illogical dummy child dates (birth year <= 1999 or ghost dates)
@@ -907,7 +933,7 @@ export const Category5PayrollView: React.FC = () => {
 
       const childCount = childrenUnder18.length;
       const childAllow = childCount * childAllowanceVal;
-      
+
       // Total Family Allowance = Spouse Allowance + (Children under 18 * Child Allowance)
       const auto_family_allowance = spouseAllow + childAllow;
       const family_allowance = adj.familyAllowance !== undefined ? adj.familyAllowance : auto_family_allowance;
@@ -925,7 +951,7 @@ export const Category5PayrollView: React.FC = () => {
       const overtime = adj.overtime !== undefined
         ? adj.overtime
         : (adj.overtimeAmount > 0 ? adj.overtimeAmount : autoOvertime);
-      
+
       // XAMPP Field: allowances_total
       const allowances_total = phone_allowance + cert_allowance + transportation + bonus + family_allowance + overtime + incentives + earned_leave;
 
@@ -976,7 +1002,7 @@ export const Category5PayrollView: React.FC = () => {
           location: empLocation,
           region: isKurdistan ? 'KURDISTAN' : 'IRAQ',
           allowances: {
-            housing: Number(emp.housingAllowance ?? emp.housing_allowance ?? 0),
+            housing: housing_allowance,
             transport: transportation,
             phone: phone_allowance,
             cert: cert_allowance,
@@ -993,12 +1019,11 @@ export const Category5PayrollView: React.FC = () => {
       const auto_social_security = isExemptFromSsTax ? 0 : combinedCalc.item_5_employee_ss_amount;
       const social_security = adj.socialSecurity !== undefined ? adj.socialSecurity : auto_social_security;
 
-      // Health and Life Insurance deduction calculation
-      // Policies setting: monthly insurance value (default: 25,000 IQD)
-      const insuranceSetting = parseFloat(appSettings['insurance_deduction_default'] || '25000');
-      const fullMonthlyInsurance = (!isNaN(insuranceSetting) && insuranceSetting > 0)
-        ? insuranceSetting
-        : 25000;
+      // Health and Life Insurance deduction calculation (live from Policies settings, supports IQD & USD)
+      const rawInsSetting = parseFloat(appSettings['insurance_deduction_default'] ?? '10700');
+      const fullMonthlyInsurance = (!isNaN(rawInsSetting) && rawInsSetting >= 0)
+        ? (appSettings['insurance_deduction_currency'] === 'USD' ? Math.round(rawInsSetting * fxRate) : rawInsSetting)
+        : 10700;
 
       // Fixed 30 days calculation regardless of the calendar month (أياً كان الشهر يحتسب دائماً 30 يوم)
       const daysInMonth = 30;
@@ -1049,8 +1074,8 @@ export const Category5PayrollView: React.FC = () => {
       const auto_insurance = isExemptFromSsTax || activeInsuredDays <= 0
         ? 0
         : (activeInsuredDays >= 30
-            ? fullMonthlyInsurance
-            : Math.round(dailyInsurance * activeInsuredDays));
+          ? fullMonthlyInsurance
+          : Math.round(dailyInsurance * activeInsuredDays));
 
       const insurance = adj.insurance !== undefined ? adj.insurance : auto_insurance;
 
@@ -1059,13 +1084,13 @@ export const Category5PayrollView: React.FC = () => {
       const auto_income_tax = isExemptFromSsTax
         ? 0
         : (!isNaN(customTaxRate) && customTaxRate > 0
-            ? Math.round(basic_salary * (customTaxRate / 100))
-            : combinedCalc.item_16_monthly_tax);
+          ? Math.round(basic_salary * (customTaxRate / 100))
+          : combinedCalc.item_16_monthly_tax);
 
       const income_tax = adj.incomeTax !== undefined ? adj.incomeTax : auto_income_tax;
 
       const deductions_calc = social_security + income_tax + insurance;
-      
+
       // XAMPP Fields: loan_payment, other_deductions (9. loan_payment, 10. other_deductions)
       const loan_payment = (adj.loanPayment !== undefined || adj.loan_payment !== undefined)
         ? (adj.loanPayment !== undefined ? adj.loanPayment : adj.loan_payment)
@@ -1073,7 +1098,7 @@ export const Category5PayrollView: React.FC = () => {
       const other_deductions = (adj.otherDeductions !== undefined || adj.other_deductions !== undefined)
         ? (adj.otherDeductions !== undefined ? adj.otherDeductions : adj.other_deductions)
         : Number(emp.otherDeductions ?? emp.other_deductions ?? 0);
-      
+
       // Total Deductions
       const total_deductions = deductions_calc + loan_payment + other_deductions;
 
@@ -1122,7 +1147,29 @@ export const Category5PayrollView: React.FC = () => {
         employee_name_en: emp.fullNameEn || emp.full_name_en || emp.fullName || emp.full_name_ar,
         position_ar: emp.jobTitle || emp.position_ar || emp.position,
         position_en: emp.jobTitleEn || emp.position_en || emp.jobTitle || emp.position,
-        department: emp.department || emp.department_ar || emp.department_en || emp.departmentName || '',
+        department: (() => {
+          const explicitEn = String(emp.departmentEn || emp.department_en || '').trim();
+          if (explicitEn && explicitEn !== '0' && explicitEn !== '-') return explicitEn;
+          const rawDept = String(emp.department || emp.department_ar || emp.departmentName || '').trim();
+          if (!rawDept) return '';
+          const translated = getDepartmentName(rawDept, 'en');
+          if (translated && translated !== rawDept) return translated;
+          const norm = rawDept.replace(/ـ/g, '').trim();
+          if (norm.includes('ائتمان') || norm.includes('الإئتمان')) return 'Credit';
+          if (norm.includes('أمن') || norm.includes('امن')) return 'Security';
+          if (norm.includes('مشتريات') || norm.includes('تسهيلات')) return 'Procurement and Facilities';
+          if (norm.includes('خزينة') || norm.includes('خزينه')) return 'Treasury';
+          if (norm.includes('حسابات') || norm.includes('حسبابات')) return 'Accounting';
+          if (norm.includes('موارد بشرية') || norm.includes('موارد بشريه')) return 'HR';
+          if (norm.includes('تدقيق')) return 'Internal Audit';
+          if (norm.includes('امتثال')) return 'Compliance';
+          if (norm.includes('تكنولوجيا') || norm.includes('معلومات')) return 'IT';
+          if (norm.includes('تسويق')) return 'Marketing';
+          if (norm.includes('علاقات عامة') || norm.includes('علاقات عامه')) return 'PR';
+          if (norm.includes('مخاطر')) return 'Risk Management';
+          if (norm.includes('قانونية') || norm.includes('قانونيه')) return 'Legal';
+          return rawDept;
+        })(),
         bank_name: emp.bankName || emp.bank_name || '',
         iban: emp.iban || '',
         original_start_date: emp.joinDate || emp.original_start_date || '2023-01-01',
@@ -1349,7 +1396,7 @@ export const Category5PayrollView: React.FC = () => {
       };
       try {
         localStorage.setItem('vitas_payroll_on_hold_overrides', JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) { }
       return updated;
     });
 
@@ -1383,7 +1430,7 @@ export const Category5PayrollView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newHoldRec)
-      }).catch(() => {});
+      }).catch(() => { });
 
       // Update in AppContext / employees state
       const empObj = employees.find(e => String(e.id) === strId);
@@ -1402,7 +1449,7 @@ export const Category5PayrollView: React.FC = () => {
           release_note: null
         };
         if (typeof updateEmployee === 'function') {
-          updateEmployee(updatedEmp as any).catch(() => {});
+          updateEmployee(updatedEmp as any).catch(() => { });
         }
       }
 
@@ -1417,7 +1464,7 @@ export const Category5PayrollView: React.FC = () => {
           on_hold_month: selectedMonth,
           release_date: null
         })
-      }).catch(() => {});
+      }).catch(() => { });
     } else {
       // 2. Releasing Salary (Resume Salary)
       const releasePayload = {
@@ -1471,7 +1518,7 @@ export const Category5PayrollView: React.FC = () => {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(releasePayload)
-      }).catch(() => {});
+      }).catch(() => { });
 
       // Update in AppContext / employees state
       const empObj = employees.find(e => String(e.id) === strId);
@@ -1486,7 +1533,7 @@ export const Category5PayrollView: React.FC = () => {
           release_note: releasePayload.release_note
         };
         if (typeof updateEmployee === 'function') {
-          updateEmployee(updatedEmp as any).catch(() => {});
+          updateEmployee(updatedEmp as any).catch(() => { });
         }
       }
 
@@ -1500,7 +1547,7 @@ export const Category5PayrollView: React.FC = () => {
           release_month: selectedMonth,
           release_note: releasePayload.release_note
         })
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     setActionMessage(t(
@@ -1518,7 +1565,7 @@ export const Category5PayrollView: React.FC = () => {
   const payslipComboboxOptions = useMemo(() => {
     if (!payslipEmpSearch.trim()) return payslipOfficeFilteredRows;
     const q = payslipEmpSearch.toLowerCase().trim();
-    return payslipOfficeFilteredRows.filter(e => 
+    return payslipOfficeFilteredRows.filter(e =>
       (e.employee_name_ar && e.employee_name_ar.toLowerCase().includes(q)) ||
       (e.employee_name_en && e.employee_name_en.toLowerCase().includes(q)) ||
       (e.employee_id && String(e.employee_id).toLowerCase().includes(q)) ||
@@ -1539,13 +1586,13 @@ export const Category5PayrollView: React.FC = () => {
   const handleOpenEmailModal = (officeName: string) => {
     const targetOffice = officeName === 'All' ? 'جميع الفروع والمكاتب' : officeName;
     const officeEmps = employees.filter(e => officeName === 'All' || e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName);
-    
+
     // Find Manager
     const manager = officeEmps.find(e => {
       const pos = (e.jobTitle || e.position_ar || e.position || '').toLowerCase();
       return pos.includes('مدير') || pos.includes('منسق') || pos.includes('manager');
     });
-    
+
     // Find Credit Assistant
     const creditAssistant = officeEmps.find(e => {
       const pos = (e.jobTitle || e.position_ar || e.position || '').toLowerCase();
@@ -1751,7 +1798,7 @@ export const Category5PayrollView: React.FC = () => {
     setAdjustments(prev => {
       const existingAdj = prev[editingCell.empId] || (editingCell.badgeNo ? prev[editingCell.badgeNo] : undefined) || {};
       const empAdj = { ...existingAdj };
-      
+
       switch (editingCell.fieldKey) {
         case 'basic_salary':
           empAdj.basicSalary = numVal;
@@ -1831,7 +1878,7 @@ export const Category5PayrollView: React.FC = () => {
 
       try {
         localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(next));
-      } catch (e) {}
+      } catch (e) { }
 
       return next;
     });
@@ -1884,8 +1931,8 @@ export const Category5PayrollView: React.FC = () => {
     const formattedValue = isAbsenceDays
       ? (value > 0 ? `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 1 })}` : '0')
       : (isDeduction
-          ? (value > 0 ? `(${Math.round(value).toLocaleString('en-US')})` : '0')
-          : `${prefix}${Math.round(value || 0).toLocaleString('en-US')}`);
+        ? (value > 0 ? `(${Math.round(value).toLocaleString('en-US')})` : '0')
+        : `${prefix}${Math.round(value || 0).toLocaleString('en-US')}`);
 
     return (
       <td
@@ -1895,11 +1942,10 @@ export const Category5PayrollView: React.FC = () => {
             ? t('المسير معتمد ومغلق (Finalize & Lock) - لا يمكن التعديل', 'Payroll locked - editing disabled')
             : t('نقر مزدوج للتعديل وإضافة ملاحظة (Excel)', 'Double click to edit cell and add note (Excel)')
         }
-        className={`p-3 border-r whitespace-nowrap font-mono font-normal relative select-none group transition-all ${
-          isPeriodLocked
-            ? 'cursor-default'
-            : 'cursor-pointer hover:bg-teal-500/10 hover:ring-1 hover:ring-teal-400/50'
-        } ${isDeduction || isAbsenceDays ? 'payroll-deduction-cell' : ''} ${colorClasses}`}
+        className={`p-3 border-r whitespace-nowrap font-mono font-normal relative select-none group transition-all ${isPeriodLocked
+          ? 'cursor-default'
+          : 'cursor-pointer hover:bg-teal-500/10 hover:ring-1 hover:ring-teal-400/50'
+          } ${isDeduction || isAbsenceDays ? 'payroll-deduction-cell' : ''} ${colorClasses}`}
       >
         {/* Excel-style Red Triangle Corner Indicator for Notes */}
         {hasComment && (
@@ -2049,7 +2095,7 @@ export const Category5PayrollView: React.FC = () => {
 
     setAdjustments(prev => {
       const next = { ...prev };
-      
+
       // 1. Reset incentives to 0 only for employees who weren't in this import
       employees.forEach(emp => {
         const wasInImport = Boolean(payrollImportModalData.parsedAdjustments[emp.id]);
@@ -2222,7 +2268,7 @@ export const Category5PayrollView: React.FC = () => {
             </div>
 
             {/* 5th KPI Card: On Hold Employees */}
-            <div 
+            <div
               onClick={() => setShowOnHoldModal(true)}
               className={`p-4 rounded-2xl ${isDark ? 'bg-[#111827] border-amber-500/40 hover:border-amber-500/80' : 'bg-amber-50 border-amber-300 hover:border-amber-400 shadow-sm'} border transition-all cursor-pointer space-y-1 group relative overflow-hidden`}
               title={t('انقر لاستعراض قائمة الرواتب الموقوفة وإدارتها', 'Click to view & manage on-hold payroll list')}
@@ -2336,9 +2382,8 @@ export const Category5PayrollView: React.FC = () => {
               description={t('لا توجد بيانات رواتب تطابق معايير البحث. قم بتسجيل الموظفين أولاً.', 'No payroll rows match search criteria.')}
             />
           ) : (
-            <div className={`p-4 sm:p-6 rounded-3xl border shadow-xl space-y-4 ${
-              isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
-            }`}>
+            <div className={`p-4 sm:p-6 rounded-3xl border shadow-xl space-y-4 ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-md'
+              }`}>
               {/* Top Pagination & Controls Bar (Eliminates Scroll Lag) */}
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-white/10 text-xs">
                 <div className="flex items-center gap-3">
@@ -2387,9 +2432,8 @@ export const Category5PayrollView: React.FC = () => {
               </div>
 
               {/* Master Table Viewport (Solid Corporate Blue Header - Zero Lag) */}
-              <div className={`overflow-x-auto rounded-2xl border ${
-                isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-300 bg-white'
-              }`} style={{ willChange: 'transform' }}>
+              <div className={`overflow-x-auto rounded-2xl border ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-300 bg-white'
+                }`} style={{ willChange: 'transform' }}>
                 <table className="payroll-table w-full text-left text-xs border-collapse" dir="ltr">
                   <thead className="sticky top-0 z-20 shadow-md" style={{ backgroundColor: '#0284c7' }}>
                     <tr style={{ backgroundColor: '#0284c7' }} className="select-none font-bold text-white text-xs whitespace-nowrap">
@@ -2433,34 +2477,28 @@ export const Category5PayrollView: React.FC = () => {
                     </tr>
                   </thead>
 
-                  <tbody className={`divide-y text-xs font-normal ${
-                    isDark ? 'divide-white/5 text-slate-200' : 'divide-slate-200 text-slate-900'
-                  }`}>
+                  <tbody className={`divide-y text-xs font-normal ${isDark ? 'divide-white/5 text-slate-200' : 'divide-slate-200 text-slate-900'
+                    }`}>
                     {paginatedPayrollRows.map((row, idx) => {
                       const rowNum = (pageSize === -1 ? 0 : (currentPage - 1) * pageSize) + idx + 1;
                       return (
-                        <tr key={row.id} className={`transition-colors font-sans text-xs ${
-                          isDark ? 'hover:bg-teal-500/10' : 'hover:bg-slate-100 bg-white text-slate-900'
-                        }`}>
+                        <tr key={row.id} className={`transition-colors font-sans text-xs ${isDark ? 'hover:bg-teal-500/10' : 'hover:bg-slate-100 bg-white text-slate-900'
+                          }`}>
                           {/* 1. No. */}
-                          <td className={`p-3 text-center border-r font-mono ${
-                            isDark ? 'border-white/5 text-slate-400 bg-slate-900/50' : 'border-slate-200 text-slate-700 bg-slate-100'
-                          }`}>{rowNum}</td>
+                          <td className={`p-3 text-center border-r font-mono ${isDark ? 'border-white/5 text-slate-400 bg-slate-900/50' : 'border-slate-200 text-slate-700 bg-slate-100'
+                            }`}>{rowNum}</td>
 
                           {/* 2. Badge No. */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${
-                            isDark ? 'border-white/5 text-amber-300' : 'border-slate-200 text-amber-800'
-                          }`}>{row.badge_no}</td>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-amber-300' : 'border-slate-200 text-amber-800'
+                            }`}>{row.badge_no}</td>
 
                           {/* 3. Branch */}
-                          <td className={`p-3 border-r whitespace-nowrap ${
-                            isDark ? 'border-white/5 text-sky-200' : 'border-slate-200 text-slate-900'
-                          }`}>{language === 'en' ? (row.location_en || row.branch) : (row.location_ar || row.branch)}</td>
+                          <td className={`p-3 border-r whitespace-nowrap ${isDark ? 'border-white/5 text-sky-200' : 'border-slate-200 text-slate-900'
+                            }`}>{language === 'en' ? (row.location_en || row.branch) : (row.location_ar || row.branch)}</td>
 
                           {/* 4. Employee Name_En */}
-                          <td className={`p-3 border-r whitespace-nowrap font-semibold ${
-                            isDark ? 'border-white/5 text-white bg-[#1e293b]/60' : 'border-slate-200 text-slate-900 bg-slate-50'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap font-semibold ${isDark ? 'border-white/5 text-white bg-[#1e293b]/60' : 'border-slate-200 text-slate-900 bg-slate-50'
+                            }`}>
                             <div className="flex items-center gap-1.5">
                               <span>{row.employee_name_en || row.employee_name_ar}</span>
                               {row.is_on_hold && (
@@ -2478,19 +2516,16 @@ export const Category5PayrollView: React.FC = () => {
                           </td>
 
                           {/* 5. Position */}
-                          <td className={`p-3 border-r whitespace-nowrap text-xs ${
-                            isDark ? 'border-white/5 text-purple-200' : 'border-slate-200 text-slate-800'
-                          }`}>{row.position_en || row.position_ar || row.position}</td>
+                          <td className={`p-3 border-r whitespace-nowrap text-xs ${isDark ? 'border-white/5 text-purple-200' : 'border-slate-200 text-slate-800'
+                            }`}>{row.position_en || row.position_ar || row.position}</td>
 
                           {/* 6. Department */}
-                          <td className={`p-3 border-r whitespace-nowrap text-xs font-medium ${
-                            isDark ? 'border-white/5 text-teal-200' : 'border-slate-200 text-teal-800'
-                          }`}>{row.department || '-'}</td>
+                          <td className={`p-3 border-r whitespace-nowrap text-xs font-medium ${isDark ? 'border-white/5 text-teal-200' : 'border-slate-200 text-teal-800'
+                            }`}>{row.department || '-'}</td>
 
                           {/* 7. Start Date */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                            isDark ? 'border-white/5 text-slate-300' : 'border-slate-200 text-slate-600'
-                          }`}>{row.original_start_date || '-'}</td>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5 text-slate-300' : 'border-slate-200 text-slate-600'
+                            }`}>{row.original_start_date || '-'}</td>
 
                           {/* 8. Basic Salary */}
                           {renderEditableCell(row, 'basic_salary', 'Basic Salary', 'الراتب الاسمي', row.basic_salary || 0, isDark ? 'border-white/5 text-cyan-300 bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100')}
@@ -2523,17 +2558,15 @@ export const Category5PayrollView: React.FC = () => {
                           {renderEditableCell(row, 'earned_leave', 'Earned Leaves', 'إجازات مستحقة', row.earned_leave || 0, isDark ? 'border-white/5 text-emerald-400' : 'border-slate-200 text-emerald-800')}
 
                           {/* 18. Gross Salary */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${
-                            isDark ? 'border-white/5 text-cyan-200 bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-cyan-200 bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
+                            }`}>
                             {(row.gross_salary || 0).toLocaleString('en-US')}
                           </td>
 
                           {/* 19. Social Security */}
                           {Number(row.is_ss_tax_exempt) === 1 ? (
-                            <td className={`p-3 border-r whitespace-nowrap font-mono payroll-deduction-cell ${
-                              isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
-                            }`}>
+                            <td className={`p-3 border-r whitespace-nowrap font-mono payroll-deduction-cell ${isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
+                              }`}>
                               <span className="font-bold text-[11px]">0 (معفى)</span>
                             </td>
                           ) : (
@@ -2542,9 +2575,8 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 20. Income Tax */}
                           {Number(row.is_ss_tax_exempt) === 1 ? (
-                            <td className={`p-3 border-r whitespace-nowrap font-mono payroll-deduction-cell ${
-                              isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
-                            }`}>
+                            <td className={`p-3 border-r whitespace-nowrap font-mono payroll-deduction-cell ${isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
+                              }`}>
                               <span className="font-bold text-[11px]">0 (معفى)</span>
                             </td>
                           ) : (
@@ -2564,23 +2596,20 @@ export const Category5PayrollView: React.FC = () => {
                           {renderEditableCell(row, 'other_deductions', 'Other Deductions', 'استقطاعات أخرى', row.other_deductions || 0, isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600', true)}
 
                           {/* 25. Total Deduction */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold payroll-deduction-cell ${
-                            isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold payroll-deduction-cell ${isDark ? 'border-white/5 text-red-400' : 'border-slate-200 text-red-600'
+                            }`}>
                             {formatDeduction(row.total_deductions || 0)}
                           </td>
 
                           {/* 26. Net Salary */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold text-sm ${
-                            isDark ? 'border-white/5 text-white bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold text-sm ${isDark ? 'border-white/5 text-white bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
+                            }`}>
                             {(row.net_salary || 0).toLocaleString('en-US')} {t('د.ع', 'IQD')}
                           </td>
 
                           {/* 27. Employee Name _ar */}
-                          <td className={`p-3 border-r whitespace-nowrap font-semibold ${
-                            isDark ? 'border-white/5 text-white' : 'border-slate-200 text-slate-900'
-                          }`} dir="rtl">
+                          <td className={`p-3 border-r whitespace-nowrap font-semibold ${isDark ? 'border-white/5 text-white' : 'border-slate-200 text-slate-900'
+                            }`} dir="rtl">
                             {row.employee_name_ar}
                           </td>
 
@@ -2594,13 +2623,11 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 29. DOB Child 1 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_1
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_1
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_1 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_1 || '-'}
@@ -2608,13 +2635,11 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 30. DOB Child 2 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_2
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_2
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_2 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_2 || '-'}
@@ -2622,13 +2647,11 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 31. DOB Child 3 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_3
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_3
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_3 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_3 || '-'}
@@ -2636,13 +2659,11 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 32. DOB Child 4 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_4
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_4
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_4 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_4 || '-'}
@@ -2650,13 +2671,11 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 33. DOB Child 5 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_5
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_5
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_5 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_5 || '-'}
@@ -2664,29 +2683,25 @@ export const Category5PayrollView: React.FC = () => {
 
                           {/* 34. DOB Child 6 */}
                           <td
-                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                              isDark ? 'border-white/5' : 'border-slate-200'
-                            } ${
-                              row.child_over18_6
+                            className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5' : 'border-slate-200'
+                              } ${row.child_over18_6
                                 ? 'child-over-18'
                                 : (isDark ? 'text-slate-300' : 'text-slate-700')
-                            }`}
+                              }`}
                             style={row.child_over18_6 ? { color: '#dc2626' } : undefined}
                           >
                             {row.child_dob_6 || '-'}
                           </td>
 
                           {/* 35. Marital Status */}
-                          <td className={`p-3 border-r whitespace-nowrap text-center text-xs font-semibold ${
-                            isDark ? 'border-white/5 text-slate-200' : 'border-slate-200 text-slate-800'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap text-center text-xs font-semibold ${isDark ? 'border-white/5 text-slate-200' : 'border-slate-200 text-slate-800'
+                            }`}>
                             {row.marital_status === 'married' ? t('متأهل', 'Married') : (row.marital_status === 'divorced' ? t('مطلق', 'Divorced') : (row.marital_status === 'widow' ? t('أرمل', 'Widowed') : t('أعزب', 'Single')))}
                           </td>
 
                           {/* 36. Spouse Allowance */}
-                          <td className={`p-3 border-r whitespace-nowrap font-mono text-xs ${
-                            isDark ? 'border-white/5 text-emerald-400' : 'border-slate-200 text-emerald-800'
-                          }`}>
+                          <td className={`p-3 border-r whitespace-nowrap font-mono text-xs ${isDark ? 'border-white/5 text-emerald-400' : 'border-slate-200 text-emerald-800'
+                            }`}>
                             {(row.spouse_allowance || 0).toLocaleString('en-US')}
                           </td>
 
@@ -2708,13 +2723,12 @@ export const Category5PayrollView: React.FC = () => {
                               <button
                                 disabled={isPeriodLocked}
                                 onClick={() => handleToggleOnHold(row.id)}
-                                className={`btn-payroll-release px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm border cursor-pointer ${
-                                  isPeriodLocked
-                                    ? 'bg-slate-700/50 text-slate-400 border-slate-600 cursor-not-allowed'
-                                    : row.is_on_hold
-                                      ? 'bg-amber-600 hover:bg-amber-500 text-white border-amber-500'
-                                      : 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-600'
-                                }`}
+                                className={`btn-payroll-release px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm border cursor-pointer ${isPeriodLocked
+                                  ? 'bg-slate-700/50 text-slate-400 border-slate-600 cursor-not-allowed'
+                                  : row.is_on_hold
+                                    ? 'bg-amber-600 hover:bg-amber-500 text-white border-amber-500'
+                                    : 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-600'
+                                  }`}
                                 style={{ color: isPeriodLocked ? '#94a3b8' : '#ffffff' }}
                                 title={row.is_on_hold ? 'Payroll On Hold - Click to Release' : 'Payroll Released - Click to put On Hold'}
                               >
@@ -2734,9 +2748,8 @@ export const Category5PayrollView: React.FC = () => {
 
                   {/* Summary Totals Footer Row (All 35 Columns) */}
                   <tfoot>
-                    <tr className={`font-bold border-t-2 text-xs sm:text-sm ${
-                      isDark ? 'bg-[#1e293b] text-white border-teal-500/40' : 'bg-slate-100 text-slate-900 border-slate-300'
-                    }`}>
+                    <tr className={`font-bold border-t-2 text-xs sm:text-sm ${isDark ? 'bg-[#1e293b] text-white border-teal-500/40' : 'bg-slate-100 text-slate-900 border-slate-300'
+                      }`}>
                       {/* 1 */} <td className={`p-3 text-center border-r font-mono ${isDark ? 'border-white/10 bg-slate-900 text-teal-400' : 'border-slate-300 bg-slate-200 text-teal-700'}`}>∑</td>
                       {/* 2 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>-</td>
                       {/* 3 */} <td className={`p-3 border-r ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>-</td>
@@ -2944,7 +2957,7 @@ export const Category5PayrollView: React.FC = () => {
           {!isBatchPrinting && currentPayslipEmp && (() => {
             const pRow = computedPayrollRows.find(r => String(r.id) === String(currentPayslipEmp.id)) || computedPayrollRows[0];
             if (!pRow) return null;
-            
+
             const isExempt = pRow.is_ss_tax_exempt === 1;
 
             return (
@@ -3485,9 +3498,8 @@ export const Category5PayrollView: React.FC = () => {
                 <button
                   key={st}
                   onClick={() => setApprovalTabFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    approvalTabFilter === st ? 'bg-teal-600 text-white shadow' : 'bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${approvalTabFilter === st ? 'bg-teal-600 text-white shadow' : 'bg-slate-900 text-slate-400 hover:text-white'
+                    }`}
                 >
                   {st === 'All' ? t('الكل', 'All') : st === 'Pending Review' ? t('قيد المراجعة', 'Pending') : st === 'Approved' ? t('معتمد', 'Approved') : t('مصروف', 'Finalized')}
                 </button>
@@ -3515,11 +3527,10 @@ export const Category5PayrollView: React.FC = () => {
                       <h3 className="font-bold text-sm text-white mt-1">{req.categoryAr}</h3>
                       <p className="text-[11px] text-slate-400">{req.notes}</p>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                      req.status === 'Pending Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${req.status === 'Pending Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
                       req.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                      'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                    }`}>
+                        'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                      }`}>
                       {req.statusAr}
                     </span>
                   </div>
@@ -3664,9 +3675,8 @@ export const Category5PayrollView: React.FC = () => {
                 </div>
 
                 {/* Decision Actions Bar */}
-                <div className={`p-5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
-                  isDark ? 'bg-[#0a0c10] border-teal-500/30 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-                }`}>
+                <div className={`p-5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${isDark ? 'bg-[#0a0c10] border-teal-500/30 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
+                  }`}>
                   <div>
                     <span className={`font-bold block ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('اتخاذ قرار الاعتماد والتوقيع الإلكتروني', 'Take Approval Decision')}</span>
                     <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{t('سيتم تحويل المطالبة تلقائياً لقسيمة مسير الشهر عند الموافقة', 'Approved claim will automatically attach to monthly payroll')}</span>
@@ -3746,13 +3756,11 @@ export const Category5PayrollView: React.FC = () => {
 
         return (
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-            <div className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden my-6 transition-all ${
-              isDark ? 'bg-[#111827] border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'
-            }`}>
-              {/* Modal Header */}
-              <div className={`p-5 flex items-center justify-between border-b ${
-                isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-200 bg-slate-50'
+            <div className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden my-6 transition-all ${isDark ? 'bg-[#111827] border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'
               }`}>
+              {/* Modal Header */}
+              <div className={`p-5 flex items-center justify-between border-b ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-200 bg-slate-50'
+                }`}>
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-teal-500/10 border border-teal-500/30 text-teal-400 flex items-center justify-center">
                     <span className="material-symbols-outlined text-2xl">edit_note</span>
@@ -3768,9 +3776,8 @@ export const Category5PayrollView: React.FC = () => {
                 </div>
                 <button
                   onClick={() => setEditingEmpId(null)}
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${
-                    isDark ? 'bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                  }`}
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${isDark ? 'bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                    }`}
                 >
                   ✕
                 </button>
@@ -3780,9 +3787,8 @@ export const Category5PayrollView: React.FC = () => {
               <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {/* Column 1: Allowances & Additions */}
-                  <div className={`p-4 rounded-2xl border space-y-3.5 ${
-                    isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}>
+                  <div className={`p-4 rounded-2xl border space-y-3.5 ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                    }`}>
                     <div className="flex items-center gap-2 pb-2 border-b border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
                       <span className="material-symbols-outlined text-lg">add_circle</span>
                       <h4 className="font-bold text-xs uppercase tracking-wider">{t('البدلات والمستحقات المضافة (Allowances)', 'Allowances & Earnings')}</h4>
@@ -3800,9 +3806,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.incentives ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, incentives: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3818,9 +3823,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.transportation ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, transportation: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3836,9 +3840,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.bonus ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, bonus: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3854,9 +3857,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.overtime ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, overtime: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3872,17 +3874,15 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.earnedLeave ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, earnedLeave: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-emerald-300 focus:border-teal-500' : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600 shadow-sm'
+                          }`}
                       />
                     </div>
                   </div>
 
                   {/* Column 2: Deductions & Absences */}
-                  <div className={`p-4 rounded-2xl border space-y-3.5 ${
-                    isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}>
+                  <div className={`p-4 rounded-2xl border space-y-3.5 ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'
+                    }`}>
                     <div className="flex items-center gap-2 pb-2 border-b border-rose-500/20 text-rose-600 dark:text-rose-400">
                       <span className="material-symbols-outlined text-lg">remove_circle</span>
                       <h4 className="font-bold text-xs uppercase tracking-wider">{t('الاستقطاعات والغيابات (Deductions)', 'Deductions & Statutory')}</h4>
@@ -3900,9 +3900,8 @@ export const Category5PayrollView: React.FC = () => {
                           max="30"
                           value={adjForm.absenceDays ?? 0}
                           onChange={e => setAdjForm({ ...adjForm, absenceDays: Number(e.target.value) })}
-                          className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                            isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
-                          }`}
+                          className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
+                            }`}
                         />
                         <span className="absolute left-3 top-2 text-[10px] text-slate-400 font-mono">
                           {absenceDeduction > 0 ? `-${Math.round(absenceDeduction).toLocaleString('en-US')} IQD` : '0 IQD'}
@@ -3922,9 +3921,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.socialSecurity ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, socialSecurity: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3940,9 +3938,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.incomeTax ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, incomeTax: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3958,9 +3955,8 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.loanPayment ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, loanPayment: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
+                          }`}
                       />
                     </div>
 
@@ -3976,18 +3972,16 @@ export const Category5PayrollView: React.FC = () => {
                         value={adjForm.otherDeductions ?? ''}
                         onChange={e => setAdjForm({ ...adjForm, otherDeductions: Number(e.target.value) })}
                         placeholder="0"
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${
-                          isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
-                        }`}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-mono font-bold focus:outline-none border ${isDark ? 'bg-[#0a0c10] border-white/15 text-rose-300 focus:border-rose-500' : 'bg-white border-slate-300 text-slate-900 focus:border-rose-600 shadow-sm'
+                          }`}
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Live Real-time Calculated Summary Box */}
-                <div className={`p-4 rounded-2xl border ${
-                  isDark ? 'bg-[#0a0c10] border-teal-500/30' : 'bg-teal-50/50 border-teal-200'
-                }`}>
+                <div className={`p-4 rounded-2xl border ${isDark ? 'bg-[#0a0c10] border-teal-500/30' : 'bg-teal-50/50 border-teal-200'
+                  }`}>
                   <div className="grid grid-cols-3 gap-3 text-center">
                     <div>
                       <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">{t('إجمالي الراتب الاسمي والبدلات', 'Gross Salary')}</span>
@@ -4006,15 +4000,13 @@ export const Category5PayrollView: React.FC = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className={`p-4 border-t flex flex-wrap items-center justify-between gap-2 ${
-                isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-200 bg-slate-50'
-              }`}>
+              <div className={`p-4 border-t flex flex-wrap items-center justify-between gap-2 ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-200 bg-slate-50'
+                }`}>
                 <button
                   type="button"
                   onClick={handleResetDefaults}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    isDark ? 'bg-white/5 text-amber-300 hover:bg-white/10 border border-amber-500/30' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${isDark ? 'bg-white/5 text-amber-300 hover:bg-white/10 border border-amber-500/30' : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-sm">restart_alt</span>
                   <span>{t('استعادة التلقائي', 'Reset to Defaults')}</span>
@@ -4024,9 +4016,8 @@ export const Category5PayrollView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingEmpId(null)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
-                      isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                    }`}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                      }`}
                   >
                     {t('إلغاء', 'Cancel')}
                   </button>
@@ -4048,11 +4039,10 @@ export const Category5PayrollView: React.FC = () => {
       {/* SIMPLIFIED EXCEL NOTE WINDOW (Excel Sticky Note Design) */}
       {editingCell && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
-          <div className={`${
-            isDark
-              ? 'bg-[#111827] border-white/20 text-white shadow-2xl'
-              : 'bg-[#fffef0] border-[#d6cb85] text-slate-900 shadow-2xl'
-          } border rounded-xl max-w-sm w-full p-4 space-y-3 font-sans text-xs sm:text-sm relative`}>
+          <div className={`${isDark
+            ? 'bg-[#111827] border-white/20 text-white shadow-2xl'
+            : 'bg-[#fffef0] border-[#d6cb85] text-slate-900 shadow-2xl'
+            } border rounded-xl max-w-sm w-full p-4 space-y-3 font-sans text-xs sm:text-sm relative`}>
             {/* Excel Note Header: Author Name in Bold */}
             <div className={`flex items-start justify-between border-b ${isDark ? 'border-white/10' : 'border-[#e2d79c]'} pb-2`}>
               <div>
@@ -4085,11 +4075,10 @@ export const Category5PayrollView: React.FC = () => {
                 step={editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction' ? '0.5' : '1000'}
                 value={cellValueInput}
                 onChange={e => setCellValueInput(e.target.value)}
-                className={`flex-1 rounded px-2.5 py-1 text-xs sm:text-sm font-mono font-bold focus:outline-none shadow-xs border ${
-                  isDark
-                    ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
-                    : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
-                }`}
+                className={`flex-1 rounded px-2.5 py-1 text-xs sm:text-sm font-mono font-bold focus:outline-none shadow-xs border ${isDark
+                  ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
+                  : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
+                  }`}
                 placeholder="0"
                 autoFocus
               />
@@ -4101,9 +4090,8 @@ export const Category5PayrollView: React.FC = () => {
             </div>
 
             {(editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction') && (
-              <div className={`p-2 rounded text-[11px] leading-relaxed border ${
-                isDark ? 'bg-amber-950/30 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-900'
-              }`}>
+              <div className={`p-2 rounded text-[11px] leading-relaxed border ${isDark ? 'bg-amber-950/30 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-900'
+                }`}>
                 {t(
                   '💡 استقطاع الغياب = (أيام الغياب × الراتب الاسمي / 30) يُستقطع مباشرة من الراتب الاسمي للشهر ويؤثر تلقائياً على خفض الوعاء الضريبي.',
                   '💡 Absence deduction = (Absence Days × Basic / 30), deducted directly from this month\'s basic salary, automatically reducing the taxable income base.'
@@ -4121,11 +4109,10 @@ export const Category5PayrollView: React.FC = () => {
                 onChange={e => setCellNoteInput(e.target.value)}
                 rows={3}
                 placeholder={t('اكتب ملاحظة الخلية هنا...', 'Type cell note here...')}
-                className={`w-full rounded p-2 text-xs sm:text-sm font-sans focus:outline-none resize-none shadow-xs border ${
-                  isDark
-                    ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
-                    : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
-                }`}
+                className={`w-full rounded p-2 text-xs sm:text-sm font-sans focus:outline-none resize-none shadow-xs border ${isDark
+                  ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
+                  : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
+                  }`}
               />
             </div>
 
@@ -4136,9 +4123,8 @@ export const Category5PayrollView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCellNoteInput('')}
-                    className={`text-xs font-bold underline transition-colors ${
-                      isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'
-                    }`}
+                    className={`text-xs font-bold underline transition-colors ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-rose-700 hover:text-rose-900'
+                      }`}
                   >
                     {t('حذف الملاحظة', 'Delete Note')}
                   </button>
@@ -4149,11 +4135,10 @@ export const Category5PayrollView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setEditingCell(null)}
-                  className={`px-3 py-1 rounded font-bold text-xs sm:text-sm transition-colors border shadow-xs ${
-                    isDark
-                      ? 'bg-slate-700 hover:bg-slate-600 text-white border-slate-500'
-                      : 'bg-slate-200 hover:bg-slate-300 text-slate-900 border-slate-300'
-                  }`}
+                  className={`px-3 py-1 rounded font-bold text-xs sm:text-sm transition-colors border shadow-xs ${isDark
+                    ? 'bg-slate-700 hover:bg-slate-600 text-white border-slate-500'
+                    : 'bg-slate-200 hover:bg-slate-300 text-slate-900 border-slate-300'
+                    }`}
                   style={{ color: isDark ? '#ffffff' : '#0f172a' }}
                 >
                   {t('إلغاء', 'Cancel')}
@@ -4223,13 +4208,11 @@ export const Category5PayrollView: React.FC = () => {
       {/* MODAL: On Hold Employees List & Management Modal */}
       {showOnHoldModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-          <div className={`w-full max-w-6xl ${
-            isDark ? 'bg-[#0f172a] border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900 shadow-2xl'
-          } rounded-3xl overflow-hidden flex flex-col max-h-[90vh] border`}>
+          <div className={`w-full max-w-6xl ${isDark ? 'bg-[#0f172a] border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900 shadow-2xl'
+            } rounded-3xl overflow-hidden flex flex-col max-h-[90vh] border`}>
             {/* Modal Header */}
-            <div className={`p-4 sm:p-5 ${
-              isDark ? 'bg-gradient-to-r from-amber-950/80 via-slate-900 to-emerald-950/80 border-b border-white/10' : 'bg-slate-100 border-b border-slate-200'
-            } flex flex-wrap items-center justify-between gap-3`}>
+            <div className={`p-4 sm:p-5 ${isDark ? 'bg-gradient-to-r from-amber-950/80 via-slate-900 to-emerald-950/80 border-b border-white/10' : 'bg-slate-100 border-b border-slate-200'
+              } flex flex-wrap items-center justify-between gap-3`}>
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-500 flex items-center justify-center shadow-inner">
                   <span className="material-symbols-outlined text-2xl">front_hand</span>
@@ -4251,9 +4234,8 @@ export const Category5PayrollView: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowOnHoldModal(false)}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold transition-colors ${
-                  isDark ? 'bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                }`}
+                className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold transition-colors ${isDark ? 'bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                  }`}
               >
                 ✕
               </button>
@@ -4266,11 +4248,10 @@ export const Category5PayrollView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOnHoldModalTab('CURRENT')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    onHoldModalTab === 'CURRENT'
-                      ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                      : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${onHoldModalTab === 'CURRENT'
+                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
+                    : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-sm">front_hand</span>
                   <span>{t('الموقوفة رواتبهم حالياً', 'Currently On Hold')}</span>
@@ -4280,11 +4261,10 @@ export const Category5PayrollView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOnHoldModalTab('RELEASED')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    onHoldModalTab === 'RELEASED'
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                      : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${onHoldModalTab === 'RELEASED'
+                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                    : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-sm">check_circle</span>
                   <span>{t('الرواتب المُطلقة والمستأنفة', 'Released Salaries')}</span>
@@ -4294,11 +4274,10 @@ export const Category5PayrollView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setOnHoldModalTab('ALL')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
-                    onHoldModalTab === 'ALL'
-                      ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
-                      : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${onHoldModalTab === 'ALL'
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                    : isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-sm">history</span>
                   <span>{t('السجل التاريخي الشامل', 'All Audit History')}</span>
@@ -4313,9 +4292,8 @@ export const Category5PayrollView: React.FC = () => {
                   placeholder={t('ابحث بالاسم، البادج، الفرع، أو سبب الإيقاف...', 'Search by name, badge, branch, or reason...')}
                   value={onHoldSearchQuery}
                   onChange={e => setOnHoldSearchQuery(e.target.value)}
-                  className={`w-full rounded-xl px-3 py-1.5 ${language === 'ar' ? 'pr-8 pl-8' : 'pl-8 pr-8'} text-xs font-bold ${
-                    isDark ? 'bg-white/5 border-white/10 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
-                  } border focus:outline-none focus:border-teal-500 transition-all`}
+                  className={`w-full rounded-xl px-3 py-1.5 ${language === 'ar' ? 'pr-8 pl-8' : 'pl-8 pr-8'} text-xs font-bold ${isDark ? 'bg-white/5 border-white/10 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                    } border focus:outline-none focus:border-teal-500 transition-all`}
                 />
                 <span className={`material-symbols-outlined absolute ${language === 'ar' ? 'right-2.5' : 'left-2.5'} top-1.5 text-slate-400 text-sm pointer-events-none`}>
                   search
@@ -4495,9 +4473,8 @@ export const Category5PayrollView: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowOnHoldModal(false)}
-                className={`px-5 py-2 rounded-xl font-bold transition-colors ${
-                  isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-900'
-                }`}
+                className={`px-5 py-2 rounded-xl font-bold transition-colors ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-200' : 'bg-slate-200 hover:bg-slate-300 text-slate-900'
+                  }`}
               >
                 {t('إغلاق النافذة', 'Close')}
               </button>
@@ -4509,9 +4486,8 @@ export const Category5PayrollView: React.FC = () => {
       {/* Excel Import Preview & Confirmation Modal */}
       {payrollImportModalData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className={`w-full max-w-4xl max-h-[90vh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden ${
-            isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}>
+          <div className={`w-full max-w-4xl max-h-[90vh] rounded-3xl border shadow-2xl flex flex-col overflow-hidden ${isDark ? 'bg-[#111827] border-white/10 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}>
             {/* Modal Header */}
             <div className={`p-6 border-b ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-200 bg-slate-50'} flex items-center justify-between`}>
               <div className="flex items-center gap-3">
@@ -4532,9 +4508,8 @@ export const Category5PayrollView: React.FC = () => {
               </div>
               <button
                 onClick={() => setPayrollImportModalData(null)}
-                className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${
-                  isDark ? 'bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                }`}
+                className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${isDark ? 'bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                  }`}
               >
                 ✕
               </button>
@@ -4614,47 +4589,47 @@ export const Category5PayrollView: React.FC = () => {
                           (adj.otherDeductions || 0) > 0
                         ))
                         .map(([empId, adj]: [string, any], idx) => {
-                        const emp = employees.find(e => String(e.id) === String(empId) || String(e.employeeId) === String(empId) || String(e.employee_id) === String(empId));
-                        const empName = emp
-                          ? (language === 'en'
+                          const emp = employees.find(e => String(e.id) === String(empId) || String(e.employeeId) === String(empId) || String(e.employee_id) === String(empId));
+                          const empName = emp
+                            ? (language === 'en'
                               ? (emp.fullNameEn || emp.name_en || emp.fullName || emp.full_name_en || emp.full_name_ar || emp.name)
                               : (emp.fullNameAr || emp.full_name_ar || emp.fullName || emp.name_ar || emp.name))
-                          : (adj.employeeName || empId);
-                        const empWaid = emp?.waid || emp?.wa_id || adj.waid || '';
-                        const empBadge = emp?.badge_no || emp?.badgeNo || adj.badgeNo || empId;
+                            : (adj.employeeName || empId);
+                          const empWaid = emp?.waid || emp?.wa_id || adj.waid || '';
+                          const empBadge = emp?.badge_no || emp?.badgeNo || adj.badgeNo || empId;
 
-                        return (
-                          <tr key={empId} className={`${isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'}`}>
-                            <td className="p-2.5 text-center font-mono text-slate-400">{idx + 1}</td>
-                            <td className="p-2.5">
-                              <span className="font-bold block text-xs">{empName}</span>
-                              <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-[10px] font-mono text-slate-400">
-                                  VTS-{empBadge}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-teal-400">
-                              {(adj.incentives || 0).toLocaleString('en-US')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-blue-400">
-                              {(adj.transportation || 0).toLocaleString('en-US')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-purple-400">
-                              {(adj.bonus || 0).toLocaleString('en-US')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-amber-400">
-                              {(adj.overtimeAmount || adj.overtime || 0).toLocaleString('en-US')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-emerald-400">
-                              {(adj.earnedLeave || 0).toLocaleString('en-US')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold text-rose-400">
-                              {((adj.loanPayment || 0) + (adj.otherDeductions || 0)).toLocaleString('en-US')}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                          return (
+                            <tr key={empId} className={`${isDark ? 'hover:bg-white/5' : 'hover:bg-slate-50'}`}>
+                              <td className="p-2.5 text-center font-mono text-slate-400">{idx + 1}</td>
+                              <td className="p-2.5">
+                                <span className="font-bold block text-xs">{empName}</span>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span className="text-[10px] font-mono text-slate-400">
+                                    VTS-{empBadge}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-teal-400">
+                                {(adj.incentives || 0).toLocaleString('en-US')}
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-blue-400">
+                                {(adj.transportation || 0).toLocaleString('en-US')}
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-purple-400">
+                                {(adj.bonus || 0).toLocaleString('en-US')}
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-amber-400">
+                                {(adj.overtimeAmount || adj.overtime || 0).toLocaleString('en-US')}
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-emerald-400">
+                                {(adj.earnedLeave || 0).toLocaleString('en-US')}
+                              </td>
+                              <td className="p-2.5 text-center font-mono font-bold text-rose-400">
+                                {((adj.loanPayment || 0) + (adj.otherDeductions || 0)).toLocaleString('en-US')}
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
@@ -4669,9 +4644,8 @@ export const Category5PayrollView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setPayrollImportModalData(null)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                    isDark ? 'bg-white/10 hover:bg-white/15 text-slate-300' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
-                  }`}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${isDark ? 'bg-white/10 hover:bg-white/15 text-slate-300' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                    }`}
                 >
                   {t('إلغاء', 'Cancel')}
                 </button>

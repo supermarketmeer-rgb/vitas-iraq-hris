@@ -122,7 +122,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
         const parsed = JSON.parse(appSettings.usd_exchange_rates_history);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch {}
+    } catch { }
 
     // Default seeded records if none configured yet
     return [
@@ -165,9 +165,9 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
           setInternalSettings(prev => ({ ...prev, ...map }));
           try {
             localStorage.setItem('vitas_app_settings', JSON.stringify({ ...internalSettings, ...map }));
-          } catch {}
+          } catch { }
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [propAppSettings]);
 
@@ -179,7 +179,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
       const next = { ...prev, [key]: value };
       try {
         localStorage.setItem('vitas_app_settings', JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -191,7 +191,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
       setInternalIsSaving(true);
       try {
         localStorage.setItem('vitas_app_settings', JSON.stringify(internalSettings));
-        await api.updateAppSettingsBulk(internalSettings).catch(() => {});
+        await api.updateAppSettingsBulk(internalSettings).catch(() => { });
         setSaveToast(t('تم حفظ جميع السياسات واللوائح بنجاح!', 'All policies and regulations saved successfully!'));
         setTimeout(() => setSaveToast(null), 4000);
       } catch (err) {
@@ -236,7 +236,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
     // 1. Update internal state & localStorage immediately
     setInternalSettings(prev => {
       const next = { ...prev, ...payload };
-      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch {}
+      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch { }
       return next;
     });
 
@@ -276,7 +276,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
 
     setInternalSettings(prev => {
       const next = { ...prev, ...payload };
-      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch {}
+      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch { }
       return next;
     });
 
@@ -311,7 +311,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
 
     setInternalSettings(prev => {
       const next = { ...prev, ...payload };
-      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch {}
+      try { localStorage.setItem('vitas_app_settings', JSON.stringify(next)); } catch { }
       return next;
     });
 
@@ -323,7 +323,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
 
     try {
       await api.updateAppSettingsBulk(payload);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleBatchSuccess = (updatedCount: number, excludedPermanentCount: number, autoExcludedNewCount: number) => {
@@ -515,11 +515,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
             type="button"
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`px-4 py-2 rounded-xl text-xs font-normal transition-all flex items-center gap-2 shrink-0 cursor-pointer border-2 ${
-              activeTab === tab.id
+            className={`px-4 py-2 rounded-xl text-xs font-normal transition-all flex items-center gap-2 shrink-0 cursor-pointer border-2 ${activeTab === tab.id
                 ? 'bg-black text-white border-black shadow'
                 : 'bg-white text-black border-gray-300 hover:bg-gray-100 hover:border-black'
-            }`}
+              }`}
           >
             <span className="material-symbols-outlined text-sm">{tab.icon}</span>
             <span>{isAr ? tab.labelAr : tab.labelEn}</span>
@@ -842,22 +841,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('marriage_allowance_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.marriage_allowance_currency || 'USD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.marriage_allowance_currency || 'USD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('marriage_allowance_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.marriage_allowance_currency || 'USD') === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.marriage_allowance_currency || 'USD') === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -899,22 +896,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('child_allowance_loan_officer_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.child_allowance_loan_officer_currency || 'USD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.child_allowance_loan_officer_currency || 'USD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('child_allowance_loan_officer_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.child_allowance_loan_officer_currency || 'USD') === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.child_allowance_loan_officer_currency || 'USD') === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -956,22 +951,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('child_allowance_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.child_allowance_currency || 'USD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.child_allowance_currency || 'USD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('child_allowance_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.child_allowance_currency || 'USD') === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.child_allowance_currency || 'USD') === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -1008,22 +1001,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('housing_allowance_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.housing_allowance_currency || 'IQD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.housing_allowance_currency || 'IQD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('housing_allowance_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      appSettings.housing_allowance_currency === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${appSettings.housing_allowance_currency === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -1060,22 +1051,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('insurance_deduction_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.insurance_deduction_currency || 'IQD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.insurance_deduction_currency || 'IQD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('insurance_deduction_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      appSettings.insurance_deduction_currency === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${appSettings.insurance_deduction_currency === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -1112,22 +1101,20 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('transportation_allowance_currency', 'IQD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.transportation_allowance_currency || 'IQD') === 'IQD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.transportation_allowance_currency || 'IQD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('transportation_allowance_currency', 'USD')}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      appSettings.transportation_allowance_currency === 'USD'
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${appSettings.transportation_allowance_currency === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
@@ -1174,102 +1161,200 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSettingChange('certificate_allowance_currency', 'IQD')}
-                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      (appSettings.certificate_allowance_currency || 'IQD') === 'IQD'
+                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${(appSettings.certificate_allowance_currency || 'IQD') === 'IQD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     {t('د.ع IQD', 'IQD')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleSettingChange('certificate_allowance_currency', 'USD')}
-                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${
-                      appSettings.certificate_allowance_currency === 'USD'
+                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-normal transition-all cursor-pointer ${appSettings.certificate_allowance_currency === 'USD'
                         ? 'bg-black text-white shadow-sm'
                         : 'text-black hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     $ USD
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                {/* 1. Diplome */}
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-black font-semibold flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm text-teal-600">workspace_premium</span>
-                      <span>{t('شهادة دبلوم (Diplome)', 'Diplome Degree')}</span>
-                    </label>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="1000"
-                      value={appSettings.certificate_allowance_diplome || '50000'}
-                      onChange={(e) => handleSettingChange('certificate_allowance_diplome', e.target.value)}
-                      className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
-                    />
-                    <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
-                      {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
-                    </span>
-                  </div>
-                  {renderCurrencyConversionHint(
-                    appSettings.certificate_allowance_diplome || '50000',
-                    appSettings.certificate_allowance_currency || 'IQD'
-                  )}
+              {/* Tier 1: Loan Officers, General Manager & Authorized Manager */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                    {t(
+                      'مسؤولو القروض، المدير العام، والمدير المفوض (Loan Officers, General Manager & Authorized Manager)',
+                      'Loan Officers, General Manager & Authorized Manager'
+                    )}
+                  </span>
                 </div>
-                {/* 2. Bachelar */}
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-black font-semibold flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm text-teal-600">school</span>
-                      <span>{t('شهادة بكالوريوس (Bachelar)', 'Bachelar Degree')}</span>
-                    </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  {/* 1. Diplome */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-teal-600">workspace_premium</span>
+                        <span>{t('شهادة دبلوم (Diplome)', 'Diplome Degree')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_diplome ?? '0'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_diplome', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_diplome ?? '0',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
                   </div>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="1000"
-                      value={appSettings.certificate_allowance_bachelar || '100000'}
-                      onChange={(e) => handleSettingChange('certificate_allowance_bachelar', e.target.value)}
-                      className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
-                    />
-                    <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
-                      {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
-                    </span>
+                  {/* 2. Bachelar */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-teal-600">school</span>
+                        <span>{t('شهادة بكالوريوس (Bachelar)', 'Bachelar Degree')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_bachelar ?? '10'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_bachelar', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_bachelar ?? '10',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
                   </div>
-                  {renderCurrencyConversionHint(
-                    appSettings.certificate_allowance_bachelar || '100000',
-                    appSettings.certificate_allowance_currency || 'IQD'
-                  )}
+                  {/* 3. Master */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-teal-600">psychology</span>
+                        <span>{t('شهادة ماجستير (Master)', 'Master Degree')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_master ?? '15'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_master', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_master ?? '15',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
+                  </div>
                 </div>
-                {/* 3. Master */}
-                <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-black font-semibold flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm text-teal-600">psychology</span>
-                      <span>{t('شهادة ماجستير (Master)', 'Master Degree')}</span>
-                    </label>
+              </div>
+
+              {/* Tier 2: Other Employees */}
+              <div className="space-y-2.5 pt-3 border-t border-gray-200">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                    {t(
+                      'الموظفون الآخرون (Other Employees)',
+                      'Other Employees (All Other Job Titles)'
+                    )}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  {/* 1. Diplome (Other) */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-slate-600">workspace_premium</span>
+                        <span>{t('شهادة دبلوم - آخرون (Diplome)', 'Diplome Degree (Other)')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_diplome_other ?? '0'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_diplome_other', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_diplome_other ?? '0',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
                   </div>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="1000"
-                      value={appSettings.certificate_allowance_master || '150000'}
-                      onChange={(e) => handleSettingChange('certificate_allowance_master', e.target.value)}
-                      className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
-                    />
-                    <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
-                      {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
-                    </span>
+                  {/* 2. Bachelar (Other) */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-slate-600">school</span>
+                        <span>{t('شهادة بكالوريوس - آخرون (Bachelar)', 'Bachelar Degree (Other)')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_bachelar_other ?? '9'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_bachelar_other', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_bachelar_other ?? '9',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
                   </div>
-                  {renderCurrencyConversionHint(
-                    appSettings.certificate_allowance_master || '150000',
-                    appSettings.certificate_allowance_currency || 'IQD'
-                  )}
+                  {/* 3. Master (Other) */}
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-300 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs text-black font-semibold flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm text-slate-600">psychology</span>
+                        <span>{t('شهادة ماجستير - آخرون (Master)', 'Master Degree (Other)')}</span>
+                      </label>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step={appSettings.certificate_allowance_currency === 'USD' ? '0.5' : '1000'}
+                        value={appSettings.certificate_allowance_master_other ?? '14'}
+                        onChange={(e) => handleSettingChange('certificate_allowance_master_other', e.target.value)}
+                        className="w-full bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                      />
+                      <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                        {appSettings.certificate_allowance_currency === 'USD' ? '$' : t('د.ع', 'IQD')}
+                      </span>
+                    </div>
+                    {renderCurrencyConversionHint(
+                      appSettings.certificate_allowance_master_other ?? '14',
+                      appSettings.certificate_allowance_currency || 'USD'
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1837,11 +1922,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
               ].map((day) => (
                 <label
                   key={day.key}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-normal cursor-pointer transition-all ${
-                    appSettings[`weekend_${day.key}`] === 'true'
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-normal cursor-pointer transition-all ${appSettings[`weekend_${day.key}`] === 'true'
                       ? 'bg-black text-white border-black shadow-sm'
                       : 'bg-white border-gray-300 text-black hover:bg-gray-100'
-                  }`}
+                    }`}
                 >
                   <input
                     type="checkbox"
@@ -2059,11 +2143,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className={`px-3 py-1 rounded-xl text-[11px] font-bold border ${
-                  annualAppraisalInfo.isActiveNow
+                <span className={`px-3 py-1 rounded-xl text-[11px] font-bold border ${annualAppraisalInfo.isActiveNow
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                     : 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                }`}>
+                  }`}>
                   {annualAppraisalInfo.isActiveNow
                     ? t('🟢 دورة التقييم السنوي نشطة حالياً', '🟢 Annual Appraisal Active Now')
                     : t(`📅 الانطلاق السنوي القادم: ${annualAppraisalInfo.nextLaunchDate}`, `📅 Next Yearly Launch: ${annualAppraisalInfo.nextLaunchDate}`)}
