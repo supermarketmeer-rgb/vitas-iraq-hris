@@ -17,14 +17,25 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
   const isAr = language === 'ar';
   const availableMonths = getAvailableMonths();
 
+  const getMonthBounds = (ym: string) => {
+    const [yStr, mStr] = ym.split('-');
+    const y = Number(yStr) || 2026;
+    const m = Number(mStr) || 1;
+    const lastDay = new Date(y, m, 0).getDate();
+    return {
+      fromDate: `${yStr}-${mStr}-01`,
+      toDate: `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`
+    };
+  };
+
   const presets = [
-    { id: 'month', labelEn: 'This Month (Oct 2026)', labelAr: 'الشهر الحالي (تشرين الأول 2026)', month: '2026-10' },
-    { id: 'prev_month', labelEn: 'Previous Month (Sep 2026)', labelAr: 'الشهر السابق (أيلول 2026)', month: '2026-09' },
-    { id: 'q3', labelEn: 'Q3 2026', labelAr: 'الربع الثالث 2026', month: '2026-09' },
-    { id: 'q2', labelEn: 'Q2 2026', labelAr: 'الربع الثاني 2026', month: '2026-06' },
-    { id: 'ytd', labelEn: 'Year to Date 2026', labelAr: 'منذ بداية عام 2026', month: '2026-10' },
-    { id: 'prev_year', labelEn: 'FY 2025', labelAr: 'السنة المالية 2025', month: '2025-10' },
-    { id: 'custom', labelEn: 'Custom Range', labelAr: 'فترة مخصصة', month: filters.selectedMonth }
+    { id: 'month', labelEn: 'This Month (Oct 2026)', labelAr: 'الشهر الحالي (تشرين الأول 2026)', month: '2026-10', year: '2026', fromDate: '2026-10-01', toDate: '2026-10-31' },
+    { id: 'prev_month', labelEn: 'Previous Month (Sep 2026)', labelAr: 'الشهر السابق (أيلول 2026)', month: '2026-09', year: '2026', fromDate: '2026-09-01', toDate: '2026-09-30' },
+    { id: 'q3', labelEn: 'Q3 2026', labelAr: 'الربع الثالث 2026', month: '2026-09', year: '2026', fromDate: '2026-07-01', toDate: '2026-09-30' },
+    { id: 'q2', labelEn: 'Q2 2026', labelAr: 'الربع الثاني 2026', month: '2026-06', year: '2026', fromDate: '2026-04-01', toDate: '2026-06-30' },
+    { id: 'ytd', labelEn: 'Year to Date 2026', labelAr: 'منذ بداية عام 2026', month: '2026-10', year: '2026', fromDate: '2026-01-01', toDate: '2026-12-31' },
+    { id: 'prev_year', labelEn: 'FY 2025', labelAr: 'السنة المالية 2025', month: '2025-12', year: '2025', fromDate: '2025-01-01', toDate: '2025-12-31' },
+    { id: 'custom', labelEn: 'Custom Range', labelAr: 'فترة مخصصة', month: filters.selectedMonth, year: filters.selectedYear, fromDate: filters.fromDate, toDate: filters.toDate }
   ];
 
   return (
@@ -51,7 +62,10 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
               onClick={() => {
                 onFilterChange({
                   periodType: preset.id as any,
-                  selectedMonth: preset.month
+                  selectedMonth: preset.month,
+                  selectedYear: preset.year,
+                  fromDate: preset.fromDate,
+                  toDate: preset.toDate
                 });
               }}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition-colors ${
@@ -75,7 +89,17 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           </label>
           <select
             value={filters.selectedMonth}
-            onChange={(e) => onFilterChange({ selectedMonth: e.target.value })}
+            onChange={(e) => {
+              const ym = e.target.value;
+              const bounds = getMonthBounds(ym);
+              onFilterChange({
+                periodType: 'month',
+                selectedMonth: ym,
+                selectedYear: ym.slice(0, 4),
+                fromDate: bounds.fromDate,
+                toDate: bounds.toDate
+              });
+            }}
             className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-1 focus:ring-teal-500"
           >
             {availableMonths.map((m) => (
@@ -95,9 +119,12 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
             value={filters.selectedYear}
             onChange={(e) => {
               const yr = e.target.value;
-              onFilterChange({ 
+              onFilterChange({
+                periodType: 'year',
                 selectedYear: yr,
-                selectedMonth: `${yr}-10`
+                selectedMonth: `${yr}-10`,
+                fromDate: `${yr}-01-01`,
+                toDate: `${yr}-12-31`
               });
             }}
             className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-1 focus:ring-teal-500"
@@ -116,7 +143,14 @@ export const PeriodFilter: React.FC<PeriodFilterProps> = ({
           <input
             type="date"
             value={filters.fromDate}
-            onChange={(e) => onFilterChange({ fromDate: e.target.value, periodType: 'custom' })}
+            onChange={(e) => {
+              const val = e.target.value;
+              onFilterChange({
+                fromDate: val,
+                periodType: 'custom',
+                ...(val && /^\d{4}-\d{2}/.test(val) ? { selectedMonth: val.slice(0, 7), selectedYear: val.slice(0, 4) } : {})
+              });
+            }}
             className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
           />
         </div>

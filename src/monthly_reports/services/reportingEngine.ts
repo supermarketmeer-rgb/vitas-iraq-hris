@@ -73,17 +73,75 @@ export function getAvailableDepartments(): string[] {
 }
 
 export function getAvailableMonths(): string[] {
-  // Combine months from payroll, global snapshots, and exact workbooks
+  // Combine months from payroll, global snapshots, exact workbooks, and employee hire dates
   const months = new Set<string>();
+  const now = new Date();
+  const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+  months.add(curYM);
+  months.add(prevYM);
+
   currentDataset.metadata.reportingPeriods.payrollMonths.forEach(m => months.add(m));
   currentDataset.globalSnapshots.forEach(s => months.add(s.month));
   if ((currentExactWorkbooks as any)?.metadata?.monthsAvailable) {
     (currentExactWorkbooks as any).metadata.monthsAvailable.global?.forEach((m: string) => months.add(m));
     (currentExactWorkbooks as any).metadata.monthsAvailable.microfin?.forEach((m: string) => months.add(m));
   }
-  // Ensure 2026-10 is present
+  currentDataset.employees.forEach(e => {
+    if (e.hireDate && /^\d{4}-\d{2}/.test(String(e.hireDate))) {
+      months.add(String(e.hireDate).slice(0, 7));
+    }
+  });
   months.add('2026-10');
-  return Array.from(months).sort().reverse();
+  return Array.from(months).filter(m => /^\d{4}-\d{2}$/.test(m)).sort().reverse();
+}
+
+// Date normalization and period filter helper
+function normalizeIsoDate(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  const s = String(dateStr).trim();
+  const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const ymMatch = s.match(/^(\d{4}-\d{2})$/);
+  if (ymMatch) return `${ymMatch[1]}-01`;
+  const dmyMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+  return null;
+}
+
+function matchesDateFilter(dateStr: string | null | undefined, filters: FilterState): boolean {
+  const iso = normalizeIsoDate(dateStr);
+  if (!iso) return false;
+
+  if (filters.periodType === 'custom') {
+    if (filters.fromDate && iso < filters.fromDate) return false;
+    if (filters.toDate && iso > filters.toDate) return false;
+    return true;
+  }
+
+  if (filters.periodType === 'ytd' || filters.periodType === 'year' || filters.periodType === 'prev_year') {
+    if (filters.fromDate && filters.toDate) {
+      return iso >= filters.fromDate && iso <= filters.toDate;
+    }
+    const yr = filters.periodType === 'prev_year' ? '2025' : filters.selectedYear;
+    return iso.startsWith(yr);
+  }
+
+  if (filters.periodType === 'q2' || filters.periodType === 'q3') {
+    if (filters.fromDate && filters.toDate) {
+      return iso >= filters.fromDate && iso <= filters.toDate;
+    }
+  }
+
+  // Month / prev_month: prefer explicit fromDate/toDate when set, else selectedMonth
+  if (filters.fromDate && filters.toDate) {
+    return iso >= filters.fromDate && iso <= filters.toDate;
+  }
+  if (filters.selectedMonth) {
+    return iso.startsWith(filters.selectedMonth);
+  }
+  return true;
 }
 
 // Filter helper
@@ -328,9 +386,35 @@ export function generateReportData(filters: FilterState): any[] {
     }
 
     case 'emp_new_hires': {
-      // Filter turnover records where isNewHire is true
+      // Filter all employees by hireDate against the active reporting period / custom date range
+      if (dataset.employees && dataset.employees.length > 0) {
+        return dataset.employees
+          .filter(emp => matchesDateFilter(emp.hireDate, filters) && matchesFilters(emp, filters))
+          .map((emp: any) => ({
+            name: emp.name,
+            nameAr: emp.nameAr,
+            nameEn: emp.nameEn,
+            position: emp.position,
+            positionAr: emp.positionAr,
+            positionEn: emp.positionEn,
+            office: emp.office,
+            officeAr: emp.officeAr,
+            officeEn: emp.officeEn,
+            startDate: emp.hireDate || '',
+            gender: emp.gender,
+            genderAr: emp.genderAr,
+            genderEn: emp.genderEn,
+            category: emp.category,
+            categoryAr: emp.categoryAr,
+            categoryEn: emp.categoryEn,
+            tier: emp.tier,
+            tierAr: emp.tierAr,
+            tierEn: emp.tierEn
+          }))
+          .sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
+      }
       return dataset.turnoverEvents
-        .filter(t => t.isNewHire && matchesFilters(t, filters))
+        .filter(t => t.isNewHire && matchesDateFilter(t.startDate || t.month, filters) && matchesFilters(t, filters))
         .map(t => ({
           name: t.name,
           position: t.position,
@@ -344,11 +428,17 @@ export function generateReportData(filters: FilterState): any[] {
 
     case 'emp_resigned': {
       return dataset.turnoverEvents
-        .filter(t => t.isTerminated && matchesFilters(t, filters))
-        .map(t => ({
+        .filter(t => t.isTerminated && matchesDateFilter(t.endDate || t.month, filters) && matchesFilters(t, filters))
+        .map((t: any) => ({
           name: t.name,
+          nameAr: t.nameAr,
+          nameEn: t.nameEn,
           position: t.position,
+          positionAr: t.positionAr,
+          positionEn: t.positionEn,
           office: t.office,
+          officeAr: t.officeAr,
+          officeEn: t.officeEn,
           startDate: t.startDate || 'N/A',
           endDate: t.endDate || t.month,
           tenureYears: t.tenureYears ? Number(t.tenureYears.toFixed(1)) : 0,
@@ -359,7 +449,10 @@ export function generateReportData(filters: FilterState): any[] {
 
     case 'emp_status_changes': {
       return dataset.statusChanges
-        .filter(sc => filters.office === 'All' || sc.office.toLowerCase() === filters.office.toLowerCase())
+        .filter(sc =>
+          (filters.office === 'All' || sc.office.toLowerCase() === filters.office.toLowerCase()) &&
+          matchesDateFilter(sc.changeDate, filters)
+        )
         .map(sc => ({
           id: sc.id,
           name: sc.name,
@@ -644,31 +737,40 @@ export function computeKpiCards(reportId: string, filters: FilterState, rows: an
   const dataset = currentDataset;
   const cards: KpiCardData[] = [];
 
-  const totalEmp = dataset.employees.length;
-  const femaleCount = dataset.employees.filter(e => e.gender.toLowerCase() === 'female').length;
+  const activeEmployees = dataset.employees.filter(e => !e.isTerminated);
+  const totalEmp = activeEmployees.length || dataset.employees.length;
+  const femaleCount = activeEmployees.filter(e => e.gender.toLowerCase() === 'female').length;
   const maleCount = totalEmp - femaleCount;
-  const femalePct = Number(((femaleCount / totalEmp) * 100).toFixed(1));
-  const malePct = Number(((maleCount / totalEmp) * 100).toFixed(1));
+  const femalePct = totalEmp > 0 ? Number(((femaleCount / totalEmp) * 100).toFixed(1)) : 0;
+  const malePct = totalEmp > 0 ? Number(((maleCount / totalEmp) * 100).toFixed(1)) : 0;
+
+  const latestPayMonth = dataset.metadata.reportingPeriods.payrollMonths.includes(filters.selectedMonth)
+    ? filters.selectedMonth
+    : (dataset.metadata.reportingPeriods.payrollMonths[dataset.metadata.reportingPeriods.payrollMonths.length - 1] || '2026-09');
 
   const totalPayrollGross = dataset.payrollRecords
-    .filter(p => p.month === '2026-09')
+    .filter(p => p.month === latestPayMonth)
     .reduce((s, r) => s + (r.grossSalary || 0), 0);
 
   const totalIncentives = dataset.payrollRecords
-    .filter(p => p.month === '2026-09')
+    .filter(p => p.month === latestPayMonth)
     .reduce((s, r) => s + (r.incentives || 0), 0);
 
   const totalAllowances = dataset.payrollRecords
-    .filter(p => p.month === '2026-09')
+    .filter(p => p.month === latestPayMonth)
     .reduce((s, r) => s + (r.totalAllowances || 0), 0);
 
   const totalSS = dataset.payrollRecords
-    .filter(p => p.month === '2026-09')
+    .filter(p => p.month === latestPayMonth)
     .reduce((s, r) => s + (r.socialSecurity12 || 0), 0);
 
-  const avgSalary = totalEmp > 0 ? Math.round(totalPayrollGross / totalEmp) : 0;
-  const newHires = dataset.turnoverEvents.filter(t => t.isNewHire).length;
-  const terminations = dataset.turnoverEvents.filter(t => t.isTerminated).length;
+  const activeBasicSum = activeEmployees.reduce((s, e) => s + (e.monthlyBasicSalary || 0), 0);
+  const activeWithSalary = activeEmployees.filter(e => (e.monthlyBasicSalary || 0) > 0).length;
+  const avgSalary = totalPayrollGross > 0 && totalEmp > 0
+    ? Math.round(totalPayrollGross / totalEmp)
+    : (activeWithSalary > 0 ? Math.round(activeBasicSum / activeWithSalary) : 0);
+  const newHires = dataset.employees.filter(e => matchesDateFilter(e.hireDate, filters)).length;
+  const terminations = dataset.turnoverEvents.filter(t => t.isTerminated && matchesDateFilter(t.endDate || t.month, filters)).length;
 
   if (reportId === 'hq_report') {
     const list = rows;
