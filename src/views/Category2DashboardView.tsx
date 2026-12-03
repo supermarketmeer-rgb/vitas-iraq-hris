@@ -46,10 +46,22 @@ export const Category2DashboardView: React.FC = () => {
     return role === 'Super Admin' || role === 'HR Manager' || username === 'admin' || username === 'hrmanager' || currentUser?.id === 1 || currentUser?.id === '1';
   }, [currentUser]);
 
-  // Active employees list: Super Admin/HR see all; Branch Managers, Supervisors & Employees see scopedEmployees
-  const activeEmployees = useMemo(() => {
+  // All scoped employees (including resigned, for turnover calculation)
+  const allScopedEmployees = useMemo(() => {
     return isSuperAdminOrHR ? employees : scopedEmployees;
   }, [isSuperAdminOrHR, scopedEmployees, employees]);
+
+  const isResignedOrTerminated = (e: any): boolean => {
+    if (!e) return false;
+    if (e.isTerminated === true) return true;
+    const st = String(e.status || '').trim().toLowerCase();
+    return st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته');
+  };
+
+  // Active employees list ONLY (excludes resigned / terminated staff)
+  const activeEmployees = useMemo(() => {
+    return allScopedEmployees.filter(e => !isResignedOrTerminated(e));
+  }, [allScopedEmployees]);
 
   // Active notifications list: strictly scoped to the manager's branch
   const activeNotifications = useMemo(() => {
@@ -79,12 +91,12 @@ export const Category2DashboardView: React.FC = () => {
 
   const avgBasicSalary = totalEmployeesCount > 0 ? Math.round(totalBasicSalaries / totalEmployeesCount) : 0;
 
-  // Resigned / On Hold staff count
+  // Resigned / Terminated staff count (from full scoped pool)
   const resignedStaffCount = useMemo(() => {
-    return activeEmployees.filter(e => e.exitDate || e.exit_date || e.resignationDate || e.onHold || e.on_hold === 1 || String(e.status || '').toLowerCase().includes('resigned')).length;
-  }, [activeEmployees]);
+    return allScopedEmployees.filter(e => isResignedOrTerminated(e)).length;
+  }, [allScopedEmployees]);
 
-  const turnoverRateStr = totalEmployeesCount > 0 ? ((resignedStaffCount / totalEmployeesCount) * 100).toFixed(1) : '0.0';
+  const turnoverRateStr = allScopedEmployees.length > 0 ? ((resignedStaffCount / allScopedEmployees.length) * 100).toFixed(1) : '0.0';
 
   // Branch breakdown live calculation with bilingual office names
   const branchCounts = useMemo(() => {
