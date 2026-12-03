@@ -261,12 +261,21 @@ export const Sidebar: React.FC = () => {
     }
   };
 
+  const isEmployeeActiveForCount = (emp: any): boolean => {
+    if (!emp) return false;
+    if (emp.isTerminated === true) return false;
+    const st = String(emp.status || 'Active').trim().toLowerCase();
+    return !(st === 'inactive' || st === 'resigned' || st === 'terminated' || st.includes('غير نشط') || st.includes('مستقيل') || st.includes('منته'));
+  };
+
   // Helper to retrieve live badge count for specific modules
   const getBadgeCount = (moduleId: string): number | null => {
     switch (moduleId) {
       case 'emp-directory':
-      case 'emp-hr-directory':
-        return isBranchManager ? scopedEmployees.length : employees.length;
+      case 'emp-hr-directory': {
+        const pool = isBranchManager ? scopedEmployees : employees;
+        return pool.filter(isEmployeeActiveForCount).length;
+      }
       case 'leave-directory':
         return pendingLeavesCount > 0 ? pendingLeavesCount : null;
       case 'leave-approvals':
