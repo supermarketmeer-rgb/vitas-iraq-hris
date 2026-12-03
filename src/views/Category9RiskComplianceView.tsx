@@ -1727,13 +1727,7 @@ export const Category9RiskComplianceView: React.FC = () => {
     branch: 'المكتب الرئيسي في بابل_الحلة',
     email: '',
     phone: '',
-    modules: {
-      'emp-list': 'write',
-      'emp-add': 'write',
-      'emp-directory': 'write',
-      'cat-11-support': 'write',
-      support: 'write'
-    } as Record<string, 'write' | 'read' | 'none' | boolean>,
+    modules: {} as Record<string, 'write' | 'read' | 'none' | boolean>,
     level: 'full' as 'full' | 'read',
     canManageUsers: false,
     role: 'Employee' as UserRole,
@@ -1943,11 +1937,6 @@ export const Category9RiskComplianceView: React.FC = () => {
     const val = (newUserForm.modules as any)?.[modId];
     if (val === 'write' || val === true) return 'write';
     if (val === 'read') return 'read';
-    if (val === 'none' || val === false) return 'none';
-    // Support & Help Desk is active and accessible by default without requiring manual assignment
-    if (modId.startsWith('supp-') || modId.startsWith('support-') || modId.startsWith('sup-') || modId === 'cat-11-support' || modId === 'support') {
-      return 'write';
-    }
     return 'none';
   };
 
@@ -1955,12 +1944,7 @@ export const Category9RiskComplianceView: React.FC = () => {
     setNewUserForm(prev => {
       const nextModules = { ...prev.modules };
       if (level === 'none') {
-        // If it's a support module, mark as explicit 'none' so the default doesn't revive it
-        if (modId.startsWith('supp-') || modId.startsWith('support-') || modId.startsWith('sup-') || modId === 'cat-11-support' || modId === 'support') {
-          nextModules[modId] = 'none';
-        } else {
-          delete nextModules[modId];
-        }
+        nextModules[modId] = 'none';
       } else {
         nextModules[modId] = level;
       }
@@ -2719,75 +2703,70 @@ export const Category9RiskComplianceView: React.FC = () => {
     try {
       // NOTE: Creating a User NEVER adds or modifies records in the employees table!
 
-      // Prepare full modules map with category rollups
-      const fullModules: Record<string, any> = { ...newUserForm.modules };
+      // Prepare exact full modules map built dynamically from CATEGORY_GROUPS
+      // ONLY modules explicitly checked by the admin are granted — everything else is explicitly 'none'.
+      const rawFormModules: Record<string, any> = { ...newUserForm.modules };
+      const fullModules: Record<string, any> = {};
 
-      const categoryRollupKeys: Record<string, { catId: string; subIds: string[] }> = {
-        employees: { catId: 'cat-3-emp', subIds: ['emp-list', 'emp-add', 'emp-contracts', 'emp-org-chart', 'emp-directory', 'emp-delegation', 'emp-sync-guide', 'emp-hr-directory'] },
-        attendance: { catId: 'cat-4-leave', subIds: ['leave-attendance', 'leave-balance-report', 'leave-apply', 'leave-balance', 'leave-approvals', 'leave-timesheets', 'leave-earned', 'leave-schedule', 'leave-biometric-settings', 'leave-db-schema'] },
-        payroll: { catId: 'cat-5-payroll', subIds: ['payroll-sheet', 'payroll-payslip', 'payroll-loans', 'payroll-tax', 'payroll-end-service', 'payroll-analytics', 'pay-dashboard', 'payroll-mgmt'] },
-        recruitment: { catId: 'cat-6-recruit', subIds: ['recruit-openings', 'recruit-pipeline', 'recruit-interviews', 'recruit-offers', 'recruit-onboarding', 'recruit-dash', 'recruit-ats', 'recruit-candidate-profile'] },
-        reports: { catId: 'cat-2-dash', subIds: ['sys-dynamic-reports', 'dash-overview', 'dash-exec-1', 'dash-exec-2', 'dash-ess', 'dash-search'] },
-        risk: { catId: 'cat-9-risk', subIds: ['risk-matrix', 'risk-audit-logs', 'risk-policies', 'risk-incidents', 'risk-compliance-checklist', 'sec-roles', 'risk-assessment', 'sec-roles-permissions', 'sec-general-settings', 'sec-audit-logs', 'sec-api-keys'] },
-        settings: { catId: 'cat-10-sys', subIds: ['sys-code-view', 'sys-schema', 'sys-api-logs', 'sys-deploy-status', 'sys-sql-console', 'sys-env', 'auth-secure', 'auth-sso', 'auth-biometric'] },
-        support: {
-          catId: 'cat-11-support',
-          subIds: [
-            'supp-emp-portal', 'supp-agent-desk', 'supp-knowledge-base', 'supp-guide-center',
-            'supp-emp-handbook', 'supp-news-admin', 'supp-notif-settings', 'supp-notif-center',
-            'supp-profile-settings', 'supp-internal-chat', 'supp-mobile-app', 'supp-enterprise-nexus',
-            'support-tickets', 'support-faq', 'support-contact', 'support-guides'
-          ]
-        },
-        drivers: { catId: 'cat-drivers', subIds: ['drivers-list', 'drivers-assignments', 'drivers-trips', 'drivers-maintenance', 'drivers-fuel', 'drivers-kpi'] },
-        performance: { catId: 'cat-7-perf', subIds: ['perf-appraisals', 'perf-goals', 'perf-kpi', 'perf-training-plans', 'perf-courses'] },
-        assets: { catId: 'cat-8-assets', subIds: ['asset-inventory', 'asset-assign', 'asset-custody', 'asset-maintenance', 'asset-my-requests', 'doc-company', 'doc-templates', 'doc-my-docs'] },
-        archive: { catId: 'cat-12-archive', subIds: ['archive-digital', 'archive-cabinets', 'archive-indexing', 'archive-retention', 'archive-ocr', 'archive-audit'] }
+      const catIdToAlias: Record<string, string> = {
+        'cat-2-dash': 'reports',
+        'cat-3-emp': 'employees',
+        'cat-4-leave': 'attendance',
+        'cat-5-payroll': 'payroll',
+        'cat-6-recruit': 'recruitment',
+        'cat-7-perf': 'performance',
+        'cat-8-assets': 'assets',
+        'cat-9-risk': 'risk',
+        'cat-10-sys': 'settings',
+        'cat-11-support': 'support',
+        'cat-12-archive': 'archive',
+        'cat-drivers': 'drivers',
       };
 
-      Object.entries(categoryRollupKeys).forEach(([catKey, info]) => {
-        if (catKey === 'support') {
-          const isExplicitlyDisabled = fullModules['support'] === 'none' || fullModules['cat-11-support'] === 'none';
-          if (!isExplicitlyDisabled) {
-            fullModules['support'] = fullModules['support'] || 'write';
-            fullModules['cat-11-support'] = fullModules['cat-11-support'] || 'write';
-            info.subIds.forEach(id => {
-              if (fullModules[id] !== 'none' && fullModules[id] !== false) {
-                fullModules[id] = fullModules[id] || 'write';
-              }
-            });
-            return;
-          }
-        }
+      const isActiveWrite = (v: any) => v === 'write' || v === true;
+      const isActiveRead = (v: any) => v === 'read';
 
-        const hasWrite = info.subIds.some(id => fullModules[id] === 'write' || fullModules[id] === true) || fullModules[info.catId] === 'write';
-        const hasRead = info.subIds.some(id => fullModules[id] === 'read') || fullModules[info.catId] === 'read';
-        const catLevelGranted = fullModules[catKey] === 'write' || fullModules[catKey] === true;
-        const catLevelRead = fullModules[catKey] === 'read';
-        if (hasWrite || catLevelGranted) {
-          fullModules[catKey] = 'write';
-          fullModules[info.catId] = 'write';
-          // Ensure all sub-modules are at least 'write' if explicitly granted at category level
-          if (catLevelGranted && !hasWrite) {
-            info.subIds.forEach(id => { if (!fullModules[id] || fullModules[id] === false || fullModules[id] === 'none') fullModules[id] = 'write'; });
-          }
-        } else if (hasRead || catLevelRead) {
-          fullModules[catKey] = 'read';
-          fullModules[info.catId] = 'read';
-        } else {
-          // NOT granted: explicitly mark as 'none'
-          fullModules[catKey] = 'none';
-          fullModules[info.catId] = 'none';
-          info.subIds.forEach(id => {
-            // Do NOT override if user explicitly granted a specific sub-module
-            if (fullModules[id] === 'write' || fullModules[id] === true || fullModules[id] === 'read') {
-              // Keep it — granular user selection; re-activate parent
-              fullModules[catKey] = fullModules[id] === 'read' ? 'read' : 'write';
-              fullModules[info.catId] = fullModules[id] === 'read' ? 'read' : 'write';
+      CATEGORY_GROUPS.filter(c => c.id !== 'cat-1-auth').forEach(cat => {
+        const alias = catIdToAlias[cat.id];
+        const subIds = cat.modules.map(m => m.id);
+
+        const anySubWrite = subIds.some(id => isActiveWrite(rawFormModules[id]));
+        const anySubRead = subIds.some(id => isActiveRead(rawFormModules[id]));
+        const anySubSelected = anySubWrite || anySubRead;
+
+        if (anySubSelected) {
+          // Granular selection: preserve exact level for each sub-module, mark unselected as 'none'
+          subIds.forEach(id => {
+            if (isActiveWrite(rawFormModules[id])) {
+              fullModules[id] = 'write';
+            } else if (isActiveRead(rawFormModules[id])) {
+              fullModules[id] = 'read';
             } else {
               fullModules[id] = 'none';
             }
           });
+          const catLevel = anySubWrite ? 'write' : 'read';
+          fullModules[cat.id] = catLevel;
+          if (alias) fullModules[alias] = catLevel;
+        } else {
+          // Check if whole category was explicitly granted (e.g. via a role preset) without individual sub-module keys
+          const wholeWrite = isActiveWrite(rawFormModules[cat.id]) || (alias ? isActiveWrite(rawFormModules[alias]) : false);
+          const wholeRead = isActiveRead(rawFormModules[cat.id]) || (alias ? isActiveRead(rawFormModules[alias]) : false);
+          if (wholeWrite || wholeRead) {
+            const catLevel = wholeWrite ? 'write' : 'read';
+            fullModules[cat.id] = catLevel;
+            if (alias) fullModules[alias] = catLevel;
+            subIds.forEach(id => {
+              fullModules[id] = (rawFormModules[id] === 'none' || rawFormModules[id] === false) ? 'none' : catLevel;
+            });
+          } else {
+            // NOT selected: explicitly deny category and all its sub-modules
+            fullModules[cat.id] = 'none';
+            if (alias) fullModules[alias] = 'none';
+            subIds.forEach(id => {
+              fullModules[id] = 'none';
+            });
+          }
         }
       });
 
@@ -2957,11 +2936,7 @@ export const Category9RiskComplianceView: React.FC = () => {
         branch: 'المكتب الرئيسي في بابل_الحلة',
         email: '',
         phone: '',
-        modules: {
-          'emp-list': 'write',
-          'emp-add': 'write',
-          'emp-directory': 'write'
-        },
+        modules: {},
         level: 'full',
         canManageUsers: false,
         role: 'Employee',
@@ -3141,7 +3116,13 @@ export const Category9RiskComplianceView: React.FC = () => {
   };
 
   const handleOpenAddUserModal = () => {
+    setSelectedRolePreset('manual');
     setNewUserForm({
+      id: undefined,
+      userType: 'employee',
+      originalUsername: '',
+      originalEmployeeId: '',
+      originalEmail: '',
       username: '',
       password: '',
       fullNameAr: '',
@@ -3152,15 +3133,7 @@ export const Category9RiskComplianceView: React.FC = () => {
       branch: 'المكتب الرئيسي في بابل_الحلة',
       email: '',
       phone: '',
-      modules: {
-        employees: true,
-        attendance: false,
-        payroll: false,
-        recruitment: false,
-        risk: false,
-        settings: false,
-        reports: true
-      },
+      modules: {},
       level: 'full',
       canManageUsers: false,
       role: 'Employee' as UserRole,
@@ -5014,8 +4987,7 @@ export const Category9RiskComplianceView: React.FC = () => {
                           settings: Boolean(u.can_manage_settings),
                           attendance: false,
                           reports: false,
-                          risk: false,
-                          'cat-11-support': 'write'
+                          risk: false
                         };
 
                         if (u.allowed_screens) {
@@ -5023,14 +4995,8 @@ export const Category9RiskComplianceView: React.FC = () => {
                             const s = typeof u.allowed_screens === 'string' ? JSON.parse(u.allowed_screens) : u.allowed_screens;
                             if (s && typeof s === 'object') {
                               parsedModules = { ...s };
-                              // Support & Help Desk is always shown as permitted without relying on explicit manual addition
-                              if (parsedModules['cat-11-support'] !== 'none' && parsedModules['support'] !== 'none' && parsedModules['cat-11-support'] !== false && parsedModules['support'] !== false) {
-                                parsedModules['cat-11-support'] = parsedModules['cat-11-support'] || parsedModules['support'] || 'write';
-                              }
                             }
                           } catch (e) { }
-                        } else {
-                          parsedModules['cat-11-support'] = 'write';
                         }
 
                         const activeModEntries = Object.entries(parsedModules).filter(([_, v]) => v && v !== 'none' && v !== false);

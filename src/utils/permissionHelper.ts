@@ -54,10 +54,30 @@ export function getUserEffectivePermissions(
     };
   }
 
-  // 1. Collect legacy localStorage fallbacks first (lowest priority — NEVER overwrite fresh DB allowed_screens)
+  // 1. Authoritative server/profile permissions ALWAYS take sole precedence when present
+  // (Prevents stale localStorage entries from leaking extra modules onto a user)
   let perms: Record<string, any> = {};
+  let hasServerAllowedScreens = false;
 
-  if (typeof window !== 'undefined' && currentUser) {
+  if ((currentUser as any)?.allowed_screens) {
+    try {
+      const parsed = typeof (currentUser as any).allowed_screens === 'string'
+        ? JSON.parse((currentUser as any).allowed_screens)
+        : (currentUser as any).allowed_screens;
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        perms = { ...parsed };
+        hasServerAllowedScreens = true;
+      }
+    } catch (e) {}
+  }
+
+  if (!hasServerAllowedScreens && currentUser?.modulePermissions && typeof currentUser.modulePermissions === 'object' && Object.keys(currentUser.modulePermissions).length > 0) {
+    perms = { ...currentUser.modulePermissions };
+    hasServerAllowedScreens = true;
+  }
+
+  // 2. Only fall back to legacy localStorage caches if the server profile has NO allowed_screens
+  if (!hasServerAllowedScreens && typeof window !== 'undefined' && currentUser) {
     try {
       const rawUsers = localStorage.getItem('vitas_custom_users');
       if (rawUsers && currentUser) {
@@ -142,21 +162,6 @@ export function getUserEffectivePermissions(
     } catch (e) {
       console.error(e);
     }
-  }
-
-  // 2. Authoritative server/profile permissions ALWAYS take highest priority over any cached localStorage copy
-  if (currentUser?.modulePermissions && typeof currentUser.modulePermissions === 'object') {
-    perms = { ...perms, ...currentUser.modulePermissions };
-  }
-  if ((currentUser as any)?.allowed_screens) {
-    try {
-      const parsed = typeof (currentUser as any).allowed_screens === 'string'
-        ? JSON.parse((currentUser as any).allowed_screens)
-        : (currentUser as any).allowed_screens;
-      if (parsed && typeof parsed === 'object') {
-        perms = { ...perms, ...parsed };
-      }
-    } catch (e) {}
   }
 
   // 3. Check can_manage_* flags
@@ -263,8 +268,10 @@ export function getUserEffectivePermissions(
       ? Boolean(isAnyActive(['settings', 'cat-10-sys']) || Object.entries(perms).some(([k, v]) => k.startsWith('sys-') && k !== 'sys-dynamic-reports' && (v === 'write' || v === 'read' || v === true))) 
       : (hasCanManageFlags ? Boolean(currentUser?.can_manage_settings) : isITAdminRole),
     
-    // Support & Help Desk is universally enabled for all employees by default without requiring explicit manual assignment
-    support: perms['cat-11-support'] !== 'none' && perms['support'] !== 'none' && perms['cat-11-support'] !== false && perms['support'] !== false
+    // Support & Help Desk: when explicit per-user permissions are configured, only grant if explicitly selected
+    support: hasExplicitPerms
+      ? Boolean(isAnyActive(['support', 'cat-11-support']) || hasActivePrefix('supp-') || hasActivePrefix('support-'))
+      : (perms['cat-11-support'] !== 'none' && perms['support'] !== 'none' && perms['cat-11-support'] !== false && perms['support'] !== false)
   };
 }
 
@@ -403,8 +410,8 @@ export function isModuleAuthorized(
   // Resolve category and aliases for this module
   const { resolvedCatId, aliases } = resolveCategoryAndAlias(moduleId, catId);
 
-  // Category 11: Support & Help Desk is universally authorized for all employees by default without relying on adding it in permissions
-  if (resolvedCatId === 'cat-11-support' || resolvedCatId === 'cat-12-support' || moduleId.startsWith('supp-') || moduleId.startsWith('support-') || moduleId.startsWith('sup-')) {
+  // Category 11: Support & Help Desk is only auto-enabled for users WITHOUT explicit per-user permissions
+  if (!perms.hasExplicitPerms && (resolvedCatId === 'cat-11-support' || resolvedCatId === 'cat-12-support' || moduleId.startsWith('supp-') || moduleId.startsWith('support-') || moduleId.startsWith('sup-'))) {
     if (perms.rawModules) {
       if (perms.rawModules[moduleId] === 'none' || perms.rawModules[moduleId] === false) return false;
       if (perms.rawModules['cat-11-support'] === 'none' || perms.rawModules['cat-11-support'] === false) return false;
