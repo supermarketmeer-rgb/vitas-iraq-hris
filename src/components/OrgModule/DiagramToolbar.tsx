@@ -44,6 +44,8 @@ interface DiagramToolbarProps {
   onDownloadVisioCsv?: () => void;
   onOpenExportModal: () => void;
   isExporting?: boolean;
+  isA4CompactMode?: boolean;
+  onToggleA4CompactMode?: () => void;
 }
 
 export const DiagramToolbar: React.FC<DiagramToolbarProps> = ({
@@ -69,7 +71,9 @@ export const DiagramToolbar: React.FC<DiagramToolbarProps> = ({
   onDownloadVisioVdx,
   onDownloadVisioCsv,
   onOpenExportModal,
-  isExporting
+  isExporting,
+  isA4CompactMode = false,
+  onToggleA4CompactMode
 }) => {
   const t = translations[lang] || translations.ar;
   const isArabic = lang === 'ar';
@@ -203,11 +207,20 @@ export const DiagramToolbar: React.FC<DiagramToolbarProps> = ({
 
         {/* Dedicated 'Download as PDF/PNG' Action Group */}
         <div className="flex items-center gap-1 bg-[#0a0c10] p-0.5 rounded-xl border border-white/10">
-          {/* A4 Landscape indicator */}
-          <div className="hidden md:flex items-center gap-1.5 px-2 py-1 text-[11px] font-semibold text-teal-300 bg-teal-950/40 rounded-lg border border-teal-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
-            <span>{isArabic ? 'A4 Landscape' : 'A4 Landscape'}</span>
-          </div>
+          {/* A4 Landscape Compact Print Layout Toggle */}
+          <button
+            type="button"
+            onClick={onToggleA4CompactMode}
+            className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all cursor-pointer ${
+              isA4CompactMode
+                ? 'text-white bg-teal-600 border-teal-400 shadow-sm'
+                : 'text-teal-300 bg-teal-950/40 border-teal-500/20 hover:bg-teal-900/50'
+            }`}
+            title={isArabic ? 'تفعيل/إلغاء الترتيب المضغوط للطباعة الواضحة على ورقة A4 Landscape' : 'Toggle compact 2-row A4 Landscape print layout for crisp readability'}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${isA4CompactMode ? 'bg-white' : 'bg-teal-400'}`}></span>
+            <span>{isA4CompactMode ? 'A4 Landscape ✓' : 'A4 Landscape'}</span>
+          </button>
 
           {/* Quick PDF download button */}
           <button

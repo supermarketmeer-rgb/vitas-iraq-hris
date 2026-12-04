@@ -86,6 +86,9 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   // Collapse state: set of node IDs that are collapsed
   const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set());
 
+  // A4 Landscape Compact Print Mode (wraps each GM's departments into 2 balanced rows for crisp A4 readability)
+  const [isA4CompactMode, setIsA4CompactMode] = useState<boolean>(false);
+
   // Selection & Reporting path
   const [selectedNode, setSelectedNode] = useState<OrgNode | null>(null);
 
@@ -244,6 +247,84 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
       if (isHorizontal) {
         const layoutChildren = visibleChildren.map(computeLayout);
+
+        // In A4 Landscape Compact Mode for top_management: wrap each GM's departments into 2 balanced rows
+        // so the total diagram width drops nearly in half (~1.5:1 aspect ratio) for crisp A4 Landscape printing!
+        if (node.type === 'top_management' && isA4CompactMode && layoutChildren.length > 6) {
+          const GM_GROUP_GAP = 80;
+          const ROW_GAP = 56;
+          const childStartY = CARD_HEIGHT + VERTICAL_GAP;
+
+          // Group children by their responsible GM id preserving order
+          const gmOrder: string[] = [];
+          const gmGroups = new Map<string, LayoutNode[]>();
+          for (const lc of layoutChildren) {
+            const mgId = String((lc.node as any)?.metadata?.mg_id || 'gm-1');
+            if (!gmGroups.has(mgId)) {
+              gmOrder.push(mgId);
+              gmGroups.set(mgId, []);
+            }
+            gmGroups.get(mgId)!.push(lc);
+          }
+
+          const childrenWithOffsets: LayoutChild[] = [];
+          let groupX = 0;
+          let maxTotalHeight = childStartY;
+
+          for (const mgId of gmOrder) {
+            const grp = gmGroups.get(mgId) || [];
+            const row1Count = Math.ceil(grp.length / 2);
+            const row1 = grp.slice(0, row1Count);
+            const row2 = grp.slice(row1Count);
+
+            const row1W = row1.reduce((a, c) => a + c.width, 0) + Math.max(0, row1.length - 1) * HORIZONTAL_GAP;
+            const row2W = row2.reduce((a, c) => a + c.width, 0) + Math.max(0, row2.length - 1) * HORIZONTAL_GAP;
+            const grpW = Math.max(CARD_WIDTH, row1W, row2W);
+
+            const row1MaxH = row1.reduce((m, c) => Math.max(m, c.height), 0);
+            const row2MaxH = row2.reduce((m, c) => Math.max(m, c.height), 0);
+
+            let rx1 = groupX + (grpW - row1W) / 2;
+            for (const c of row1) {
+              childrenWithOffsets.push({
+                layout: c,
+                relX: rx1,
+                relY: childStartY,
+                isVerticalChild: false,
+                isDirectChain: false
+              });
+              rx1 += c.width + HORIZONTAL_GAP;
+            }
+
+            const row2Y = childStartY + row1MaxH + ROW_GAP;
+            let rx2 = groupX + (grpW - row2W) / 2;
+            for (const c of row2) {
+              childrenWithOffsets.push({
+                layout: c,
+                relX: rx2,
+                relY: row2Y,
+                isVerticalChild: false,
+                isDirectChain: false
+              });
+              rx2 += c.width + HORIZONTAL_GAP;
+            }
+
+            const grpBottom = row2.length > 0 ? (row2Y + row2MaxH) : (childStartY + row1MaxH);
+            if (grpBottom > maxTotalHeight) maxTotalHeight = grpBottom;
+            groupX += grpW + GM_GROUP_GAP;
+          }
+
+          const totalW = Math.max(CARD_WIDTH * 2 + 60, groupX - GM_GROUP_GAP);
+          return {
+            node,
+            width: totalW,
+            height: maxTotalHeight,
+            cardX: (totalW - CARD_WIDTH) / 2,
+            cardY: 0,
+            children: childrenWithOffsets
+          };
+        }
+
         const childrenTotalWidth =
           layoutChildren.reduce((acc, c) => acc + c.width, 0) +
           (layoutChildren.length - 1) * HORIZONTAL_GAP;
@@ -522,7 +603,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       nodes: flatNodes,
       gmConnector: gmConnectorData
     };
-  }, [rootNode, collapsedNodes, lang]);
+  }, [rootNode, collapsedNodes, lang, isA4CompactMode]);
 
   // Center chart in viewport initially or on fit
   const handleFitScreen = useCallback(() => {
@@ -758,6 +839,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
           onDownloadVisioCsv={handleQuickDownloadVisioCsv}
           onOpenExportModal={() => setIsExportModalOpen(true)}
           isExporting={isExporting}
+          isA4CompactMode={isA4CompactMode}
+          onToggleA4CompactMode={() => setIsA4CompactMode(prev => !prev)}
         />
       </div>
 
@@ -806,18 +889,20 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               </linearGradient>
             </defs>
 
-            {/* Co-General Managers horizontal peer bridge (same Top Management level) */}
+            {/* Co-General Managers horizontal dashed peer bridge (same Top Management level) */}
             {rootNode.type === 'top_management' && layoutTree.gmConnector && (
               <g key="gm-dual-connectors">
                 <path
                   d={`M ${layoutTree.gmConnector.x1} ${layoutTree.gmConnector.y} L ${layoutTree.gmConnector.x2} ${layoutTree.gmConnector.y}`}
                   fill="none"
-                  stroke="url(#connectorGradient)"
-                  strokeWidth={1.5}
-                  strokeDasharray="6 4"
+                  stroke="#0d9488"
+                  strokeWidth={2.5}
+                  strokeDasharray="8 5"
                   strokeLinecap="round"
-                  opacity={0.7}
+                  opacity={0.95}
                 />
+                <circle cx={layoutTree.gmConnector.x1} cy={layoutTree.gmConnector.y} r="4" fill="#0d9488" />
+                <circle cx={layoutTree.gmConnector.x2} cy={layoutTree.gmConnector.y} r="4" fill="#0d9488" />
               </g>
             )}
 
@@ -851,12 +936,14 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                 const endY = item.absY;
                 pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
               } else if (item.node.type === 'department') {
-                // Department branching from the central vertical stem at midY
+                // Department branching cleanly from its responsible GM card bottom-center down to its bus and into the department top
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
+                const startY = item.parentAbsY + CARD_HEIGHT;
                 const endX = item.absX + CARD_WIDTH / 2;
                 const endY = item.absY;
-                const midY = item.parentAbsY + CARD_HEIGHT + VERTICAL_GAP / 2;
-                pathD = `M ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
+                const isSecondRow = endY > startY + VERTICAL_GAP + 40;
+                const busY = isSecondRow ? (endY - 26) : (startY + VERTICAL_GAP / 2);
+                pathD = `M ${startX} ${startY} L ${startX} ${busY} L ${endX} ${busY} L ${endX} ${endY}`;
               } else {
                 // Standard horizontal stepped connector (Office -> Wings)
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
@@ -900,11 +987,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                 onToggleCollapse={handleToggleCollapse}
                 isSelected={selectedNode?.id === item.node.id || (selectedNode?.id === rootNode.id && (item.node.id === 'gm-1' || item.node.id === 'gm-2'))}
                 onSelectNode={(node) => {
-                  if (node.id === 'gm-1' || node.id === 'gm-2') {
-                    setSelectedNode({ ...rootNode, title_ar: 'المدير العام', title: 'General Manager' });
-                  } else {
-                    setSelectedNode(node);
-                  }
+                  setSelectedNode(node);
                 }}
                 isInReportingPath={reportingPathNodeIds.has(item.node.id) || (reportingPathNodeIds.has(rootNode.id) && (item.node.id === 'gm-1' || item.node.id === 'gm-2'))}
                 isSearchMatched={searchMatchedNodeIds.has(item.node.id) || (searchMatchedNodeIds.has(rootNode.id) && (item.node.id === 'gm-1' || item.node.id === 'gm-2'))}
