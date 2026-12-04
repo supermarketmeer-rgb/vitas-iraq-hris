@@ -563,8 +563,10 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       return result;
     }
 
+    const CANVAS_PAD_X = 28;
+    const CANVAS_PAD_Y = 12;
     const calculated = computeLayout(rootNode);
-    const flatNodes = flatten(calculated, 0, 0);
+    const flatNodes = flatten(calculated, CANVAS_PAD_X, CANVAS_PAD_Y);
 
     // Requirement #5: Credit Coordinator reports directly to Credit Department
     const creditDeptNode = flatNodes.find(
@@ -591,15 +593,15 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       gmConnectorData = {
         x1: firstGm.absX + CARD_WIDTH,
         x2: lastGm.absX,
-        y: CARD_HEIGHT / 2,
+        y: firstGm.absY + CARD_HEIGHT / 2,
         midX: (firstGm.absX + CARD_WIDTH + lastGm.absX) / 2,
-        busY: CARD_HEIGHT + VERTICAL_GAP / 2
+        busY: firstGm.absY + CARD_HEIGHT + VERTICAL_GAP / 2
       };
     }
 
     return {
-      treeWidth: calculated.width,
-      treeHeight: calculated.height,
+      treeWidth: calculated.width + CANVAS_PAD_X * 2,
+      treeHeight: calculated.height + CANVAS_PAD_Y * 2,
       nodes: flatNodes,
       gmConnector: gmConnectorData
     };
