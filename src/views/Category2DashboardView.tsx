@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { EmptyState } from '../components/EmptyState';
 import { EmployeePortal } from '../components/EmployeePortal';
@@ -38,6 +38,44 @@ export const Category2DashboardView: React.FC = () => {
   } = useApp();
 
   const [dashSearchQuery, setDashSearchQuery] = useState('');
+  const [archiveExpiryAlerts, setArchiveExpiryAlerts] = useState<any[]>([]);
+
+  // Fetch expired / expiring-within-30-days Digital Archive documents for System Overview alerts
+  useEffect(() => {
+    if (activeModuleId !== 'dash-overview') return;
+    let cancelled = false;
+    fetch('/api/archive/documents?expiry_filter=has_expiry')
+      .then(res => (res.ok ? res.json() : []))
+      .then((docs) => {
+        if (cancelled || !Array.isArray(docs)) return;
+        const urgent = docs
+          .filter((d: any) => d.status !== 'archived' && d.days_until_expiry !== null && d.days_until_expiry !== undefined && Number(d.days_until_expiry) <= 30)
+          .sort((a: any, b: any) => Number(a.days_until_expiry) - Number(b.days_until_expiry))
+          .slice(0, 15)
+          .map((d: any) => {
+            const days = Number(d.days_until_expiry);
+            const isExpired = days < 0;
+            const owner = d.employee_name || 'وثيقة عامة للشركة';
+            return {
+              id: `archive-exp-${d.id}`,
+              isArchiveExpiry: true,
+              isExpired,
+              title: isExpired
+                ? `وثيقة منتهية الصلاحية: ${d.title}`
+                : `وثيقة قريبة الانتهاء: ${d.title}`,
+              message: isExpired
+                ? `${owner} · انتهت صلاحيتها بتاريخ ${d.expiry_date} (منذ ${Math.abs(days)} يوم) — اضغط للمتابعة`
+                : days === 0
+                  ? `${owner} · تنتهي صلاحيتها اليوم (${d.expiry_date}) — اضغط للمتابعة`
+                  : `${owner} · تنتهي بتاريخ ${d.expiry_date} (متبقي ${days} يوم) — اضغط للمتابعة`,
+              timestamp: d.expiry_date
+            };
+          });
+        setArchiveExpiryAlerts(urgent);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeModuleId]);
 
   // Super Admin & HR Manager have full company-wide visibility
   const isSuperAdminOrHR = useMemo(() => {
@@ -63,10 +101,11 @@ export const Category2DashboardView: React.FC = () => {
     return allScopedEmployees.filter(e => !isResignedOrTerminated(e));
   }, [allScopedEmployees]);
 
-  // Active notifications list: strictly scoped to the manager's branch
+  // Active notifications list: strictly scoped to the manager's branch + urgent Digital Archive expiry alerts
   const activeNotifications = useMemo(() => {
-    return isBranchManager ? scopedNotifications : notifications;
-  }, [isBranchManager, scopedNotifications, notifications]);
+    const base = isBranchManager ? scopedNotifications : notifications;
+    return [...archiveExpiryAlerts, ...base];
+  }, [isBranchManager, scopedNotifications, notifications, archiveExpiryAlerts]);
 
   // Active leave requests: scoped to the permitted employees
   const activeLeaveRequests = useMemo(() => {
@@ -373,29 +412,45 @@ export const Category2DashboardView: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[360px] overflow-y-auto custom-scrollbar">
-                {activeNotifications.map(n => (
+                {activeNotifications.map((n: any) => {
+                  const isArchExp = Boolean(n.isArchiveExpiry);
+                  const isExpired = Boolean(n.isExpired);
+                  return (
                   <div
                     key={n.id}
                     dir="rtl"
-                    className={`dash-inner-card p-3 rounded-2xl border space-y-1 transition-all shadow-2xs ${isDark
-                        ? 'bg-[#06080d] border-white/10 text-slate-200 hover:border-teal-500/40'
-                        : 'bg-[#eef2f6] border-slate-300 text-slate-900 hover:bg-[#e2e8f0]'
-                      }`}
+                    onClick={isArchExp ? () => setActiveModuleId('archive-expiry') : undefined}
+                    className={`dash-inner-card p-3 rounded-2xl border space-y-1 transition-all shadow-2xs ${
+                      isArchExp
+                        ? (isExpired
+                            ? (isDark ? 'bg-rose-950/35 border-rose-500/40 text-slate-100 hover:border-rose-400 cursor-pointer' : 'bg-rose-50 border-rose-300 text-slate-900 hover:bg-rose-100 cursor-pointer')
+                            : (isDark ? 'bg-amber-950/30 border-amber-500/40 text-slate-100 hover:border-amber-400 cursor-pointer' : 'bg-amber-50 border-amber-300 text-slate-900 hover:bg-amber-100 cursor-pointer'))
+                        : (isDark
+                            ? 'bg-[#06080d] border-white/10 text-slate-200 hover:border-teal-500/40'
+                            : 'bg-[#eef2f6] border-slate-300 text-slate-900 hover:bg-[#e2e8f0]')
+                    }`}
                   >
                     <div className="flex items-center justify-between font-bold text-xs">
-                      <span className={`flex items-center gap-1.5 ${isDark ? 'text-teal-400' : 'text-teal-800'}`}>
-                        <span className="material-symbols-outlined text-base">notifications</span>
-                        <span>{localizeNotificationTitle(n.title, 'ar')}</span>
+                      <span className={`flex items-center gap-1.5 ${
+                        isArchExp
+                          ? (isExpired ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400')
+                          : (isDark ? 'text-teal-400' : 'text-teal-800')
+                      }`}>
+                        <span className="material-symbols-outlined text-base">
+                          {isArchExp ? (isExpired ? 'error' : 'warning') : 'notifications'}
+                        </span>
+                        <span>{isArchExp ? n.title : localizeNotificationTitle(n.title, 'ar')}</span>
                       </span>
                       <span className={`text-[10px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                        {localizeTimestamp(n.timestamp, 'ar')}
+                        {isArchExp ? n.timestamp : localizeTimestamp(n.timestamp, 'ar')}
                       </span>
                     </div>
                     <p className={`text-xs font-normal text-right ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                      {localizeNotificationMessage(n.message, 'ar')}
+                      {isArchExp ? n.message : localizeNotificationMessage(n.message, 'ar')}
                     </p>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
