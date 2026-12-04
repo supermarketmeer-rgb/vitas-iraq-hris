@@ -101,10 +101,11 @@ export async function generatePayrollTemplateExcel(
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
 
-  // 1. Column Definitions exactly matching the table on screen (36 columns)
+  // 1. Column Definitions exactly matching the table on screen (37 columns)
   const columns = [
     { header: 'No.', key: 'no', width: 6, align: 'center' },
     { header: 'Badge No.', key: 'badge_no', width: 14, align: 'center' },
+    { header: '10%? (Y/N)', key: 'allowance_deduction_10', width: 12, align: 'center' },
     { header: 'Branch', key: 'branch', width: 16, align: 'left' },
     { header: 'Employee Name_En', key: 'name_en', width: 28, align: 'left' },
     { header: 'Position', key: 'position', width: 32, align: 'left' },
@@ -198,6 +199,7 @@ export async function generatePayrollTemplateExcel(
     const rowValues = {
       no: index + 1,
       badge_no: String(row.badge_no || row.badgeNo || row.employee_id || ''),
+      allowance_deduction_10: String(row.allowance_deduction_10 || row.allowanceDeduction10 || 'Y').trim().toUpperCase(),
       branch: row.branch || row.location_en || row.location_ar || '',
       name_en: row.employee_name_en || row.fullNameEn || row.name || '',
       position: row.position_en || row.position || row.jobTitleEn || '',
@@ -335,32 +337,33 @@ export async function generatePayrollTemplateExcel(
   const totalValues: Record<string, any> = {
     no: '',
     badge_no: '',
+    allowance_deduction_10: '',
     branch: '',
     name_en: 'Totals / المجموع',
     position: '',
     department: '',
     start_date: '',
-    basic_salary: { formula: `SUM(H2:H${totalRowIndex - 1})` },
-    current_month_basic: { formula: `SUM(I2:I${totalRowIndex - 1})` },
-    phone_allowance: { formula: `SUM(J2:J${totalRowIndex - 1})` },
-    incentives: { formula: `SUM(K2:K${totalRowIndex - 1})` },
-    transportation: { formula: `SUM(L2:L${totalRowIndex - 1})` },
-    bonus: { formula: `SUM(M2:M${totalRowIndex - 1})` },
-    family_allowance: { formula: `SUM(N2:N${totalRowIndex - 1})` },
-    cert_allowance: { formula: `SUM(O2:O${totalRowIndex - 1})` },
-    overtime: { formula: `SUM(P2:P${totalRowIndex - 1})` },
-    earned_leave: { formula: `SUM(Q2:Q${totalRowIndex - 1})` },
-    gross_salary: { formula: `SUM(R2:R${totalRowIndex - 1})` },
-    social_security: { formula: `SUM(S2:S${totalRowIndex - 1})` },
-    income_tax: { formula: `SUM(T2:T${totalRowIndex - 1})` },
-    insurance: { formula: `SUM(U2:U${totalRowIndex - 1})` },
-    loan_payment: { formula: `SUM(V2:V${totalRowIndex - 1})` },
-    absence_days: { formula: `SUM(W2:W${totalRowIndex - 1})` },
-    other_deductions: { formula: `SUM(X2:X${totalRowIndex - 1})` },
-    total_deductions: { formula: `SUM(Y2:Y${totalRowIndex - 1})` },
-    net_salary: { formula: `SUM(Z2:Z${totalRowIndex - 1})` },
+    basic_salary: { formula: `SUM(I2:I${totalRowIndex - 1})` },
+    current_month_basic: { formula: `SUM(J2:J${totalRowIndex - 1})` },
+    phone_allowance: { formula: `SUM(K2:K${totalRowIndex - 1})` },
+    incentives: { formula: `SUM(L2:L${totalRowIndex - 1})` },
+    transportation: { formula: `SUM(M2:M${totalRowIndex - 1})` },
+    bonus: { formula: `SUM(N2:N${totalRowIndex - 1})` },
+    family_allowance: { formula: `SUM(O2:O${totalRowIndex - 1})` },
+    cert_allowance: { formula: `SUM(P2:P${totalRowIndex - 1})` },
+    overtime: { formula: `SUM(Q2:Q${totalRowIndex - 1})` },
+    earned_leave: { formula: `SUM(R2:R${totalRowIndex - 1})` },
+    gross_salary: { formula: `SUM(S2:S${totalRowIndex - 1})` },
+    social_security: { formula: `SUM(T2:T${totalRowIndex - 1})` },
+    income_tax: { formula: `SUM(U2:U${totalRowIndex - 1})` },
+    insurance: { formula: `SUM(V2:V${totalRowIndex - 1})` },
+    loan_payment: { formula: `SUM(W2:W${totalRowIndex - 1})` },
+    absence_days: { formula: `SUM(X2:X${totalRowIndex - 1})` },
+    other_deductions: { formula: `SUM(Y2:Y${totalRowIndex - 1})` },
+    total_deductions: { formula: `SUM(Z2:Z${totalRowIndex - 1})` },
+    net_salary: { formula: `SUM(AA2:AA${totalRowIndex - 1})` },
     name_ar: '',
-    children_count: { formula: `SUM(AB2:AB${totalRowIndex - 1})` },
+    children_count: { formula: `SUM(AC2:AC${totalRowIndex - 1})` },
     child_dob_1: '',
     child_dob_2: '',
     child_dob_3: '',
@@ -368,7 +371,7 @@ export async function generatePayrollTemplateExcel(
     child_dob_5: '',
     child_dob_6: '',
     marital_status: '',
-    spouse_allowance: { formula: `SUM(AJ2:AJ${totalRowIndex - 1})` }
+    spouse_allowance: { formula: `SUM(AK2:AK${totalRowIndex - 1})` }
   };
 
   const totalRow = worksheet.addRow(totalValues);
