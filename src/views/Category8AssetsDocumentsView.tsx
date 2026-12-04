@@ -73,19 +73,14 @@ export const Category8AssetsDocumentsView: React.FC = () => {
   }>>(() => {
     try {
       const saved = localStorage.getItem('vitas_user_asset_requests');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return [
-      {
-        id: 'REQ-101',
-        deviceName: 'حاسوب محمول Dell Latitude 5540',
-        category: 'أجهزة حاسوب',
-        reason: 'تحديث جهاز العمل للفرع الميداني',
-        urgency: 'عادي',
-        requestDate: '2026-11-10',
-        status: 'معتمد ومخصص'
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((r: any) => r?.id !== 'REQ-101');
+        }
       }
-    ];
+    } catch {}
+    return [];
   });
 
   // Document Form State
@@ -136,7 +131,7 @@ export const Category8AssetsDocumentsView: React.FC = () => {
       assetTag: assetTag || `AST-${Math.floor(1000 + Math.random() * 9000)}`,
       name: assetName,
       category: assetCat,
-      serialNumber: serialNum || 'SN-9008112',
+      serialNumber: serialNum || '',
       branch: assignedEmp ? (assignedEmp.branch || assignedEmp.location_ar || branch) : branch,
       status: assignedEmp ? 'مُسلّم لموظف' : 'متاح',
       purchaseDate: new Date().toISOString().split('T')[0]
@@ -199,222 +194,8 @@ export const Category8AssetsDocumentsView: React.FC = () => {
   // 5. User Uploaded Documents
   // =========================================================================
   const allSynthesizedDossierDocuments = useMemo(() => {
-    const list: DocumentRecord[] = [];
-
-    // 1. Incorporate all existing uploaded document records
-    documentRecords.forEach(doc => {
-      list.push(doc);
-    });
-
-    // 2. Synthesize official automated records per employee
-    allEmployeesList.forEach(emp => {
-      const empId = String(emp.id || emp.employeeId || emp.badgeNo || 'EMP');
-      const empName = emp.fullNameAr || emp.fullName || 'موظف فيتاس';
-      const branchName = emp.branch || emp.location_ar || 'المكتب الرئيسي في بابل_الحلة';
-      const jobTitle = emp.jobTitle || emp.position_ar || 'موظف';
-      const salary = emp.salary || emp.basicSalary || 'حسب الكادر';
-      const joinDate = emp.joinDate || emp.contractStartDate || '2026-01-01';
-      const contractEnd = emp.contractEndDate || '2026-12-31';
-
-      // (A) OFFICIAL CONTRACT DOCUMENT
-      const contractDocNumber = `CNT-${emp.badgeNo || emp.employeeId || empId}`;
-      const contractHtml = `
-        <div style="font-family:'Segoe UI', Tahoma, sans-serif; padding:40px; color:#0f172a; direction:rtl; line-height:1.8;">
-          <div style="text-align:center; border-bottom:2px solid #0F2942; padding-bottom:15px; margin-bottom:20px;">
-            <div style="font-size:13px; font-weight:bold; color:#0284c7;">شركة فيتاس العراق للتمويل الأصغر (VITAS IRAQ)</div>
-            <h1 style="font-size:24px; color:#0F2942; margin:6px 0;">عقد عمل رسمي موحد</h1>
-            <div style="font-size:12px; color:#64748b;">رقم التوثيق المعتمد: ${contractDocNumber} · السنة التعاقدية 2026</div>
-          </div>
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px; font-size:13px;">
-            <p><strong>الطرف الأول (صاحب العمل):</strong> شركة فيتاس العراق للتمويل الأصغر - المكتب الرئيسي في بابل_الحلة</p>
-            <p><strong>الطرف الثاني (الموظف):</strong> ${empName} (الرقم الوظيفي: ${emp.employeeId || emp.badgeNo || empId})</p>
-            <p><strong>المسمى الوظيفي:</strong> ${jobTitle} · <strong>الفرع:</strong> ${branchName}</p>
-            <p><strong>مدة العقد:</strong> يبدأ من تاريخ <strong>${joinDate}</strong> وحتى <strong>${contractEnd}</strong></p>
-            <p><strong>الراتب الأساسي الشهري:</strong> ${Number(salary).toLocaleString()} دينار عراقي</p>
-          </div>
-          <div style="font-size:12.5px; color:#334155;">
-            <h3 style="color:#0F2942; border-bottom:1px solid #cbd5e1; padding-bottom:4px;">البنود والالتزامات الجوهرية:</h3>
-            <p>1. يلتزم الطرف الثاني بأداء واجباته الوظيفية المنصوص عليها في الوصف الوظيفي بكل أمانة ودقة ووفق سياسات المؤسسة.</p>
-            <p>2. يخضع هذا العقد لقانون العمل العراقي وقانون التقاعد والضمان الاجتماعي للعمال واللوائح الداخلية لفيتاس العراق.</p>
-            <p>3. يلتزم الطرف الثاني بالحفاظ على سرية معلومات العملاء والبيانات المالية للمؤسسة طيلة فترة خدمته وبعد انتهائها.</p>
-          </div>
-          <div style="display:flex; justify-content:space-between; margin-top:50px; padding-top:20px; border-top:1px dashed #cbd5e1; font-size:12px;">
-            <div style="text-align:center;">
-              <p>توقيع الطرف الثاني (الموظف)</p>
-              <p style="font-weight:bold; margin-top:25px;">${empName}</p>
-            </div>
-            <div style="text-align:center;">
-              <p>اعتماد الطرف الأول (إدارة الموارد البشرية)</p>
-              <p style="font-weight:bold; margin-top:25px; color:#047857;">معتمد وموقع إلكترونياً ✔</p>
-            </div>
-          </div>
-        </div>
-      `;
-
-      list.push({
-        id: `auto-cnt-${empId}`,
-        docNumber: contractDocNumber,
-        title: `عقد عمل رسمي معتمد - ${empName}`,
-        type: 'عقد',
-        department: emp.department || 'الموارد البشرية',
-        uploadedBy: 'نظام إدارة العقود المركزي (Module 01 & 02)',
-        uploadDate: joinDate,
-        fileSize: '2.1 MB',
-        category: 'عقود العمل وملاحق التعيين',
-        employeeId: empId,
-        employeeName: empName,
-        contentHtml: contractHtml,
-        description: `العقد الوظيفي المعتمد للموظف ${empName} بوظيفة ${jobTitle} بفرع ${branchName}.`
-      });
-
-      // (B) OFFICIAL PERFORMANCE APPRAISAL
-      const appraisalDocNumber = `PRF-${emp.badgeNo || emp.employeeId || empId}-2026`;
-      const perfScore = emp.perfRating ? Number(emp.perfRating) : 4.5;
-      const appraisalHtml = `
-        <div style="font-family:'Segoe UI', Tahoma, sans-serif; padding:40px; color:#0f172a; direction:rtl; line-height:1.8;">
-          <div style="text-align:center; border-bottom:2px solid #0F2942; padding-bottom:15px; margin-bottom:20px;">
-            <div style="font-size:13px; font-weight:bold; color:#0284c7;">شركة فيتاس العراق للتمويل الأصغر (VITAS IRAQ)</div>
-            <h1 style="font-size:24px; color:#0F2942; margin:6px 0;">استمارة تقييم الأداء السنوي المعتمد</h1>
-            <div style="font-size:12px; color:#64748b;">رقم التقرير: ${appraisalDocNumber} · دورة التقييم السنوية 2026</div>
-          </div>
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px; font-size:13px;">
-            <p><strong>الموظف الخاضع للتقييم:</strong> ${empName} (الرقم: ${emp.employeeId || empId})</p>
-            <p><strong>الوظيفة والفرع:</strong> ${jobTitle} - فرع ${branchName}</p>
-            <p><strong>الدرجة النهائية للتقييم:</strong> <span style="font-size:16px; font-weight:bold; color:#047857;">${perfScore.toFixed(1)} من 5.0 (ممتاز / Very Good)</span></p>
-            <p><strong>نسبة تحقيق مؤشرات الأداء (KPIs):</strong> ${(perfScore * 20).toFixed(0)}% تحقيق مستهدفات الجودة ومحفظة التمويل</p>
-          </div>
-          <div style="font-size:12.5px; color:#334155;">
-            <h3 style="color:#0F2942; border-bottom:1px solid #cbd5e1; padding-bottom:4px;">توصيات لجنة التقييم والإشراف:</h3>
-            <p>• إشادة بمستوى الانضباط والالتزام بالسياسات الإجرائية ومحفظة القروض في فرع ${branchName}.</p>
-            <p>• التوصية بالترقية واستحقاق المكافأة السنوية الدورية بناءً على النتائج المعتمدة.</p>
-          </div>
-          <div style="display:flex; justify-content:space-between; margin-top:50px; padding-top:20px; border-top:1px dashed #cbd5e1; font-size:12px;">
-            <div style="text-align:center;">
-              <p>توقيع المشرف المباشر ومدير الفرع</p>
-              <p style="font-weight:bold; margin-top:25px;">مدير فرع ${branchName}</p>
-            </div>
-            <div style="text-align:center;">
-              <p>مصادقة مدير الموارد البشرية</p>
-              <p style="font-weight:bold; margin-top:25px; color:#047857;">معتمد ومؤرشف بـ MySQL ✔</p>
-            </div>
-          </div>
-        </div>
-      `;
-
-      list.push({
-        id: `auto-prf-${empId}`,
-        docNumber: appraisalDocNumber,
-        title: `تقرير تقييم الأداء السنوي - ${empName}`,
-        type: 'تقرير',
-        department: emp.department || 'الموارد البشرية',
-        uploadedBy: 'لجنة تقييم الأداء المؤسسي (Module 11)',
-        uploadDate: '2026-11-01',
-        fileSize: '1.8 MB',
-        category: 'تقارير وتقييمات الأداء',
-        employeeId: empId,
-        employeeName: empName,
-        contentHtml: appraisalHtml,
-        description: `التقييم السنوي المعتمد للموظف ${empName} بمعدل ${perfScore.toFixed(1)}/5.0.`
-      });
-
-      // (C) ASSET HANDOVER & CUSTODY DECLARATION
-      const assetHandoverDocNumber = `AST-REC-${emp.badgeNo || emp.employeeId || empId}`;
-      const assignedAssets = assetRecords.filter(a => 
-        (a.branch && a.branch === branchName) || 
-        (a.assignedTo && (a.assignedTo.includes(empName) || String(a.assignedTo) === empId))
-      );
-
-      const handoverHtml = `
-        <div style="font-family:'Segoe UI', Tahoma, sans-serif; padding:40px; color:#0f172a; direction:rtl; line-height:1.8;">
-          <div style="text-align:center; border-bottom:2px solid #0F2942; padding-bottom:15px; margin-bottom:20px;">
-            <div style="font-size:13px; font-weight:bold; color:#0284c7;">شركة فيتاس العراق للتمويل الأصغر (VITAS IRAQ)</div>
-            <h1 style="font-size:24px; color:#0F2942; margin:6px 0;">محضر استلام وتسليم عهدة وأجهزة عمل</h1>
-            <div style="font-size:12px; color:#64748b;">رقم المحضر: ${assetHandoverDocNumber} · قسم تكنولوجيا المعلومات والخدمات الإدارية</div>
-          </div>
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px; font-size:13px;">
-            <p>أقر أنا الموظف: <strong>${empName}</strong> (الرقم الوظيفي: ${emp.employeeId || empId})</p>
-            <p>العامل في فرع: <strong>${branchName}</strong> بمسمى <strong>${jobTitle}</strong></p>
-            <p>بأني قد استلمت الأجهزة والعهد المبينة أدناه بحالة ممتازة وصالحة للعمل:</p>
-            <ul style="margin:8px 0; padding-right:20px;">
-              ${assignedAssets.length > 0 ? assignedAssets.map(a => `<li>${a.name} (رمز: ${a.assetTag} - S/N: ${a.serialNumber})</li>`).join('') : `
-                <li>حاسوب محمول للأعمال Dell Latitude 5540 (رمز: VTS-AST-${emp.badgeNo || '901'} - S/N: SN-8829011)</li>
-                <li>بريد إلكتروني مؤسسي وحسابات النظام المصرفي والخدمة الذاتية (ESS)</li>
-              `}
-            </ul>
-          </div>
-          <div style="font-size:12px; color:#64748b;">
-            أتعهد بالحفاظ على هذه العهد واستخدامها لأغراض العمل المؤسسي وإعادتها فور طلب الإدارة أو عند براءة الذمة وإنهاء الخدمة.
-          </div>
-          <div style="display:flex; justify-content:space-between; margin-top:40px; padding-top:20px; border-top:1px dashed #cbd5e1; font-size:12px;">
-            <div style="text-align:center;">
-              <p>المستلم (الموظف)</p>
-              <p style="font-weight:bold; margin-top:20px;">${empName}</p>
-            </div>
-            <div style="text-align:center;">
-              <p>مسؤول تقنية المعلومات والعهد (IT/Admin)</p>
-              <p style="font-weight:bold; margin-top:20px; color:#047857;">معتمد ومطابق للمخزون ✔</p>
-            </div>
-          </div>
-        </div>
-      `;
-
-      list.push({
-        id: `auto-ast-${empId}`,
-        docNumber: assetHandoverDocNumber,
-        title: `محضر تسليم عهدة وأجهزة حاسوب - ${empName}`,
-        type: 'تقرير',
-        department: 'تكنولوجيا المعلومات والخدمات الإدارية',
-        uploadedBy: 'قسم الـ IT والخدمات الإدارية (Module 08)',
-        uploadDate: joinDate,
-        fileSize: '1.2 MB',
-        category: 'محاضر العهد والتسليم',
-        employeeId: empId,
-        employeeName: empName,
-        contentHtml: handoverHtml,
-        description: `محضر استلام العهدة المعتمد للموظف ${empName} في فرع ${branchName}.`
-      });
-
-      // (D) IDENTITY & ONBOARDING RECORD
-      const idDocNumber = `ID-${emp.nationalId || emp.badgeNo || emp.employeeId || empId}`;
-      const idHtml = `
-        <div style="font-family:'Segoe UI', Tahoma, sans-serif; padding:40px; color:#0f172a; direction:rtl; line-height:1.8;">
-          <div style="text-align:center; border-bottom:2px solid #0F2942; padding-bottom:15px; margin-bottom:20px;">
-            <div style="font-size:13px; font-weight:bold; color:#0284c7;">شركة فيتاس العراق للتمويل الأصغر (VITAS IRAQ)</div>
-            <h1 style="font-size:24px; color:#0F2942; margin:6px 0;">سجل الهوية والوثائق الثبوتية ومباشرة العمل</h1>
-            <div style="font-size:12px; color:#64748b;">رقم التوثيق: ${idDocNumber} · ملف الخدمة الوظيفي المعتمد</div>
-          </div>
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:20px; font-size:13px;">
-            <p><strong>الاسم الرباعي واللقب:</strong> ${empName}</p>
-            <p><strong>رقم البطاقة الوطنية / الهوية:</strong> ${emp.nationalId || '199018827101'}</p>
-            <p><strong>رقم الباج الوظيفي:</strong> ${emp.badgeNo || emp.employeeId || empId}</p>
-            <p><strong>تاريخ المباشرة الرسمية:</strong> ${joinDate}</p>
-            <p><strong>الحساب المصرفي (IBAN):</strong> ${emp.iban || emp.bankName || 'مصرف بغداد / TBI'}</p>
-          </div>
-          <div style="font-size:12px; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:10px; border-radius:6px;">
-            ✔ تم تدقيق وتوثيق كافة المسوغات والمستمسكات الرسمية بنسبة اكتمال 100% ومطابقتها لقاعدة بيانات MySQL المركزية.
-          </div>
-        </div>
-      `;
-
-      list.push({
-        id: `auto-id-${empId}`,
-        docNumber: idDocNumber,
-        title: `مسوغات التعيين والبطاقة الوطنية - ${empName}`,
-        type: 'هوية',
-        department: emp.department || 'الموارد البشرية',
-        uploadedBy: 'مسؤول شؤون الموظفين (Module 01)',
-        uploadDate: joinDate,
-        fileSize: '1.5 MB',
-        category: 'الوثائق الثبوتية والتعيين',
-        employeeId: empId,
-        employeeName: empName,
-        contentHtml: idHtml,
-        description: `ملف مسوغات التعيين والهوية الوطنية للموظف ${empName}.`
-      });
-    });
-
-    return list;
-  }, [documentRecords, allEmployeesList, assetRecords]);
+    return [...documentRecords];
+  }, [documentRecords]);
 
   // Selected Employee object
   const activeDossierEmployee = useMemo(() => {
