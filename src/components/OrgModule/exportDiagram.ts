@@ -230,14 +230,12 @@ export async function downloadAsPdf(
     pdf.setTextColor(15, 23, 42); // slate-900
     pdf.text(options.title || 'VITAS Iraq · Organization Diagram (الهيكل التنظيمي)', margin + 3, margin + 4.2);
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(6.5);
-    pdf.setTextColor(100, 116, 139); // slate-500
-    pdf.text(
-      options.subtitle || `Exported: ${new Date().toLocaleDateString()} · A4 Landscape Edition`,
-      margin + 90,
-      margin + 4.2
-    );
+    if (options.subtitle) {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(6.5);
+      pdf.setTextColor(100, 116, 139); // slate-500
+      pdf.text(options.subtitle, margin + 90, margin + 4.2);
+    }
 
     // Compact Phosphorescent Legend on the right side of header
     if (options.legend) {

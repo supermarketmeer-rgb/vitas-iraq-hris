@@ -772,8 +772,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       } else if (format === 'pdf') {
         await downloadAsPdf(dataUrl, `${baseFilename}.pdf`, {
           pageFormat: pdfPageFormat,
-          title: 'Organization Diagram - VITAS Iraq',
-          subtitle: `Zoom Level: ${zoomPct}% · Generated ${new Date().toLocaleDateString()} · A4 Landscape Edition`
+          title: 'Organization Diagram - VITAS Iraq'
         });
       }
     } catch (err) {
