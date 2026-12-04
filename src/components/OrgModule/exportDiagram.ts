@@ -24,13 +24,25 @@ export async function captureDiagramImage(
   options: ExportOptions
 ): Promise<string> {
   const bgColor = options.includeBackground !== false ? '#f8fafc' : '#ffffff';
-  const ratio = options.pixelRatio || 2;
+  const requestedRatio = options.pixelRatio || 2;
+
+  const safeToPng = async (el: HTMLElement, toPngOptions: Parameters<typeof toPng>[1]): Promise<string> => {
+    try {
+      return await toPng(el, toPngOptions);
+    } catch (firstErr) {
+      console.warn('toPng with embedded fonts failed, retrying with skipFonts:', firstErr);
+      return await toPng(el, { ...toPngOptions, skipFonts: true });
+    }
+  };
 
   if (options.scope === 'current_view') {
+    const viewW = Math.max(containerEl.clientWidth || 1200, 300);
+    const viewH = Math.max(containerEl.clientHeight || 800, 300);
+    const safeRatio = Math.min(requestedRatio, 2, 4200 / viewW, 3000 / viewH);
     // Capture the exact visible canvas viewport preserving current zoom and pan
-    return await toPng(containerEl, {
+    return await safeToPng(containerEl, {
       quality: 0.98,
-      pixelRatio: ratio,
+      pixelRatio: Math.max(1, safeRatio),
       backgroundColor: bgColor,
       cacheBust: true,
       filter: (node: HTMLElement) => {
@@ -42,28 +54,33 @@ export async function captureDiagramImage(
       }
     });
   } else {
-    // Full Diagram: Capture the entire hierarchy tree at current zoom level
+    // Full Diagram: Capture the entire hierarchy tree at native 100% scale
     const originalTransform = contentEl.style.transform;
     const originalTransition = contentEl.style.transition;
 
     try {
       // Temporarily render full content at native 100% scale (scale(1)) with zero offset
-      // to guarantee maximum vector font sharpness and eliminate zoom distortion
       contentEl.style.transition = 'none';
       contentEl.style.transform = 'translate(0px, 0px) scale(1)';
 
-      // Tightly cropped to exact hierarchy dimensions without blank whitespace
-      // so the diagram cards scale up to maximum size on A4 Landscape
-      const totalW = options.treeWidth + 10;
-      const totalH = options.treeHeight + 10;
+      const totalW = Math.max(Math.ceil(options.treeWidth + 30), 600);
+      const totalH = Math.max(Math.ceil(options.treeHeight + 30), 400);
 
-      const dataUrl = await toPng(contentEl, {
-        quality: 0.98,
-        pixelRatio: Math.max(ratio, 3),
+      // Cap rendered canvas size to avoid browser OOM / white-screen crash while staying >=300 DPI for A4 Landscape
+      const MAX_DIM = 4500;
+      const MAX_PIXELS = 16_000_000;
+      const maxRatioByDim = Math.min(MAX_DIM / totalW, MAX_DIM / totalH);
+      const maxRatioByArea = Math.sqrt(MAX_PIXELS / (totalW * totalH));
+      const safePixelRatio = Math.max(0.75, Math.min(requestedRatio, 2, maxRatioByDim, maxRatioByArea));
+
+      const dataUrl = await safeToPng(contentEl, {
+        quality: 0.96,
+        pixelRatio: safePixelRatio,
         backgroundColor: bgColor,
         width: totalW,
         height: totalH,
-        cacheBust: true
+        cacheBust: true,
+        skipAutoScale: true
       });
 
       return dataUrl;
@@ -76,9 +93,35 @@ export async function captureDiagramImage(
 }
 
 /**
- * Robust browser file download that submits a native form POST to /api/export/download.
- * This completely eliminates Chromium's blob UUID naming bug by using standard HTTP
- * Content-Disposition headers, strictly preserving the filename, extension, and system icon.
+ * Converts a data URL (base64) or raw string/Blob into a binary Blob.
+ */
+function toBinaryBlob(content: Blob | string, fallbackMime: string): Blob {
+  if (content instanceof Blob) {
+    return content;
+  }
+  if (content.startsWith('data:')) {
+    const commaIdx = content.indexOf(',');
+    const header = content.slice(0, commaIdx);
+    const payload = content.slice(commaIdx + 1);
+    const mimeMatch = header.match(/:(.*?);/);
+    const resolvedMime = mimeMatch ? mimeMatch[1] : fallbackMime;
+    if (header.includes(';base64')) {
+      const binaryStr = atob(payload);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: resolvedMime });
+    }
+    return new Blob([decodeURIComponent(payload)], { type: resolvedMime });
+  }
+  return new Blob([content], { type: fallbackMime });
+}
+
+/**
+ * Safe client-side browser file download via Blob URL + <a download>.
+ * Never navigates the current tab (eliminating white-screen crashes on large PDFs/PNGs).
  */
 export function triggerBrowserDownload(
   content: Blob | string,
@@ -86,76 +129,8 @@ export function triggerBrowserDownload(
   mimeType: string = 'application/octet-stream'
 ): void {
   const safeFilename = filename.trim();
-
-  const submitViaForm = (base64Data: string, resolvedMime: string): boolean => {
-    try {
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = `/api/export/download?filename=${encodeURIComponent(safeFilename)}`;
-      form.target = '_self';
-      form.style.position = 'fixed';
-      form.style.left = '-9999px';
-      form.style.top = '-9999px';
-      form.style.opacity = '0';
-
-      const fInput = document.createElement('input');
-      fInput.type = 'hidden';
-      fInput.name = 'filename';
-      fInput.value = safeFilename;
-      form.appendChild(fInput);
-
-      const mInput = document.createElement('input');
-      mInput.type = 'hidden';
-      mInput.name = 'mimeType';
-      mInput.value = resolvedMime;
-      form.appendChild(mInput);
-
-      const dInput = document.createElement('input');
-      dInput.type = 'hidden';
-      dInput.name = 'data';
-      dInput.value = base64Data;
-      form.appendChild(dInput);
-
-      document.body.appendChild(form);
-      form.submit();
-      setTimeout(() => {
-        try {
-          document.body.removeChild(form);
-        } catch (_) {}
-      }, 3000);
-      return true;
-    } catch (err) {
-      console.warn('Form POST download failed, falling back to blob anchor:', err);
-      return false;
-    }
-  };
-
-  if (typeof content === 'string') {
-    let base64 = content;
-    let actualMime = mimeType;
-    if (content.startsWith('data:')) {
-      const parts = content.split(',');
-      const match = parts[0].match(/:(.*?);/);
-      if (match) actualMime = match[1];
-      base64 = parts[1];
-    }
-    if (submitViaForm(base64, actualMime)) return;
-  } else if (content instanceof Blob) {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      if (result) {
-        const parts = result.split(',');
-        const base64 = parts[1];
-        if (submitViaForm(base64, content.type || mimeType)) return;
-      }
-      fallbackBlobDownload(content, safeFilename, mimeType);
-    };
-    reader.readAsDataURL(content);
-    return;
-  }
-
-  fallbackBlobDownload(content, safeFilename, mimeType);
+  const blob = toBinaryBlob(content, mimeType);
+  fallbackBlobDownload(blob, safeFilename, blob.type || mimeType);
 }
 
 function fallbackBlobDownload(
@@ -163,13 +138,7 @@ function fallbackBlobDownload(
   safeFilename: string,
   mimeType: string = 'application/octet-stream'
 ): void {
-  let blob: Blob;
-  if (typeof content === 'string') {
-    blob = new Blob([content], { type: mimeType });
-  } else {
-    blob = content;
-  }
-
+  const blob = toBinaryBlob(content, mimeType);
   const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.style.position = 'fixed';
@@ -182,8 +151,7 @@ function fallbackBlobDownload(
   link.rel = 'noopener';
 
   document.body.appendChild(link);
-  const clickEvt = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
-  link.dispatchEvent(clickEvt);
+  link.click();
 
   setTimeout(() => {
     try {
