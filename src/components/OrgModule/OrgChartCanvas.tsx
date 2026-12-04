@@ -109,7 +109,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
     // Helper to find path to selected node (dynamically linking each department to its responsible GM)
     const coManagersList: any[] = Array.isArray((rootNode as any).co_managers) ? (rootNode as any).co_managers : [];
-    const isTargetAGm = coManagersList.some(gm => gm.id === targetId) || targetId === 'gm-1' || targetId === 'gm-2';
+    const isTargetAGm = coManagersList.some(gm => gm.id === selectedNode.id) || selectedNode.id === 'gm-1' || selectedNode.id === 'gm-2';
 
     function findPath(current: OrgNode, targetId: string, currentPath: string[]): boolean {
       if (current.id === targetId) {
