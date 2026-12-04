@@ -919,38 +919,38 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
               if (item.isVerticalChild && !item.isDirectChain && item.spineAbsX !== undefined) {
                 // Vertical spine connector (multiple siblings stacked vertically under a department)
-                // From parent bottom-center, step down 14px, cross to spine, run down spine, step into card side
+                // Start stem safely behind parent card so it emerges seamlessly from any card height
                 const parentBottomX = item.parentAbsX + CARD_WIDTH / 2;
-                const parentBottomY = item.parentAbsY + CARD_HEIGHT;
+                const parentStemStartY = item.parentAbsY + CARD_HEIGHT - 44;
                 const spineX = item.spineAbsX;
                 const branchY = item.absY + CARD_HEIGHT / 2;
                 const childConnectX = lang === 'ar' ? item.absX + CARD_WIDTH : item.absX;
-                const stepY = parentBottomY + 14;
+                const stepY = item.parentAbsY + CARD_HEIGHT + 14;
 
-                pathD = `M ${parentBottomX} ${parentBottomY} L ${parentBottomX} ${stepY} L ${spineX} ${stepY} L ${spineX} ${branchY} L ${childConnectX} ${branchY}`;
+                pathD = `M ${parentBottomX} ${parentStemStartY} L ${parentBottomX} ${stepY} L ${spineX} ${stepY} L ${spineX} ${branchY} L ${childConnectX} ${branchY}`;
               } else if (item.isDirectChain) {
                 // Single child vertical chain: straight vertical line from parent bottom to child top
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
-                const startY = item.parentAbsY + CARD_HEIGHT;
+                const startY = item.parentAbsY + CARD_HEIGHT - 44;
                 const endX = item.absX + CARD_WIDTH / 2;
-                const endY = item.absY;
+                const endY = item.absY + 6;
                 pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
               } else if (item.node.type === 'department') {
                 // Department branching cleanly from its responsible GM card bottom-center down to its bus and into the department top
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
-                const startY = item.parentAbsY + CARD_HEIGHT;
+                const startY = item.parentAbsY + CARD_HEIGHT - 44;
                 const endX = item.absX + CARD_WIDTH / 2;
-                const endY = item.absY;
-                const isSecondRow = endY > startY + VERTICAL_GAP + 40;
-                const busY = isSecondRow ? (endY - 26) : (startY + VERTICAL_GAP / 2);
+                const endY = item.absY + 6;
+                const isSecondRow = item.absY > (item.parentAbsY + CARD_HEIGHT) + VERTICAL_GAP + 40;
+                const busY = isSecondRow ? (item.absY - 26) : (item.parentAbsY + CARD_HEIGHT + VERTICAL_GAP / 2);
                 pathD = `M ${startX} ${startY} L ${startX} ${busY} L ${endX} ${busY} L ${endX} ${endY}`;
               } else {
                 // Standard horizontal stepped connector (Office -> Wings)
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
-                const startY = item.parentAbsY + CARD_HEIGHT;
+                const startY = item.parentAbsY + CARD_HEIGHT - 44;
                 const endX = item.absX + CARD_WIDTH / 2;
-                const endY = item.absY;
-                const midY = startY + (endY - startY) / 2;
+                const endY = item.absY + 6;
+                const midY = (item.parentAbsY + CARD_HEIGHT) + (item.absY - (item.parentAbsY + CARD_HEIGHT)) / 2;
                 pathD = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
               }
 
@@ -959,8 +959,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                   key={`line-${item.node.id}`}
                   d={pathD}
                   fill="none"
-                  stroke={isHighlighted ? 'url(#highlightGradient)' : 'url(#connectorGradient)'}
-                  strokeWidth={isHighlighted ? 2.5 : 1.5}
+                  stroke={isHighlighted ? '#0d9488' : '#475569'}
+                  strokeWidth={isHighlighted ? 2.5 : 1.75}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   className="transition-all duration-300"
