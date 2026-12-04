@@ -864,7 +864,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
               <div className="relative">
                 <input
                   type="number"
-                  step="1"
+                  step="0.5"
                   value={appSettings.marriage_allowance_default || '10'}
                   onChange={(e) => handleSettingChange('marriage_allowance_default', e.target.value)}
                   className="w-full bg-white border-2 border-gray-300 rounded-xl px-4 py-2.5 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
@@ -877,6 +877,41 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 appSettings.marriage_allowance_default || '10',
                 appSettings.marriage_allowance_currency || 'USD'
               )}
+              <span className="inline-block px-2 py-0.5 text-[9px] font-normal bg-emerald-50 text-emerald-900 rounded border border-emerald-300">
+                {t('فئة (N) بدون استقطاع 10% — النسبة الكاملة (10$)', 'Category (N) No 10% Deduction — Full Rate ($10)')}
+              </span>
+            </div>
+
+            {/* Spouse Allowance: Category (Y) - 10% Deduction */}
+            <div className="p-4 rounded-xl bg-white border-2 border-gray-300 space-y-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <label className="text-xs text-black font-normal flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-sm text-black">diversity_1</span>
+                    <span>{t('مخصص الزوجية — فئة (Y) استقطاع 10%', 'Spouse Allowance — Category (Y) 10% Deduction')}</span>
+                  </label>
+                  <span className="inline-block mt-0.5 px-2 py-0.2 text-[9px] font-normal bg-amber-50 text-amber-900 rounded border border-amber-300">
+                    {t('فئة (Y) مع استقطاع 10% (9$)', 'Category (Y) with 10% Deduction ($9)')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="relative">
+                <input
+                  type="number"
+                  step="0.5"
+                  value={appSettings.marriage_allowance_other_default || '9'}
+                  onChange={(e) => handleSettingChange('marriage_allowance_other_default', e.target.value)}
+                  className="w-full bg-white border-2 border-gray-300 rounded-xl px-4 py-2.5 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
+                />
+                <span className="absolute inset-y-0 end-0 pe-3 flex items-center pointer-events-none text-black font-normal text-xs">
+                  {(appSettings.marriage_allowance_currency || 'USD') === 'USD' ? '$' : t('د.ع', 'IQD')}
+                </span>
+              </div>
+              {renderCurrencyConversionHint(
+                appSettings.marriage_allowance_other_default || '9',
+                appSettings.marriage_allowance_currency || 'USD'
+              )}
             </div>
 
             {/* Child Allowance: Loan Officer / Senior Loan Officer ONLY */}
@@ -885,10 +920,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 <div>
                   <label className="text-xs text-black font-normal flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-sm text-black">badge</span>
-                    <span>{t('مخصص الطفل (Loan Officer, Senior Loan Officer, SE Loan Officer)', 'Child Allowance (Loan Officer, Senior Loan Officer, SE Loan Officer)')}</span>
+                    <span>{t('مخصص الطفل — فئة (N) بدون استقطاع 10%', 'Child Allowance — Category (N) No 10% Deduction')}</span>
                   </label>
-                  <span className="inline-block mt-0.5 px-2 py-0.2 text-[9px] font-normal bg-gray-100 text-black rounded border border-gray-400">
-                    {t('مسؤولو القروض: Loan Officer, Senior Loan Officer, SE Loan Officer (5$)', 'Loan Officers: Loan Officer, Senior Loan Officer, SE Loan Officer (5$)')}
+                  <span className="inline-block mt-0.5 px-2 py-0.2 text-[9px] font-normal bg-emerald-50 text-emerald-900 rounded border border-emerald-300">
+                    {t('فئة (N) وتشمل مسؤولي القروض والمدراء المعفيين (5$)', 'Category (N) incl. Loan Officers & Exempt Roles ($5)')}
                   </span>
                 </div>
                 {/* Currency Selector Pill */}
@@ -940,10 +975,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 <div>
                   <label className="text-xs text-black font-normal flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-sm text-black">child_care</span>
-                    <span>{t('مخصص الطفل (الموظفون الآخرون)', 'Child Allowance (Other Employees)')}</span>
+                    <span>{t('مخصص الطفل — فئة (Y) استقطاع 10%', 'Child Allowance — Category (Y) 10% Deduction')}</span>
                   </label>
-                  <span className="inline-block mt-0.5 px-2 py-0.2 text-[9px] font-normal bg-gray-100 text-black rounded border border-gray-400">
-                    {t('كافة الموظفين الآخرين (4$)', 'All Other Employees (4$)')}
+                  <span className="inline-block mt-0.5 px-2 py-0.2 text-[9px] font-normal bg-amber-50 text-amber-900 rounded border border-amber-300">
+                    {t('فئة (Y) مع استقطاع 10% (4.5$)', 'Category (Y) with 10% Deduction ($4.5)')}
                   </span>
                 </div>
                 {/* Currency Selector Pill */}
@@ -975,7 +1010,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 <input
                   type="number"
                   step="0.5"
-                  value={appSettings.child_allowance_default || '4'}
+                  value={appSettings.child_allowance_default || '4.5'}
                   onChange={(e) => handleSettingChange('child_allowance_default', e.target.value)}
                   className="w-full bg-white border-2 border-gray-300 rounded-xl px-4 py-2.5 text-xs text-black font-mono font-normal focus:outline-none focus:border-black"
                 />
@@ -984,7 +1019,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 </span>
               </div>
               {renderCurrencyConversionHint(
-                appSettings.child_allowance_default || '4',
+                appSettings.child_allowance_default || '4.5',
                 appSettings.child_allowance_currency || 'USD'
               )}
             </div>

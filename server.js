@@ -1624,11 +1624,13 @@ const loadEmployeeColumns = async () => {
     await query("ALTER TABLE employees ADD COLUMN termination_reason VARCHAR(255) DEFAULT NULL").catch(() => { });
     await query("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
     await query("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN allowance_deduction_10 VARCHAR(10) DEFAULT 'Y'").catch(() => { });
     executeCloudQuery("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => { });
     executeCloudQuery("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN allowance_deduction_10 VARCHAR(10) DEFAULT 'Y'").catch(() => { });
 
     await query("ALTER TABLE payroll_finalized_rows ADD COLUMN employer_social_security_12 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
     await query("ALTER TABLE payroll_finalized_rows ADD COLUMN family_allowance DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
@@ -1917,6 +1919,8 @@ const formatEmployeeRow = (row) => {
     certificateAllowance: Number(row.certificate_allowance || 0),
     graduationDegree: row.graduation_degree || '',
     graduation_degree: row.graduation_degree || '',
+    allowanceDeduction10: String(row.allowance_deduction_10 || '').trim().toUpperCase() || '',
+    allowance_deduction_10: String(row.allowance_deduction_10 || '').trim().toUpperCase() || '',
     writtenBasicSalaryAr: row.written_basic_salary_ar || '',
     bankName: row.bank_name || 'غير محدد',
     iban: row.iban || 'N/A',
@@ -2246,6 +2250,7 @@ function buildEmployeeCandidateData(data, sMap = {}) {
     phone_allowance: phoneAllowance,
     certificate_allowance: certificateAllowance,
     graduation_degree: graduationDegree,
+    allowance_deduction_10: (String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'N' || String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'L') ? 'N' : (String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'Y' ? 'Y' : null),
     written_basic_salary_ar: writtenBasicSalaryAr,
     bank_name: bankName,
     iban: iban,
@@ -2494,6 +2499,7 @@ app.post('/api/employees', async (req, res) => {
       phone_allowance: phoneAllowance,
       certificate_allowance: certificateAllowance,
       graduation_degree: graduationDegree,
+      allowance_deduction_10: (String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'N' || String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'L') ? 'N' : (String(data.allowanceDeduction10 || data.allowance_deduction_10 || '').trim().toUpperCase() === 'Y' ? 'Y' : null),
       written_basic_salary_ar: writtenBasicSalaryAr,
       bank_name: bankName,
       iban: iban,
@@ -2981,7 +2987,7 @@ app.post('/api/employees/batch-import', async (req, res) => {
       'phone', 'emergency_phone', 'dob', 'years_of_employment', 'years_in_position', 'exit_date',
       'gender', 'marital_status', 'nationality', 'graduation_degree', 'department', 'department_en', 'position_ar', 'position_en',
       'branch', 'branch_en', 'supervisor_name', 'admin_supervisor_name', 'work_location', 'work_scope', 'salary', 'basic_salary',
-      'transportation_fixed', 'fixed_bonus', 'phone_allowance', 'certificate_allowance',
+      'transportation_fixed', 'fixed_bonus', 'phone_allowance', 'certificate_allowance', 'allowance_deduction_10',
       'written_basic_salary_ar', 'bank_name', 'iban', 'is_ss_tax_exempt', 'ss_tax_exemption_reason',
       'national_id', 'passport_no', 'passport_expiry',
       'spouse_name', 'spouse_employed_here', 'children_details', 'original_start_date',

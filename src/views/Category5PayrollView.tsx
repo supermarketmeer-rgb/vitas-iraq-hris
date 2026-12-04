@@ -827,24 +827,25 @@ export const Category5PayrollView: React.FC = () => {
         ? (adj.currentMonthBasic !== undefined ? adj.currentMonthBasic : adj.current_month_basic)
         : Math.max(0, basic_salary - calculatedAbsence);
 
-      // Determine role tier shared by BOTH Child Allowance AND Certificate Allowance:
-      // Loan Officers (Loan Officer, Senior Loan Officer, SE Loan Officer, Collection/Field Loan Officers, etc.)
-      // + General Managers (Co-General Manager / مدير عام) + Authorized Manager (المدير المفوض) use the higher tier;
-      // All other employees use the "Other Employees" tier.
+      // Determine Allowance Tier (N vs Y) for Spouse, Child, and Certificate Allowances:
+      // Uses the explicit employee field `allowance_deduction_10` ('N' = full policy rate, 'Y' = 10% deduction rate),
+      // falling back to Job Title classification only when the field is unset.
       const empPos = `${emp.position || ''} ${emp.position_en || ''} ${emp.position_ar || ''} ${emp.title || ''} ${emp.jobTitle || ''} ${emp.jobTitleEn || ''} ${emp.job_title || ''} ${emp.job_title_en || ''} ${emp.job_title_ar || ''} ${emp.microfinPosition || ''} ${emp.microfin_position || ''}`.toLowerCase();
-      const isGeneralOrAuthorizedManager =
-        empPos.includes('general manager') ||
-        empPos.includes('general mangar') ||
-        empPos.includes('co-general') ||
-        empPos.includes('مدير عام') ||
-        empPos.includes('المدير العام') ||
-        empPos.includes('authorized manager') ||
-        empPos.includes('athuraty maanager') ||
-        empPos.includes('المدير المفوض') ||
-        empPos.includes('مدير مفوض');
-
-      const isLoanOfficer = ((): boolean => {
-        if (isGeneralOrAuthorizedManager) return true;
+      const rawYnFlag = String(emp.allowanceDeduction10 || emp.allowance_deduction_10 || '').trim().toUpperCase();
+      const fallbackIsFullRate = ((): boolean => {
+        if (
+          empPos.includes('general manager') || empPos.includes('general mangar') || empPos.includes('co-general') ||
+          empPos.includes('مدير عام') || empPos.includes('المدير العام') ||
+          empPos.includes('authorized manager') || empPos.includes('athuraty maanager') ||
+          empPos.includes('المدير المفوض') || empPos.includes('مدير مفوض') ||
+          empPos.includes('credit coordinator') || empPos.includes('منسق ائتمان') ||
+          empPos.includes('collection supervisor') || empPos.includes('مشرف استحصال') ||
+          empPos.includes('credit manager') || empPos.includes('credit  manager') || empPos.includes('مدير الائتمان') ||
+          empPos.includes('partnership manager') || empPos.includes('procurement and facilities manager') ||
+          empPos.includes('deputy procurement manager') || empPos.includes('internal audit manager') ||
+          empPos.includes('security manager') || empPos.includes('مدير الأمن') || empPos.includes('مدير الامن') ||
+          empPos.includes('chief accountant')
+        ) return true;
         if (
           empPos.includes('office manager') || empPos.includes('مدير مكتب') ||
           empPos.includes('assistant') || empPos.includes('مساعد') ||
@@ -852,14 +853,19 @@ export const Category5PayrollView: React.FC = () => {
           empPos.includes('receptionist') || empPos.includes('استقبال') ||
           empPos.includes('analyst') || empPos.includes('محلل') ||
           empPos.includes('clerk') || empPos.includes('admin') || empPos.includes('staff')
-        ) {
-          return false;
-        }
+        ) return false;
         return empPos.includes('loan officer') ||
           empPos.includes('مسؤول قروض') ||
           empPos.includes('مسؤول القروض') ||
+          empPos.includes('مسؤولي قروض') ||
+          empPos.includes('مسؤول استحصال') ||
           empPos.includes('ضابط قروض');
       })();
+
+      const isLoanOfficer = (rawYnFlag === 'N' || rawYnFlag === 'L')
+        ? true
+        : (rawYnFlag === 'Y' ? false : fallbackIsFullRate);
+      const allowanceDeductionFlag: 'N' | 'Y' = isLoanOfficer ? 'N' : 'Y';
 
       // XAMPP Allowances Fields (supporting camelCase & snake_case)
       const phone_allowance = adj.phoneAllowance !== undefined ? adj.phoneAllowance : Number(emp.phoneAllowance ?? emp.phone_allowance ?? 0);
@@ -928,14 +934,17 @@ export const Category5PayrollView: React.FC = () => {
       const loChildCurr = appSettings['child_allowance_loan_officer_currency'] || 'USD';
       const loChildAllowance = loChildCurr === 'USD' ? Math.round(loChildValRaw * fxRate) : loChildValRaw;
 
-      const otherChildValRaw = parseFloat(appSettings['child_allowance_default'] || appSettings['child_allowance'] || '4');
+      const otherChildValRaw = parseFloat(appSettings['child_allowance_default'] || appSettings['child_allowance'] || '4.5');
       const otherChildCurr = appSettings['child_allowance_currency'] || 'USD';
       const otherChildAllowance = otherChildCurr === 'USD' ? Math.round(otherChildValRaw * fxRate) : otherChildValRaw;
 
       const childAllowanceDefault = isLoanOfficer ? loChildAllowance : otherChildAllowance;
 
-      const rawSpouse = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '10');
-      const spouseAllowanceDefault = (appSettings['marriage_allowance_currency'] === 'USD') ? Math.round(rawSpouse * fxRate) : rawSpouse;
+      const rawSpouseFull = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '10');
+      const rawSpouseOther = parseFloat(appSettings['marriage_allowance_other_default'] || '9');
+      const spouseCurr = appSettings['marriage_allowance_currency'] || 'USD';
+      const rawSpouse = isLoanOfficer ? rawSpouseFull : rawSpouseOther;
+      const spouseAllowanceDefault = (spouseCurr === 'USD') ? Math.round(rawSpouse * fxRate) : rawSpouse;
 
       // Always follow live Policies values for Child & Spouse Allowance so Policy changes apply automatically
       const childAllowanceVal = childAllowanceDefault;
@@ -1229,6 +1238,7 @@ export const Category5PayrollView: React.FC = () => {
         id: emp.id,
         employee_id: emp.employeeId || emp.employee_id,
         badge_no: emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id,
+        allowance_deduction_10: allowanceDeductionFlag,
         waid: emp.waid || emp.wa_id || '',
         system_id: emp.waid || emp.wa_id || '',
         branch: officialBranch.en,
@@ -2535,6 +2545,7 @@ export const Category5PayrollView: React.FC = () => {
                     <tr style={{ backgroundColor: '#0284c7' }} className="select-none font-bold text-white text-xs whitespace-nowrap">
                       <th className="p-3 text-center border-r border-sky-600/40 w-10 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>No.</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Badge No.</th>
+                      <th className="p-3 text-center border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }} title={t('استقطاع 10% من المخصصات: N بدون استقطاع (تشمل L) | Y بخصم 10%', '10% Allowance Deduction: N = Full Rate (incl. L) | Y = 10% Deduction')}>10%? (Y/N)</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Branch</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Employee Name_En</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Position</th>
@@ -2587,6 +2598,17 @@ export const Category5PayrollView: React.FC = () => {
                           {/* 2. Badge No. */}
                           <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-amber-300' : 'border-slate-200 text-amber-800'
                             }`}>{row.badge_no}</td>
+
+                          {/* 2b. 10%? (Y/N) */}
+                          <td className={`p-2 text-center border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5' : 'border-slate-200'}`}>
+                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border ${
+                              row.allowance_deduction_10 === 'N'
+                                ? (isDark ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-300')
+                                : (isDark ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-800 border-amber-300')
+                            }`}>
+                              {row.allowance_deduction_10}
+                            </span>
+                          </td>
 
                           {/* 3. Branch */}
                           <td className={`p-3 border-r whitespace-nowrap ${isDark ? 'border-white/5 text-sky-200' : 'border-slate-200 text-slate-900'
@@ -2848,6 +2870,7 @@ export const Category5PayrollView: React.FC = () => {
                       }`}>
                       {/* 1 */} <td className={`p-3 text-center border-r font-mono ${isDark ? 'border-white/10 bg-slate-900 text-teal-400' : 'border-slate-300 bg-slate-200 text-teal-700'}`}>∑</td>
                       {/* 2 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>-</td>
+                      {/* 2b */} <td className={`p-3 text-center border-r font-mono ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>Y/N</td>
                       {/* 3 */} <td className={`p-3 border-r ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>-</td>
                       {/* 4 */} <td className={`p-3 border-r font-bold ${isDark ? 'border-white/10 text-white bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{language === 'en' ? `${filteredPayrollRows.length} Staff` : `${filteredPayrollRows.length} موظف`}</td>
                       {/* 5 */} <td className={`p-3 border-r ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-300 text-slate-500'}`}>-</td>

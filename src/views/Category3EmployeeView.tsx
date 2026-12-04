@@ -780,6 +780,7 @@ export const Category3EmployeeView: React.FC = () => {
   const [maritalStatus, setMaritalStatus] = useState<'أعزب' | 'متأهل' | 'مطلق' | 'أرمل'>('أعزب');
   const [nationality, setNationality] = useState(language === 'en' ? 'Iraqi' : 'عراقي');
   const [graduationDegree, setGraduationDegree] = useState<'Diplome' | 'Bachelar' | 'Master' | ''>('');
+  const [allowanceDeduction10, setAllowanceDeduction10] = useState<'Y' | 'N'>('Y');
 
   // Tab 2: Contracts & Service
   const [contractStartDate, setContractStartDate] = useState(new Date().toISOString().split('T')[0]);
@@ -939,47 +940,25 @@ export const Category3EmployeeView: React.FC = () => {
 
   // Auto-update spouse & child allowances from appSettings policy settings dynamically
   useEffect(() => {
-    const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
-    const rawSpouse = parseFloat(appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '50000');
-    const spouseCurr = appSettings['marriage_allowance_currency'] || 'IQD';
+    const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
+    const isFullAllowanceTier = allowanceDeduction10 === 'N';
+    const rawSpouse = parseFloat(
+      isFullAllowanceTier
+        ? (appSettings['marriage_allowance_default'] || appSettings['spouse_allowance_default'] || appSettings['marriage_allowance'] || '10')
+        : (appSettings['marriage_allowance_other_default'] || '9')
+    );
+    const spouseCurr = appSettings['marriage_allowance_currency'] || 'USD';
     const policySpouseAllowance = spouseCurr === 'USD' ? Math.round(rawSpouse * fxRate) : rawSpouse;
-    const deptStr = `${department || ''}`.toLowerCase();
-    const posStr = `${jobTitle || ''} ${jobTitleEn || ''} ${microfinPosition || ''} ${grade || ''}`.toLowerCase();
-    const isLoanOfficer = ((): boolean => {
-      if (
-        posStr.includes('general manager') ||
-        posStr.includes('general mangar') ||
-        posStr.includes('co-general') ||
-        posStr.includes('مدير عام') ||
-        posStr.includes('المدير العام') ||
-        posStr.includes('authorized manager') ||
-        posStr.includes('athuraty maanager') ||
-        posStr.includes('المدير المفوض') ||
-        posStr.includes('مدير مفوض')
-      ) return true;
-      if (
-        posStr.includes('office manager') || posStr.includes('مدير مكتب') ||
-        posStr.includes('assistant') || posStr.includes('مساعد') ||
-        posStr.includes('coordinator') || posStr.includes('منسق') ||
-        posStr.includes('receptionist') || posStr.includes('استقبال') ||
-        posStr.includes('analyst') || posStr.includes('محلل') ||
-        posStr.includes('clerk') || posStr.includes('admin') || posStr.includes('staff')
-      ) return false;
-      return posStr.includes('loan officer') ||
-        posStr.includes('مسؤول قروض') ||
-        posStr.includes('مسؤول القروض') ||
-        posStr.includes('ضابط قروض');
-    })();
 
     const loChildValRaw = parseFloat(appSettings['child_allowance_loan_officer_default'] || '5');
     const loChildCurr = appSettings['child_allowance_loan_officer_currency'] || 'USD';
     const loChildAllowance = loChildCurr === 'USD' ? Math.round(loChildValRaw * fxRate) : loChildValRaw;
 
-    const otherChildValRaw = parseFloat(appSettings['child_allowance_default'] || appSettings['child_allowance'] || '4');
+    const otherChildValRaw = parseFloat(appSettings['child_allowance_default'] || appSettings['child_allowance'] || '4.5');
     const otherChildCurr = appSettings['child_allowance_currency'] || 'USD';
     const otherChildAllowance = otherChildCurr === 'USD' ? Math.round(otherChildValRaw * fxRate) : otherChildValRaw;
 
-    const policyChildAllowance = isLoanOfficer ? loChildAllowance : otherChildAllowance;
+    const policyChildAllowance = isFullAllowanceTier ? loChildAllowance : otherChildAllowance;
 
     const isMarried = maritalStatus === 'متأهل' || maritalStatus === 'متزوج' || maritalStatus === 'married';
 
@@ -992,7 +971,7 @@ export const Category3EmployeeView: React.FC = () => {
     }
 
     setChildAllowance(policyChildAllowance);
-  }, [maritalStatus, spouseEmployedHere, jobTitle, jobTitleEn, grade, appSettings]);
+  }, [maritalStatus, spouseEmployedHere, allowanceDeduction10, jobTitle, jobTitleEn, grade, appSettings]);
 
   // Calculate family allowance: spouse allowance + (children under 18 * child allowance)
   useEffect(() => {
@@ -1378,6 +1357,8 @@ export const Category3EmployeeView: React.FC = () => {
     );
     setNationality(clean(emp.nationality) || 'عراقي');
     setGraduationDegree(clean(emp.graduationDegree || emp.graduation_degree) as any || '');
+    const rawYn = String(emp.allowanceDeduction10 || emp.allowance_deduction_10 || '').trim().toUpperCase();
+    setAllowanceDeduction10((rawYn === 'N' || rawYn === 'L') ? 'N' : 'Y');
 
     const rawDept = clean(emp.department || emp.department_name || emp.department_ar);
     const rawDeptEn = clean(emp.departmentEn || emp.department_en);
@@ -1558,6 +1539,7 @@ export const Category3EmployeeView: React.FC = () => {
     setExitDate('');
     setNationality(language === 'en' ? 'Iraqi' : 'عراقي');
     setGraduationDegree('');
+    setAllowanceDeduction10('Y');
     setPositionStartDate(new Date().toISOString().split('T')[0]);
     setJobTitle('');
     setJobTitleEn('');
@@ -2060,6 +2042,7 @@ export const Category3EmployeeView: React.FC = () => {
       child_allowance: Number(childAllowance) || 0,
       family_allowance: Number(familyAllowance) || 0,
       graduation_degree: graduationDegree || null,
+      allowance_deduction_10: allowanceDeduction10,
       nationality,
       second_citizenship: secondCitizenship || null,
       supervisor_name: supervisorName,
@@ -2138,6 +2121,8 @@ export const Category3EmployeeView: React.FC = () => {
       family_allowance: Number(familyAllowance) || 0,
       graduationDegree: graduationDegree || undefined,
       graduation_degree: graduationDegree || undefined,
+      allowanceDeduction10,
+      allowance_deduction_10: allowanceDeduction10,
       writtenBasicSalaryAr,
       bankName,
       bank_name: bankName,
@@ -3478,21 +3463,14 @@ export const Category3EmployeeView: React.FC = () => {
                                 if (deg) {
                                   const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
                                   const curr = appSettings['certificate_allowance_currency'] || 'USD';
-                                  const posCheck = `${jobTitle || ''} ${jobTitleEn || ''} ${microfinPosition || ''}`.toLowerCase();
-                                  const isHigher =
-                                    posCheck.includes('general manager') || posCheck.includes('general mangar') || posCheck.includes('co-general') ||
-                                    posCheck.includes('مدير عام') || posCheck.includes('المدير العام') ||
-                                    posCheck.includes('authorized manager') || posCheck.includes('athuraty maanager') ||
-                                    posCheck.includes('المدير المفوض') || posCheck.includes('مدير مفوض') ||
-                                    (!(posCheck.includes('office manager') || posCheck.includes('مدير مكتب') || posCheck.includes('assistant') || posCheck.includes('مساعد') || posCheck.includes('coordinator') || posCheck.includes('منسق') || posCheck.includes('receptionist') || posCheck.includes('استقبال') || posCheck.includes('analyst') || posCheck.includes('محلل') || posCheck.includes('clerk') || posCheck.includes('admin') || posCheck.includes('staff')) &&
-                                      (posCheck.includes('loan officer') || posCheck.includes('مسؤول قروض') || posCheck.includes('مسؤول القروض') || posCheck.includes('ضابط قروض')));
+                                  const isHigher = allowanceDeduction10 === 'N';
                                   let rawVal = 0;
                                   if (deg === 'Diplome') {
                                     rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0')) || 0;
                                   } else if (deg === 'Bachelar') {
                                     rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9')) || 0;
                                   } else if (deg === 'Master') {
-                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14')) || 0;
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '13.5')) || 0;
                                   }
                                   const finalVal = curr === 'USD' ? Math.round(rawVal * fx) : rawVal;
                                   setCertificateAllowance(finalVal);
@@ -3506,6 +3484,21 @@ export const Category3EmployeeView: React.FC = () => {
                               <option value="Diplome">Diplome (دبلوم)</option>
                               <option value="Bachelar">Bachelar (بكالوريوس)</option>
                               <option value="Master">Master (ماجستير)</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              <span className="material-symbols-outlined text-xs text-amber-600">percent</span>
+                              {t('استقطاع 10% من المخصصات (10%? Y / N)', '10% Allowance Deduction (Y / N)')}
+                            </label>
+                            <select
+                              value={allowanceDeduction10}
+                              onChange={e => setAllowanceDeduction10(e.target.value === 'N' ? 'N' : 'Y')}
+                              className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-amber-300 font-semibold focus:outline-none focus:border-amber-400"
+                            >
+                              <option value="N">{t('N — بدون استقطاع 10% (النسبة الكاملة: N / L)', 'N — No 10% Deduction (Full Policy Rate: N / L)')}</option>
+                              <option value="Y">{t('Y — خاضع لاستقطاع 10% (فئة Y)', 'Y — 10% Deduction Applied (Category Y)')}</option>
                             </select>
                           </div>
 
