@@ -6,6 +6,8 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
   const branches = await queryFn("SELECT * FROM branches ORDER BY sort_order ASC, name_ar ASC, id ASC").catch(() => []);
   const positions = await queryFn("SELECT * FROM positions ORDER BY sort_order ASC, name_ar ASC, id ASC").catch(() => []);
   const normalizationRules = await queryFn("SELECT * FROM normalization_rules WHERE is_active = 1").catch(() => []);
+  const generalManagers = await queryFn("SELECT * FROM general_managers ORDER BY id ASC").catch(() => []);
+  const departmentHeads = await queryFn("SELECT * FROM department_heads ORDER BY id ASC").catch(() => []);
 
   let empQuery = 'SELECT * FROM employees';
   const params = [];
@@ -189,11 +191,143 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
   const departmentNodes = [];
   let deptManagerLocation = 'in_country';
 
+  // Helper: Normalize department tokens for robust GM <-> Department and HOD <-> Department matching
+  const normDeptToken = (s) => String(s || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/^(قسم|دائرة|إدارة|ادارة)\s+/i, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
+    .trim();
+
+  const getDeptAliases = (dept) => {
+    const raw = [dept.name, dept.name_ar, dept.name_en].map(normDeptToken).filter(Boolean);
+    const set = new Set(raw);
+    const combined = raw.join(' ');
+    if (combined.includes('procurement') || combined.includes('مشتريات')) { set.add('procurement and facilities'); set.add('procurement'); set.add('المشتريات والتسهيلات'); }
+    if (combined.includes('security') || combined.includes('امن')) { set.add('security'); set.add('الامن'); }
+    if (combined.includes('credit') || combined.includes('ائتمان')) { set.add('credit'); set.add('الائتمان'); }
+    if (combined.includes('marketing') || combined.includes('تسويق')) { set.add('marketing'); set.add('التسويق'); }
+    if (combined === 'pr' || combined.includes('public relations') || combined.includes('علاقات عامه')) { set.add('pr'); set.add('public relations'); set.add('العلاقات العامه'); }
+    if (combined.includes('accounting') || combined.includes('حسابات') || combined.includes('حسبابات')) { set.add('accounting'); set.add('الحسابات'); }
+    if (combined.includes('treasury') || combined.includes('خزينه')) { set.add('treasury'); set.add('الخزينه'); }
+    if (combined.includes('compliance') || combined.includes('امتثال')) { set.add('compliance'); set.add('regulatory compliance'); set.add('legal and regulatory'); set.add('الامتثال'); }
+    if (combined.includes('regulatory') || combined.includes('legal') || combined.includes('قانون') || combined.includes('تنظيم')) { set.add('legal and regulatory'); set.add('regulatory'); set.add('regulatory compliance'); }
+    if (combined.includes('hr') || combined.includes('human resources') || combined.includes('موارد بشريه')) { set.add('hr'); set.add('human resources'); set.add('الموارد البشريه'); }
+    if (combined.includes('audit') || combined.includes('تدقيق')) { set.add('internal audit'); set.add('التدقيق الداخلي'); }
+    if (combined.includes('mis') || combined.includes('it') || combined.includes('تكنولوجيا') || combined.includes('معلومات')) { set.add('mis'); set.add('mis and it'); set.add('it'); set.add('information technology'); }
+    if (combined.includes('risk') || combined.includes('مخاطر')) { set.add('risk management'); set.add('اداره المخاطر'); }
+    if (combined.includes('partnership') || combined.includes('شراكات')) { set.add('partnership'); set.add('الشراكات'); }
+    if (combined.includes('operation') || combined.includes('عمليات')) { set.add('operations and branch management'); set.add('operations'); }
+    if (combined.includes('collection') || combined.includes('استحصال') || combined.includes('تحصيل')) { set.add('collection and recovery'); set.add('collection'); }
+    return set;
+  };
+
+  // Parse general_managers records & their assigned department sets
+  const parsedMgs = (generalManagers || []).map((mg, idx) => {
+    let deptsArr = [];
+    try {
+      if (Array.isArray(mg.departments)) deptsArr = mg.departments;
+      else if (mg.departments_json) deptsArr = JSON.parse(mg.departments_json);
+    } catch (e) {}
+    const normDepts = new Set(deptsArr.map(normDeptToken).filter(Boolean));
+    const mgBadge = String(mg.badge_no || '').trim().toLowerCase();
+    const empMatch = employees.find(e =>
+      String(e.badge_no || '').trim().toLowerCase() === mgBadge ||
+      String(e.employee_id || '').trim().toLowerCase() === mgBadge
+    );
+    return {
+      id: `gm-${mg.id || (idx + 1)}`,
+      rawId: mg.id || (idx + 1),
+      badge_no: mg.badge_no || '',
+      mg_name_en: empMatch?.full_name_en || mg.mg_name || 'General Manager',
+      mg_name_ar: empMatch?.full_name_ar || mg.mg_name || 'المدير العام',
+      mg_position_en: empMatch?.position_en || 'Co-General Manager',
+      mg_position_ar: mg.mg_position || empMatch?.position_ar || 'مدير عام',
+      normDepts,
+      rawDepts: deptsArr
+    };
+  });
+
+  // Helper: Find official HOD from `department_heads` table for a given department
+  const findOfficialHodForDept = (dept, deptEmps) => {
+    if (!departmentHeads || departmentHeads.length === 0) return null;
+    const deptAliases = getDeptAliases(dept);
+
+    const isGmPosition = (pos) => {
+      const p = normDeptToken(pos);
+      return p === 'مدير عام' || p === 'general manager' || p === 'co general manager';
+    };
+
+    // Match helper against a department_heads row
+    const matchHod = (hod) => {
+      const hBadge = String(hod.badge_no || '').trim().toLowerCase();
+      const hPos = normDeptToken(hod.hod_position);
+      const empRec = employees.find(e =>
+        (hBadge && String(e.badge_no || '').trim().toLowerCase() === hBadge) ||
+        (hBadge && String(e.employee_id || '').trim().toLowerCase() === hBadge) ||
+        (hBadge && String(e.id || '').trim().toLowerCase() === hBadge)
+      );
+
+      // 1. Direct employee department match (non-GM)
+      if (empRec && !isGmPosition(hod.hod_position)) {
+        if (deptEmps.some(e => String(e.id) === String(empRec.id))) return { hod, empRec };
+        const empDeptTokens = [empRec.department, empRec.department_en].map(normDeptToken).filter(Boolean);
+        if (empDeptTokens.some(t => deptAliases.has(t))) return { hod, empRec };
+      }
+
+      // 2. Position keyword match (handles Lebanon HODs like HR Manager or Chief Accountant, Authorized Manager, etc.)
+      if (!isGmPosition(hod.hod_position)) {
+        if ((hPos.includes('موارد بشريه') || hPos.includes('hr')) && (deptAliases.has('hr') || deptAliases.has('human resources'))) return { hod, empRec };
+        if ((hPos.includes('مشتريات') || hPos.includes('procurement')) && deptAliases.has('procurement and facilities')) return { hod, empRec };
+        if ((hPos.includes('امن') || hPos.includes('security')) && deptAliases.has('security')) return { hod, empRec };
+        if ((hPos.includes('تدقيق') || hPos.includes('audit')) && deptAliases.has('internal audit')) return { hod, empRec };
+        if ((hPos.includes('ائتمان') || hPos.includes('credit')) && deptAliases.has('credit')) return { hod, empRec };
+        if ((hPos.includes('خزينه') || hPos.includes('treasury')) && deptAliases.has('treasury')) return { hod, empRec };
+        if ((hPos.includes('علاقات عامه') || hPos.includes('pr')) && deptAliases.has('pr')) return { hod, empRec };
+        if ((hPos.includes('حسابات') || hPos.includes('accountant') || hPos.includes('accounting')) && deptAliases.has('accounting')) return { hod, empRec };
+        if ((hPos.includes('مفوض') || hPos.includes('authorized') || hPos.includes('compliance') || hPos.includes('امتثال')) && (deptAliases.has('regulatory compliance') || deptAliases.has('compliance') || deptAliases.has('legal and regulatory'))) return { hod, empRec };
+        if ((hPos.includes('تسويق') || hPos.includes('marketing')) && deptAliases.has('marketing')) return { hod, empRec };
+        if ((hPos.includes('مخاطر') || hPos.includes('risk')) && deptAliases.has('risk management')) return { hod, empRec };
+        if ((hPos.includes('شراكات') || hPos.includes('partnership')) && deptAliases.has('partnership')) return { hod, empRec };
+        if ((hPos.includes('معلومات') || hPos.includes('mis') || hPos.includes('it')) && (deptAliases.has('mis and it') || deptAliases.has('mis'))) return { hod, empRec };
+      }
+      return null;
+    };
+
+    for (const hod of departmentHeads) {
+      const m = matchHod(hod);
+      if (m) return m;
+    }
+    return null;
+  };
+
+  // Helper: Find responsible General Manager from `general_managers` table for a given department
+  const findResponsibleMgForDept = (dept) => {
+    if (!parsedMgs.length) return null;
+    const deptAliases = getDeptAliases(dept);
+    for (const mg of parsedMgs) {
+      for (const alias of deptAliases) {
+        if (mg.normDepts.has(alias)) return mg;
+      }
+      // Partial token fallback
+      for (const mgDept of mg.normDepts) {
+        for (const alias of deptAliases) {
+          if (mgDept.length >= 3 && alias.length >= 3 && (mgDept.includes(alias) || alias.includes(mgDept))) {
+            return mg;
+          }
+        }
+      }
+    }
+    return parsedMgs[0];
+  };
+
   for (const dept of uniqueDepts) {
     // All employees belonging to this department (across all branches)
     const deptEmps = employees.filter(e => isEmployeeInDept(e, dept));
     deptManagerLocation = dept.manager_location_status === 'abroad' ? 'abroad' : 'in_country';
-    const mgrLocation = deptManagerLocation;
 
     // Branches where this department has staff
     const deptBranches = branches.filter(br => {
@@ -203,14 +337,27 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
 
     const isCredit = isCreditDept(dept);
 
-    // Identify HOD (Department Head)
-    const hodEmp = deptEmps.find(e => {
+    // Identify HOD: prioritize official `department_heads` table (including Lebanon HODs), fallback to employee lookup
+    const officialHodMatch = findOfficialHodForDept(dept, deptEmps);
+    const hodEmp = officialHodMatch?.empRec || deptEmps.find(e => {
       const pos = String(e.position_ar || '').toLowerCase();
       return pos.includes('مدير') && (pos.includes(dept.name_ar) || pos.includes('الموارد') || pos.includes('الامتثال') || pos.includes('الائتمان') || pos.includes('الحسابات') || pos.includes('الخزينة'));
     }) || deptEmps.find(e => e.supervisor_name && e.supervisor_name.includes('مصطفى')) || deptEmps[0];
 
-    const hodName = hodEmp ? (hodEmp.full_name_ar || hodEmp.full_name_en) : (dept.manager_name || 'HOD');
-    const hodTitle = hodEmp ? (hodEmp.position_ar || hodEmp.position_en) : (dept.name_ar ? `مدير ${dept.name_ar}` : 'Head of Department');
+    const isHodAbroad = Boolean(
+      officialHodMatch?.hod?.office_name &&
+      (officialHodMatch.hod.office_name.includes('لبنان') || officialHodMatch.hod.office_name.includes('بيروت') || officialHodMatch.hod.office_name.toLowerCase().includes('lebanon'))
+    ) || Boolean(hodEmp?.is_lebanon);
+    const mgrLocation = isHodAbroad ? 'abroad' : deptManagerLocation;
+
+    const hodNameAr = officialHodMatch?.hod?.hod_name || (hodEmp ? (hodEmp.full_name_ar || hodEmp.name || hodEmp.full_name_en) : (dept.manager_name || 'HOD'));
+    const hodNameEn = (hodEmp && (hodEmp.full_name_en || hodEmp.name_en)) || officialHodMatch?.hod?.hod_name || dept.manager_name || 'HOD';
+    const hodName = hodNameAr;
+    const hodTitle = officialHodMatch?.hod?.hod_position || (hodEmp ? (hodEmp.position_ar || hodEmp.position_en) : (dept.name_ar ? `مدير ${dept.name_ar}` : 'Head of Department'));
+    const hodBadge = officialHodMatch?.hod?.badge_no || hodEmp?.badge_no || '';
+
+    // Identify responsible General Manager from `general_managers` table
+    const responsibleMg = findResponsibleMgForDept(dept);
 
     if (!isCredit) {
       // ----------------------------------------------------
@@ -262,9 +409,16 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         employee_count: deptEmps.length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
-          manager_name: hodName,
-          hod_name: hodName,
+          manager_name: hodNameAr,
+          manager_name_en: hodNameEn,
+          hod_name: hodNameAr,
+          hod_name_en: hodNameEn,
           hod_title: hodTitle,
+          hod_badge: hodBadge,
+          mg_id: responsibleMg?.id || 'gm-1',
+          mg_name: responsibleMg?.mg_name_en || '',
+          mg_name_ar: responsibleMg?.mg_name_ar || '',
+          mg_badge: responsibleMg?.badge_no || '',
           manager_location_status: mgrLocation,
           offices_count: deptBranches.length
         },
@@ -416,9 +570,16 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         employee_count: deptEmps.length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
-          manager_name: hodName,
-          hod_name: hodName,
+          manager_name: hodNameAr,
+          manager_name_en: hodNameEn,
+          hod_name: hodNameAr,
+          hod_name_en: hodNameEn,
           hod_title: hodTitle,
+          hod_badge: hodBadge,
+          mg_id: responsibleMg?.id || 'gm-1',
+          mg_name: responsibleMg?.mg_name_en || '',
+          mg_name_ar: responsibleMg?.mg_name_ar || '',
+          mg_badge: responsibleMg?.badge_no || '',
           manager_location_status: mgrLocation,
           offices_count: deptBranches.length
         },
@@ -427,27 +588,59 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
     }
   }
 
-  // Root Node: General Managers (المدراء العامون)
-  // Constraint: "المدراء العامون في الاعلى ويتبع لهم الاقسام Departments (HODs)"
-  const gm1 = {
-    id: 'gm-1',
-    type: 'top_management',
-    title: 'General Manager',
-    title_ar: 'المدير العام',
-    subtitle: 'Executive Leadership (VITAS Iraq)',
-    employee_count: employees.length,
-    children: []
-  };
+  // Order departmentNodes cleanly grouped by their responsible General Manager (so connector lines never cross!)
+  const mgOrderMap = new Map();
+  parsedMgs.forEach((mg, idx) => mgOrderMap.set(mg.id, idx));
+  departmentNodes.sort((a, b) => {
+    const orderA = mgOrderMap.has(a.metadata?.mg_id) ? mgOrderMap.get(a.metadata.mg_id) : 999;
+    const orderB = mgOrderMap.has(b.metadata?.mg_id) ? mgOrderMap.get(b.metadata.mg_id) : 999;
+    if (orderA !== orderB) return orderA - orderB;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
 
-  const gm2 = {
-    id: 'gm-2',
-    type: 'top_management',
-    title: 'General Manager',
-    title_ar: 'المدير العام',
-    subtitle: 'Executive Leadership (VITAS Iraq)',
-    employee_count: employees.length,
-    children: []
-  };
+  // Root Node: General Managers (المدراء العامون) dynamically loaded from `general_managers` table
+  const coManagers = parsedMgs.length > 0
+    ? parsedMgs.map(mg => {
+        const myDepts = departmentNodes.filter(d => d.metadata?.mg_id === mg.id);
+        const myEmpCount = myDepts.reduce((sum, d) => sum + (d.employee_count || 0), 0);
+        return {
+          id: mg.id,
+          type: 'top_management',
+          title: mg.mg_name_en,
+          title_ar: mg.mg_name_ar,
+          subtitle: `${mg.mg_position_en} • ${mg.badge_no}`,
+          subtitle_ar: `${mg.mg_position_ar} • ${mg.badge_no}`,
+          employee_count: myEmpCount,
+          metadata: {
+            badge_no: mg.badge_no,
+            mg_position: mg.mg_position_en,
+            mg_position_ar: mg.mg_position_ar,
+            departments_count: myDepts.length,
+            departments: myDepts.map(d => d.title)
+          },
+          children: []
+        };
+      })
+    : [
+        {
+          id: 'gm-1',
+          type: 'top_management',
+          title: 'General Manager',
+          title_ar: 'المدير العام',
+          subtitle: 'Executive Leadership (VITAS Iraq)',
+          employee_count: employees.length,
+          children: []
+        },
+        {
+          id: 'gm-2',
+          type: 'top_management',
+          title: 'General Manager',
+          title_ar: 'المدير العام',
+          subtitle: 'Executive Leadership (VITAS Iraq)',
+          employee_count: employees.length,
+          children: []
+        }
+      ];
 
   const rootNode = {
     id: 'general-managers',
@@ -456,7 +649,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
     title_ar: 'المدراء العامون',
     subtitle: 'Executive Leadership (VITAS Iraq)',
     employee_count: employees.length,
-    co_managers: [gm1, gm2],
+    co_managers: coManagers,
     children: departmentNodes
   };
 

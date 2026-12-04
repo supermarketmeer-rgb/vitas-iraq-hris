@@ -147,9 +147,20 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
       </h3>
 
       {/* Subtitle / Details */}
+      {node.type === 'top_management' && node.subtitle && (
+        <p className="mt-1 text-[11px] text-teal-300/90 font-medium line-clamp-1">
+          {node.subtitle}
+        </p>
+      )}
+
       {node.type === 'department' && (
-        <p className="mt-1 text-[11px] text-slate-400 line-clamp-1">
-          {node.metadata?.manager_name ? `${isArabic ? 'المدير: ' : 'Manager: '}${node.metadata.manager_name}` : ''}
+        <p className="mt-1 text-[11px] text-slate-300 font-medium line-clamp-1">
+          {(() => {
+            const hodDisplay = isArabic
+              ? (node.metadata?.hod_name || node.metadata?.manager_name || '')
+              : ((node.metadata as any)?.hod_name_en || (node.metadata as any)?.manager_name_en || node.metadata?.hod_name || node.metadata?.manager_name || '');
+            return hodDisplay ? `${isArabic ? 'HOD: ' : 'HOD: '}${hodDisplay}` : '';
+          })()}
         </p>
       )}
 

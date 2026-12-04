@@ -104,25 +104,45 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     const pathIds = new Set<string>();
     pathIds.add(selectedNode.id);
 
-    // Helper to find path to selected node
+    // Helper to find path to selected node (dynamically linking each department to its responsible GM)
+    const coManagersList: any[] = Array.isArray((rootNode as any).co_managers) ? (rootNode as any).co_managers : [];
+    const isTargetAGm = coManagersList.some(gm => gm.id === targetId) || targetId === 'gm-1' || targetId === 'gm-2';
+
     function findPath(current: OrgNode, targetId: string, currentPath: string[]): boolean {
-      if (
-        current.id === targetId ||
-        (current.type === 'top_management' && (targetId === 'gm-1' || targetId === 'gm-2' || targetId === rootNode.id))
-      ) {
+      if (current.id === targetId) {
         currentPath.forEach(id => pathIds.add(id));
         pathIds.add(targetId);
-        pathIds.add('gm-1');
-        pathIds.add('gm-2');
-        pathIds.add(rootNode.id);
+        // If this node (or its ancestor department) belongs to a specific GM, highlight that GM
+        const mgId = (current as any)?.metadata?.mg_id;
+        if (mgId) pathIds.add(mgId);
         return true;
       }
       for (const child of current.children) {
-        if (findPath(child, targetId, [...currentPath, current.id, 'gm-1', 'gm-2', rootNode.id])) {
+        const nextPath = [...currentPath, current.id];
+        if ((child as any)?.metadata?.mg_id) nextPath.push((child as any).metadata.mg_id);
+        if (findPath(child, targetId, nextPath)) {
           return true;
         }
       }
       return false;
+    }
+
+    if (isTargetAGm) {
+      pathIds.add(selectedNode.id);
+      // Highlight all departments & descendants belonging to this GM
+      for (const dept of rootNode.children) {
+        if ((dept as any)?.metadata?.mg_id === selectedNode.id) {
+          pathIds.add(dept.id);
+          const addSub = (n: OrgNode) => {
+            for (const c of n.children) {
+              pathIds.add(c.id);
+              addSub(c);
+            }
+          };
+          addSub(dept);
+        }
+      }
+      return pathIds;
     }
 
     findPath(rootNode, selectedNode.id, []);
@@ -332,62 +352,87 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       const myCardAbsX = boxAbsX + layout.cardX;
       const myCardAbsY = boxAbsY + layout.cardY;
 
-      // Handle dual General Managers on top management row
+      // Handle General Managers dynamically on the same Top Management row (y = 0)
+      // Each GM card sits centered directly above its assigned departments, and each department connects to its responsible GM!
       if (layout.node.type === 'top_management') {
         const GM_GAP = 60;
         const treeCenter = boxAbsX + layout.width / 2;
-        const gm1AbsX = treeCenter - CARD_WIDTH - (GM_GAP / 2);
-        const gm2AbsX = treeCenter + (GM_GAP / 2);
+        const rawCoManagers: any[] = Array.isArray((layout.node as any).co_managers) && (layout.node as any).co_managers.length > 0
+          ? (layout.node as any).co_managers
+          : [
+              { id: 'gm-1', title: 'General Manager', title_ar: 'المدير العام', subtitle: 'Executive Leadership (VITAS Iraq)', employee_count: layout.node.employee_count },
+              { id: 'gm-2', title: 'General Manager', title_ar: 'المدير العام', subtitle: 'Executive Leadership (VITAS Iraq)', employee_count: layout.node.employee_count }
+            ];
 
-        const gm1Node: OrgNode = {
-          ...layout.node,
-          id: 'gm-1',
-          title: 'General Manager',
-          title_ar: 'المدير العام',
-          subtitle: lang === 'ar' ? 'الإدارة التنفيذية (VITAS Iraq)' : 'Executive Leadership (VITAS Iraq)',
-          type: 'top_management',
-          children: layout.node.children
-        };
-
-        const gm2Node: OrgNode = {
-          ...layout.node,
-          id: 'gm-2',
-          title: 'General Manager',
-          title_ar: 'المدير العام',
-          subtitle: lang === 'ar' ? 'الإدارة التنفيذية (VITAS Iraq)' : 'Executive Leadership (VITAS Iraq)',
-          type: 'top_management',
-          children: layout.node.children
-        };
-
-        const result: FlatNode[] = [
-          {
-            node: gm1Node,
-            absX: gm1AbsX,
-            absY: boxAbsY,
-            parentAbsX: undefined,
-            parentAbsY: undefined
-          },
-          {
-            node: gm2Node,
-            absX: gm2AbsX,
-            absY: boxAbsY,
-            parentAbsX: undefined,
-            parentAbsY: undefined
+        // Compute horizontal span of each GM's assigned departments so each GM sits directly over its own departments
+        const gmSpanMap = new Map<string, { minX: number; maxX: number }>();
+        for (const childItem of layout.children) {
+          const mgId = (childItem.layout.node as any)?.metadata?.mg_id || rawCoManagers[0].id;
+          const childCardLeft = boxAbsX + childItem.relX + childItem.layout.cardX;
+          const childCardRight = childCardLeft + CARD_WIDTH;
+          const cur = gmSpanMap.get(mgId);
+          if (!cur) {
+            gmSpanMap.set(mgId, { minX: childCardLeft, maxX: childCardRight });
+          } else {
+            cur.minX = Math.min(cur.minX, childCardLeft);
+            cur.maxX = Math.max(cur.maxX, childCardRight);
           }
-        ];
+        }
 
-        // Central connection point for all child departments beneath the dual GMs
-        const parentConnectorAbsX = treeCenter - CARD_WIDTH / 2;
+        const gmPositions: Array<{ id: string; absX: number; node: OrgNode }> = rawCoManagers.map((gm, idx) => {
+          const span = gmSpanMap.get(gm.id);
+          let absX: number;
+          if (span) {
+            absX = (span.minX + span.maxX) / 2 - CARD_WIDTH / 2;
+          } else {
+            const totalGmsWidth = rawCoManagers.length * CARD_WIDTH + (rawCoManagers.length - 1) * GM_GAP;
+            absX = treeCenter - totalGmsWidth / 2 + idx * (CARD_WIDTH + GM_GAP);
+          }
+          const gmNode: OrgNode = {
+            ...layout.node,
+            id: gm.id,
+            title: gm.title || 'General Manager',
+            title_ar: gm.title_ar || gm.title || 'المدير العام',
+            subtitle: lang === 'ar' ? (gm.subtitle_ar || gm.subtitle || 'مدير عام') : (gm.subtitle || 'Co-General Manager'),
+            type: 'top_management',
+            employee_count: gm.employee_count ?? layout.node.employee_count,
+            metadata: gm.metadata || layout.node.metadata,
+            children: layout.node.children.filter((d: any) => (d?.metadata?.mg_id || rawCoManagers[0].id) === gm.id)
+          };
+          return { id: gm.id, absX, node: gmNode };
+        });
+
+        // Prevent overlap between adjacent GM cards on the same Top Management row
+        for (let i = 1; i < gmPositions.length; i++) {
+          const minAllowedX = gmPositions[i - 1].absX + CARD_WIDTH + GM_GAP;
+          if (gmPositions[i].absX < minAllowedX) {
+            gmPositions[i].absX = minAllowedX;
+          }
+        }
+
+        const gmPosById = new Map<string, number>();
+        const result: FlatNode[] = gmPositions.map(gp => {
+          gmPosById.set(gp.id, gp.absX);
+          return {
+            node: gp.node,
+            absX: gp.absX,
+            absY: boxAbsY,
+            parentAbsX: undefined,
+            parentAbsY: undefined
+          };
+        });
 
         for (const childItem of layout.children) {
           const childBoxAbsX = boxAbsX + childItem.relX;
           const childBoxAbsY = boxAbsY + childItem.relY;
+          const targetMgId = (childItem.layout.node as any)?.metadata?.mg_id || gmPositions[0]?.id;
+          const parentGmAbsX = gmPosById.get(targetMgId) ?? gmPositions[0]?.absX ?? (treeCenter - CARD_WIDTH / 2);
 
           const childFlat = flatten(
             childItem.layout,
             childBoxAbsX,
             childBoxAbsY,
-            parentConnectorAbsX,
+            parentGmAbsX,
             boxAbsY,
             childItem.isVerticalChild,
             childItem.isDirectChain,
@@ -456,18 +501,20 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       }
     }
 
-    // Geometry for dual General Managers horizontal bridge and vertical department connection
-    const GM_GAP = 60;
-    const treeCenter = calculated.width / 2;
-    const gm1AbsX = treeCenter - CARD_WIDTH - (GM_GAP / 2);
-    const gm2AbsX = treeCenter + (GM_GAP / 2);
-    const gmConnectorData: GMConnectorData = {
-      x1: gm1AbsX + CARD_WIDTH,
-      x2: gm2AbsX,
-      y: CARD_HEIGHT / 2,
-      midX: treeCenter,
-      busY: CARD_HEIGHT + VERTICAL_GAP / 2
-    };
+    // Geometry for horizontal peer bridge between Co-General Managers on the same Top Management row
+    const topMgmtNodes = flatNodes.filter(n => n.node.type === 'top_management').sort((a, b) => a.absX - b.absX);
+    let gmConnectorData: GMConnectorData | null = null;
+    if (topMgmtNodes.length >= 2) {
+      const firstGm = topMgmtNodes[0];
+      const lastGm = topMgmtNodes[topMgmtNodes.length - 1];
+      gmConnectorData = {
+        x1: firstGm.absX + CARD_WIDTH,
+        x2: lastGm.absX,
+        y: CARD_HEIGHT / 2,
+        midX: (firstGm.absX + CARD_WIDTH + lastGm.absX) / 2,
+        busY: CARD_HEIGHT + VERTICAL_GAP / 2
+      };
+    }
 
     return {
       treeWidth: calculated.width,
@@ -759,60 +806,18 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               </linearGradient>
             </defs>
 
-            {/* Dual General Managers horizontal connector & vertical connection down to departments */}
+            {/* Co-General Managers horizontal peer bridge (same Top Management level) */}
             {rootNode.type === 'top_management' && layoutTree.gmConnector && (
               <g key="gm-dual-connectors">
-                {/* 1. Horizontal line connecting GM 1 and GM 2 directly on the same row */}
                 <path
                   d={`M ${layoutTree.gmConnector.x1} ${layoutTree.gmConnector.y} L ${layoutTree.gmConnector.x2} ${layoutTree.gmConnector.y}`}
                   fill="none"
-                  stroke={
-                    reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                      ? 'url(#highlightGradient)'
-                      : 'url(#connectorGradient)'
-                  }
-                  strokeWidth={
-                    reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                      ? 2.5
-                      : 1.5
-                  }
+                  stroke="url(#connectorGradient)"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
                   strokeLinecap="round"
+                  opacity={0.7}
                 />
-                {/* Junction indicator circle in the exact middle of the horizontal line */}
-                <circle
-                  cx={layoutTree.gmConnector.midX}
-                  cy={layoutTree.gmConnector.y}
-                  r="3.5"
-                  fill={
-                    reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                      ? '#2dd4bf'
-                      : '#64748b'
-                  }
-                  stroke={
-                    reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                      ? '#0d9488'
-                      : '#334155'
-                  }
-                  strokeWidth="1.5"
-                />
-                {/* 2. Vertical line dropping from the center of the horizontal line down to the departments' bus */}
-                {!collapsedNodes.has(rootNode.id) && (
-                  <path
-                    d={`M ${layoutTree.gmConnector.midX} ${layoutTree.gmConnector.y} L ${layoutTree.gmConnector.midX} ${layoutTree.gmConnector.busY}`}
-                    fill="none"
-                    stroke={
-                      reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                        ? 'url(#highlightGradient)'
-                        : 'url(#connectorGradient)'
-                    }
-                    strokeWidth={
-                      reportingPathNodeIds.has('gm-1') || reportingPathNodeIds.has('gm-2') || reportingPathNodeIds.has(rootNode.id)
-                        ? 2.5
-                        : 1.5
-                    }
-                    strokeLinecap="round"
-                  />
-                )}
               </g>
             )}
 
