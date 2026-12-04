@@ -115,6 +115,12 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
   }
 
   const hasWarning = node.metadata?.has_circular_reference || node.metadata?.missing_supervisor;
+  const hideTypeTag = node.type === 'department' || node.type === 'position';
+  const hasTopBadges =
+    isLebanonNode ||
+    (!isLebanonNode && node.type === 'department' && node.manager_location_status === 'abroad') ||
+    node.type === 'offices';
+  const showHeaderRow = !hideTypeTag || hasTopBadges;
 
   return (
     <div
@@ -122,7 +128,7 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
         e.stopPropagation();
         onSelectNode(node);
       }}
-      className={`relative w-[280px] rounded-2xl border p-3.5 shadow-lg transition-all duration-200 cursor-pointer ${cardBg} ${ringClasses} select-none backdrop-blur-md`}
+      className={`relative w-[280px] rounded-2xl border p-3 shadow-lg transition-all duration-200 cursor-pointer ${cardBg} ${ringClasses} select-none backdrop-blur-md`}
     >
       {/* Warning ribbon if integrity issue */}
       {hasWarning && (
@@ -134,70 +140,82 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
         </div>
       )}
 
-      {/* Header bar: Icon + Type tag */}
-      <div className="flex items-center justify-between text-xs mb-2">
-        <div className="flex items-center gap-1.5 opacity-90">
-          {badgeIcon}
-          <span className={`font-bold tracking-wide uppercase text-[10px] ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{typeTag}</span>
+      {/* Header bar: shown only when typeTag is kept (Top Management / Offices) or when a location/branch badge exists */}
+      {showHeaderRow && (
+        <div className="flex items-center justify-between text-xs mb-1.5">
+          {!hideTypeTag ? (
+            <div className="flex items-center gap-1.5 opacity-95">
+              {badgeIcon}
+              <span className={`font-extrabold tracking-wide uppercase text-[11px] ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{typeTag}</span>
+            </div>
+          ) : (
+            <div className="flex items-center opacity-90">{badgeIcon}</div>
+          )}
+          {isLebanonNode && (
+            <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shadow-xs ${
+              isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-amber-100 text-amber-900 border-amber-400'
+            }`}>
+              <span>🇱🇧</span>
+              <span>{isArabic ? 'بيروت - لبنان' : 'Beirut - Lebanon'}</span>
+            </span>
+          )}
+          {!isLebanonNode && node.type === 'department' && node.manager_location_status === 'abroad' && (
+            <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+              isDark ? 'bg-orange-500/20 text-orange-400 border-orange-500/30' : 'bg-orange-100 text-orange-900 border-orange-400'
+            }`}>
+              <Globe2 className="w-3 h-3" />
+              {isArabic ? 'بالخارج' : 'Abroad'}
+            </span>
+          )}
+          {node.type === 'offices' && (
+            <span className={`inline-flex items-center gap-1 text-[11px] font-bold border px-2 py-0.5 rounded-md ${
+              isDark ? 'text-cyan-400 bg-cyan-950/60 border-cyan-500/30' : 'text-cyan-900 bg-cyan-100 border-cyan-400'
+            }`}>
+              <Layers className="w-3 h-3" />
+              {node.metadata?.offices_count || 1} {isArabic ? 'فروع' : 'Branches'}
+            </span>
+          )}
         </div>
-        {isLebanonNode && (
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs ${
-            isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/50' : 'bg-amber-100 text-amber-900 border-amber-400'
-          }`}>
-            <span>🇱🇧</span>
-            <span>{isArabic ? 'بيروت - لبنان' : 'Beirut - Lebanon'}</span>
-          </span>
-        )}
-        {!isLebanonNode && node.type === 'department' && node.manager_location_status === 'abroad' && (
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-            isDark ? 'bg-orange-500/20 text-orange-400 border-orange-500/30' : 'bg-orange-100 text-orange-900 border-orange-400'
-          }`}>
-            <Globe2 className="w-3 h-3" />
-            {isArabic ? 'بالخارج' : 'Abroad'}
-          </span>
-        )}
-        {node.type === 'offices' && (
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold border px-2 py-0.5 rounded-md ${
-            isDark ? 'text-cyan-400 bg-cyan-950/60 border-cyan-500/30' : 'text-cyan-900 bg-cyan-100 border-cyan-400'
-          }`}>
-            <Layers className="w-3 h-3" />
-            {node.metadata?.offices_count || 1} {isArabic ? 'فروع' : 'Branches'}
-          </span>
-        )}
-      </div>
+      )}
 
       {/* Main Title */}
-      <h3 className={`text-sm font-bold leading-snug line-clamp-2 ${headerColor}`}>
-        {displayTitle}
-      </h3>
+      <div className="flex items-start gap-2">
+        {!showHeaderRow && (
+          <div className="mt-1 shrink-0 opacity-90">{badgeIcon}</div>
+        )}
+        <h3 className={`text-[17px] font-extrabold leading-tight line-clamp-2 ${headerColor}`}>
+          {displayTitle}
+        </h3>
+      </div>
 
       {/* Subtitle / Details */}
       {node.type === 'top_management' && node.subtitle && (
-        <p className={`mt-1 text-[11px] font-bold line-clamp-1 ${isDark ? 'text-teal-300' : 'text-teal-800'}`}>
+        <p className={`mt-1 text-[13px] font-bold line-clamp-1 ${isDark ? 'text-teal-300' : 'text-teal-800'}`}>
           {node.subtitle}
         </p>
       )}
 
-      {node.type === 'department' && (
-        <p className={`mt-1 text-[11px] font-semibold line-clamp-1 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-          {(() => {
-            const hodDisplay = isArabic
-              ? (node.metadata?.hod_name || node.metadata?.manager_name || '')
-              : ((node.metadata as any)?.hod_name_en || (node.metadata as any)?.manager_name_en || node.metadata?.hod_name || node.metadata?.manager_name || '');
-            return hodDisplay ? `HOD: ${hodDisplay}` : '';
-          })()}
-        </p>
-      )}
+      {node.type === 'department' && (() => {
+        const hodDisplay = isArabic
+          ? (node.metadata?.hod_name || node.metadata?.manager_name || '')
+          : ((node.metadata as any)?.hod_name_en || (node.metadata as any)?.manager_name_en || node.metadata?.hod_name || node.metadata?.manager_name || '');
+        if (!hodDisplay) return null;
+        return (
+          <p className={`mt-1.5 text-[14px] font-bold leading-snug line-clamp-1 ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+            {hodDisplay}
+          </p>
+        );
+      })()}
 
       {node.type === 'offices' && (
-        <p className={`mt-1 text-[11px] font-medium line-clamp-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+        <p className={`mt-1 text-[12px] font-semibold line-clamp-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
           {isArabic ? 'تجميع لكافة الفروع والمكاتب التابعة للقسم' : 'Aggregating all department physical offices'}
         </p>
       )}
 
       {/* Direct reporting indicator (e.g. منسق الائتمان يتبع لقسم الائتمان مباشرة) */}
       {node.metadata?.reports_to_ar && (
-        <div className={`mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold border px-2 py-0.5 rounded-md w-fit ${
+        <div className={`mt-1.5 flex items-center gap-1.5 text-[11px] font-bold border px-2 py-0.5 rounded-md w-fit ${
           isDark ? 'text-teal-300 bg-teal-950/60 border-teal-500/30' : 'text-teal-900 bg-teal-50 border-teal-400'
         }`}>
           <span className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-teal-400' : 'bg-teal-600'}`}></span>
@@ -206,11 +224,11 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
       )}
 
       {/* Employee count badge */}
-      <div className={`mt-3 pt-2.5 border-t flex items-center justify-between text-xs ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
-        <div className={`flex items-center gap-1.5 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-          <Users className={`w-3.5 h-3.5 ${isDark ? 'text-teal-400' : 'text-teal-700'}`} />
-          <span className="text-[11px]">{isArabic ? 'الموظفون:' : 'Employees:'}</span>
-          <span className={`font-bold border px-2 py-0.5 rounded-lg text-xs font-mono ${
+      <div className={`mt-2.5 pt-2 border-t flex items-center justify-between ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+        <div className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-slate-100' : 'text-slate-800'}`}>
+          <Users className={`w-4 h-4 ${isDark ? 'text-teal-400' : 'text-teal-700'}`} />
+          <span className="text-[13px]">{isArabic ? 'الموظفون:' : 'Employees:'}</span>
+          <span className={`font-extrabold border px-2.5 py-0.5 rounded-lg text-[14px] font-mono ${
             isDark ? 'text-teal-300 bg-[#0a0c10] border-white/15' : 'text-teal-900 bg-teal-50 border-teal-300'
           }`}>
             {node.employee_count ?? 0}
@@ -224,9 +242,9 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
               e.stopPropagation();
               onToggleCollapse(node.id);
             }}
-            className={`flex items-center gap-1 text-[11px] font-bold border px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            className={`flex items-center gap-1 text-[13px] font-bold border px-2 py-1 rounded-lg transition-colors cursor-pointer ${
               isDark
-                ? 'text-slate-200 hover:text-white bg-white/5 hover:bg-white/10 border-white/15'
+                ? 'text-slate-100 hover:text-white bg-white/5 hover:bg-white/10 border-white/15'
                 : 'text-slate-800 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 border-slate-300'
             }`}
             title={isCollapsed ? (isArabic ? 'توسيع التفرع' : 'Expand branch') : (isArabic ? 'طي التفرع' : 'Collapse branch')}
@@ -234,10 +252,10 @@ export const OrgNodeCard: React.FC<OrgNodeCardProps> = ({
             {isCollapsed ? (
               <>
                 <span className="font-mono">+{node.children.length}</span>
-                <ChevronRight className={`w-3.5 h-3.5 ${isArabic ? 'rotate-180' : ''}`} />
+                <ChevronRight className={`w-4 h-4 ${isArabic ? 'rotate-180' : ''}`} />
               </>
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
+              <ChevronDown className="w-4 h-4" />
             )}
           </button>
         )}
