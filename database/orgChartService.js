@@ -217,7 +217,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
     if (combined.includes('regulatory') || combined.includes('legal') || combined.includes('قانون') || combined.includes('تنظيم')) { set.add('legal and regulatory'); set.add('regulatory'); set.add('regulatory compliance'); }
     if (combined.includes('hr') || combined.includes('human resources') || combined.includes('موارد بشريه')) { set.add('hr'); set.add('human resources'); set.add('الموارد البشريه'); }
     if (combined.includes('audit') || combined.includes('تدقيق')) { set.add('internal audit'); set.add('التدقيق الداخلي'); }
-    if (combined.includes('mis') || combined.includes('it') || combined.includes('تكنولوجيا') || combined.includes('معلومات')) { set.add('mis'); set.add('mis and it'); set.add('it'); set.add('information technology'); }
+    if (combined.includes('mis') || /\bit\b/.test(combined) || combined.includes('تكنولوجيا') || combined.includes('معلومات')) { set.add('mis'); set.add('mis and it'); set.add('it'); set.add('information technology'); }
     if (combined.includes('risk') || combined.includes('مخاطر')) { set.add('risk management'); set.add('اداره المخاطر'); }
     if (combined.includes('partnership') || combined.includes('شراكات')) { set.add('partnership'); set.add('الشراكات'); }
     if (combined.includes('operation') || combined.includes('عمليات')) { set.add('operations and branch management'); set.add('operations'); }
@@ -265,11 +265,14 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
     const matchHod = (hod) => {
       const hBadge = String(hod.badge_no || '').trim().toLowerCase();
       const hPos = normDeptToken(hod.hod_position);
-      const empRec = employees.find(e =>
-        (hBadge && String(e.badge_no || '').trim().toLowerCase() === hBadge) ||
-        (hBadge && String(e.employee_id || '').trim().toLowerCase() === hBadge) ||
-        (hBadge && String(e.id || '').trim().toLowerCase() === hBadge)
+      const isHodOfficeLebanon = Boolean(
+        hod.office_name && (hod.office_name.includes('لبنان') || hod.office_name.includes('بيروت') || hod.office_name.toLowerCase().includes('lebanon'))
       );
+      const searchPool = isHodOfficeLebanon ? [...lebanonEmployees, ...iraqEmployees] : employees;
+      const empRec = searchPool.find(e =>
+        (hBadge && String(e.badge_no || '').trim().toLowerCase() === hBadge) ||
+        (hBadge && String(e.employee_id || '').trim().toLowerCase() === hBadge)
+      ) || (isHodOfficeLebanon ? lebanonEmployees.find(e => String(e.id || '').trim().toLowerCase() === hBadge) : null);
 
       // 1. Direct employee department match (non-GM)
       if (empRec && !isGmPosition(hod.hod_position)) {
@@ -308,14 +311,17 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
   const findResponsibleMgForDept = (dept) => {
     if (!parsedMgs.length) return null;
     const deptAliases = getDeptAliases(dept);
+    // Pass 1: Exact match across ALL General Managers first
     for (const mg of parsedMgs) {
       for (const alias of deptAliases) {
         if (mg.normDepts.has(alias)) return mg;
       }
-      // Partial token fallback
+    }
+    // Pass 2: Partial token fallback across ALL General Managers
+    for (const mg of parsedMgs) {
       for (const mgDept of mg.normDepts) {
         for (const alias of deptAliases) {
-          if (mgDept.length >= 3 && alias.length >= 3 && (mgDept.includes(alias) || alias.includes(mgDept))) {
+          if (mgDept.length >= 4 && alias.length >= 4 && (mgDept.includes(alias) || alias.includes(mgDept))) {
             return mg;
           }
         }
