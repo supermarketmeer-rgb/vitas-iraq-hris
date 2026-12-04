@@ -151,6 +151,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const [hods, setHods] = useState<HODRecord[]>([]);
   const [mgs, setMgs] = useState<MGRecord[]>([]);
   const [officialDepartments, setOfficialDepartments] = useState<any[]>([]);
+  const [lebanonEmployees, setLebanonEmployees] = useState<any[]>([]);
 
   // Loading & Action States
   const [isLoading, setIsLoading] = useState(false);
@@ -240,12 +241,13 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [supRes, excRes, hodRes, mgRes, deptRes] = await Promise.all([
+      const [supRes, excRes, hodRes, mgRes, deptRes, lebRes] = await Promise.all([
         fetch('/api/direct-supervisors').catch(() => null),
         fetch('/api/attendance-exceptions').catch(() => null),
         fetch('/api/department-heads').catch(() => null),
         fetch('/api/mgs').catch(() => null),
-        fetch('/api/settings/departments').catch(() => null)
+        fetch('/api/settings/departments').catch(() => null),
+        fetch('/api/regional/lebanon/employees').catch(() => null)
       ]);
 
       if (supRes && supRes.ok) {
@@ -268,6 +270,29 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
         const deptData = await deptRes.json();
         setOfficialDepartments(Array.isArray(deptData) ? deptData : []);
       }
+      if (lebRes && lebRes.ok) {
+        const lebData = await lebRes.json();
+        const rawLeb = Array.isArray(lebData) ? lebData : (Array.isArray(lebData?.data) ? lebData.data : []);
+        const normalizedLeb = rawLeb.map((l: any) => ({
+          ...l,
+          id: `LEB-${l.id}`,
+          badgeNo: l.badge_no || l.badgeNo || l.employee_id || l.employeeId || `LEB-${l.id}`,
+          badge_no: l.badge_no || l.badgeNo || l.employee_id || l.employeeId || `LEB-${l.id}`,
+          employeeId: l.employee_id || l.employeeId || l.badge_no || `LEB-${l.id}`,
+          employee_id: l.employee_id || l.employeeId || l.badge_no || `LEB-${l.id}`,
+          name: l.name || l.full_name_ar || l.name_en || l.full_name_en || '',
+          full_name_ar: l.name || l.full_name_ar || l.name_en || l.full_name_en || '',
+          full_name_en: l.name_en || l.full_name_en || l.name || '',
+          jobTitle: l.job_title || l.jobTitle || l.job_title_en || l.position || '',
+          job_title: l.job_title || l.jobTitle || l.job_title_en || l.position || '',
+          position_ar: l.job_title || l.position_ar || l.job_title_en || '',
+          position_en: l.job_title_en || l.position_en || l.job_title || '',
+          branch: l.branch || 'Lebanon Regional Office - Beirut',
+          branch_en: 'Lebanon Regional Office - Beirut',
+          isLebanon: true
+        }));
+        setLebanonEmployees(normalizedLeb);
+      }
     } catch (e) {
       console.error('Error fetching data:', e);
       showToast(t('حدث خطأ في تحميل البيانات من الخادم', 'Error loading data from server'), 'error');
@@ -280,17 +305,24 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     fetchData();
   }, []);
 
-  // Helper: Find employee by Badge No or Name
+  // Combined lookup pool: Iraq employees + Lebanon Regional Office staff
+  const allEmployeesForLookup = useMemo(() => {
+    return [...(employees || []), ...(lebanonEmployees || [])];
+  }, [employees, lebanonEmployees]);
+
+  // Helper: Find employee by Badge No or Name (includes Iraq & Lebanon staff)
   const findEmployeeByBadge = (badge: string) => {
-    if (!badge || !employees.length) return null;
+    if (!badge || !allEmployeesForLookup.length) return null;
     const cleanBadge = badge.trim().toLowerCase();
-    return employees.find(
+    return allEmployeesForLookup.find(
       e =>
-        (e.badgeNo && e.badgeNo.toLowerCase() === cleanBadge) ||
-        (e.badge_no && e.badge_no.toLowerCase() === cleanBadge) ||
-        (e.employeeId && e.employeeId.toLowerCase() === cleanBadge) ||
-        (e.employee_id && e.employee_id.toLowerCase() === cleanBadge) ||
-        (e.name && e.name.toLowerCase() === cleanBadge)
+        (e.badgeNo && String(e.badgeNo).toLowerCase() === cleanBadge) ||
+        (e.badge_no && String(e.badge_no).toLowerCase() === cleanBadge) ||
+        (e.employeeId && String(e.employeeId).toLowerCase() === cleanBadge) ||
+        (e.employee_id && String(e.employee_id).toLowerCase() === cleanBadge) ||
+        (e.name && String(e.name).toLowerCase() === cleanBadge) ||
+        (e.full_name_ar && String(e.full_name_ar).toLowerCase() === cleanBadge) ||
+        (e.full_name_en && String(e.full_name_en).toLowerCase() === cleanBadge)
     );
   };
 
@@ -1963,13 +1995,6 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                     }`}
                     required
                   />
-                  <datalist id="employees-badge-list">
-                    {employees.map((emp, i) => (
-                      <option key={emp.id || i} value={emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id}>
-                        {emp.name || emp.full_name_ar} - {emp.jobTitle || emp.position_ar} ({emp.branch})
-                      </option>
-                    ))}
-                  </datalist>
                 </div>
 
                 {/* Direct Supervisor Name */}
@@ -2387,6 +2412,15 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       )}
 
       {/* 3. Modal: Add/Edit HOD */}
+      {/* Global Employee Badge Datalist (Always mounted for Supervisors, Exceptions, HODs & MGs — Iraq + Lebanon) */}
+      <datalist id="employees-badge-list">
+        {allEmployeesForLookup.map((emp, i) => (
+          <option key={emp.id || i} value={emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id}>
+            {emp.isLebanon ? '[Lebanon] ' : ''}{emp.full_name_en || emp.name || emp.full_name_ar} - {emp.position_en || emp.jobTitle || emp.position_ar} ({emp.branch})
+          </option>
+        ))}
+      </datalist>
+
       {isHodModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
@@ -2421,6 +2455,46 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
             </div>
 
             <form onSubmit={handleSaveHod} className="mt-5 space-y-4">
+              {/* Quick Staff Picker (Iraq & Lebanon Regional Office) */}
+              <div>
+                <label className="block text-xs font-bold mb-1">
+                  {t('اختيار سريع من كادر العراق أو مكتب لبنان', 'Quick Select (Iraq & Lebanon Regional Staff)')}
+                </label>
+                <select
+                  value=""
+                  onChange={e => {
+                    if (e.target.value) handleHodBadgeChange(e.target.value);
+                  }}
+                  className={`w-full px-3.5 py-2 rounded-xl text-xs border font-semibold ${
+                    isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                  }`}
+                >
+                  <option value="">{t('-- اختر موظفاً من العراق أو مكتب لبنان --', '-- Select Employee from Iraq or Lebanon Office --')}</option>
+                  {lebanonEmployees.length > 0 && (
+                    <optgroup label={t(`مكتب لبنان الإقليمي (${lebanonEmployees.length})`, `Lebanon Regional Office (${lebanonEmployees.length})`)}>
+                      {lebanonEmployees.map((emp, i) => {
+                        const code = emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id;
+                        return (
+                          <option key={`leb-${emp.id || i}`} value={code}>
+                            [Lebanon] {emp.full_name_en || emp.name} ({code}) - {emp.position_en || emp.jobTitle || ''}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                  <optgroup label={t(`كادر العراق (${employees.length})`, `Iraq Staff (${employees.length})`)}>
+                    {employees.map((emp, i) => {
+                      const code = emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id;
+                      return (
+                        <option key={`irq-${emp.id || i}`} value={code}>
+                          {emp.full_name_en || emp.name || emp.full_name_ar} ({code}) - {emp.position_en || emp.jobTitle || ''}
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                </select>
+              </div>
+
               {/* Badge No with Auto-complete */}
               <div>
                 <label className="block text-xs font-bold mb-1 flex items-center justify-between">
