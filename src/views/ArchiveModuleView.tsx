@@ -65,7 +65,15 @@ export const ArchiveModuleView: React.FC = () => {
   };
 
   const handleArchiveDocument = async (docId: string) => {
-    console.log('Archive document:', docId);
+    try {
+      await fetch(`/api/archive/documents/${docId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'archived' })
+      });
+    } catch (err) {
+      console.error('Archive document failed:', err);
+    }
   };
 
   return (
@@ -137,9 +145,11 @@ export const ArchiveModuleView: React.FC = () => {
             preselectedEmployeeId={uploadEmployeeId}
             preselectedCategoryId={uploadCategoryId}
             onUploadSuccess={(newDoc) => {
-              if (newDoc.employeeId) {
-                setSelectedEmployee({ id: newDoc.employeeId });
+              if (newDoc?.employee) {
+                setSelectedEmployee(newDoc.employee);
                 setCurrentTab('employees');
+              } else if (newDoc?.employeeId) {
+                setCurrentTab('search');
               }
             }}
             language={language}

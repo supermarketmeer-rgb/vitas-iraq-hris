@@ -33,6 +33,7 @@ import {
 import { ensureDefaultContractsAndClauses } from './database/seedDefaultContracts.js';
 import { buildOrgChart } from './database/orgChartService.js';
 import { runAllAcceptanceTests } from './database/acceptanceTests.js';
+import { mountArchiveRoutes } from './database/archiveRoutes.js';
 import {
   initDocumentRoutingTables,
   resolveRecipients,
@@ -10220,6 +10221,9 @@ app.get('/api/backup/download/:filename', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Digital Archive Module (isolated routes & archive_* tables)
+mountArchiveRoutes(app, db);
 
 // SPA React Router fallback route
 app.get('*', (req, res) => {
