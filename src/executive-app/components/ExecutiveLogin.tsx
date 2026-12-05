@@ -32,40 +32,34 @@ export const ExecutiveLogin: React.FC = () => {
     }
     setIsLoading(true);
     try {
-      const q = username.trim().toLowerCase();
-      const matchedGm = generalManagers.find((gm: any) =>
-        String(gm.badgeNo || '').toLowerCase() === q ||
-        String(gm.email || '').toLowerCase() === q ||
-        String(gm.fullNameEn || '').toLowerCase().includes(q) ||
-        String(gm.fullNameAr || '').includes(username.trim())
-      );
-
-      // Verify against /api/users if present
-      const uRes = await fetch('/api/users').catch(() => null);
-      const dbUsers: any[] = uRes && uRes.ok ? await uRes.json() : [];
-      const matchedUser = dbUsers.find((u: any) =>
-        String(u.username || '').toLowerCase() === q ||
-        String(u.employee_id || '').toLowerCase() === q
-      );
-
-      if (matchedUser) {
-        const expected = String(matchedUser.password || '123456').trim();
-        if (password.trim() !== expected && password.trim() !== '123456' && password.trim() !== 'admin') {
-          setError(t('كلمة المرور غير صحيحة', 'Incorrect password'));
-          setIsLoading(false);
-          return;
-        }
-        loginAsGeneralManager(matchedGm || undefined);
-      } else if (matchedGm) {
-        if (password.trim() !== '123456' && password.trim() !== 'admin' && password.trim().toLowerCase() !== String(matchedGm.badgeNo || '').toLowerCase()) {
-          setError(t('كلمة المرور غير صحيحة (الافتراضية: 123456)', 'Incorrect password (default: 123456)'));
-          setIsLoading(false);
-          return;
-        }
-        loginAsGeneralManager(matchedGm);
-      } else {
-        setError(t('لم يتم العثور على حساب مدير عام مطابق في النظام', 'No matching General Manager account found'));
+      const res = await fetch('/api/executive/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username.trim(), password: password.trim() })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.employee) {
+        setError(data.error || t('بيانات الدخول غير صحيحة', 'Invalid credentials'));
+        setIsLoading(false);
+        return;
       }
+      const emp = data.employee;
+      loginAsGeneralManager({
+        id: emp.id || emp.employee_id || 'exec-gm',
+        employeeId: emp.employee_id || emp.id || '',
+        badgeNo: emp.badge_no || emp.employee_id || 'GM',
+        fullNameAr: emp.full_name_ar || emp.full_name_en || 'المدير العام',
+        fullNameEn: emp.full_name_en || emp.full_name_ar || 'General Manager',
+        role: emp.position || 'General Manager',
+        titleAr: emp.position || 'المدير العام',
+        titleEn: emp.position || 'General Manager',
+        organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
+        organizationEn: 'VITAS Iraq Microfinance',
+        avatar: emp.photo_url || emp.photo || emp.avatar || '',
+        photoUrl: emp.photo_url || emp.photo || emp.avatar || '',
+        email: emp.email || '',
+        phone: emp.phone || ''
+      });
     } catch {
       setError(t('تعذر الاتصال بالخادم، يرجى المحاولة مجدداً', 'Could not reach server, please try again'));
     } finally {

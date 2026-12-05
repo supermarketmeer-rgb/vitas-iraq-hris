@@ -7789,6 +7789,116 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// Executive App (General Manager) Secure Login
+app.post('/api/executive/login', async (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+    const q = String(username || '').trim();
+    const pass = String(password || '').trim();
+    if (!q || !pass) {
+      return res.status(400).json({ success: false, error: 'يرجى إدخال اسم المستخدم وكلمة المرور' });
+    }
+
+    // Find matching General Manager in employees table
+    const [gmRows] = await db.query(
+      `SELECT * FROM employees
+       WHERE (LOWER(COALESCE(position,'')) LIKE '%general manager%'
+          OR LOWER(COALESCE(position,'')) LIKE '%ceo%'
+          OR LOWER(COALESCE(position,'')) LIKE '%managing director%'
+          OR COALESCE(position,'') LIKE '%مدير عام%')
+         AND (LOWER(COALESCE(badge_no,'')) = LOWER(?)
+          OR LOWER(COALESCE(email,'')) = LOWER(?)
+          OR LOWER(COALESCE(full_name_en,'')) = LOWER(?)
+          OR COALESCE(full_name_ar,'') = ?)
+       LIMIT 1`,
+      [q, q, q, q]
+    );
+    const gm = Array.isArray(gmRows) && gmRows.length > 0 ? gmRows[0] : null;
+    if (!gm) {
+      return res.status(401).json({ success: false, error: 'لم يتم العثور على حساب مدير عام مطابق' });
+    }
+
+    const badge = String(gm.badge_no || '').trim();
+    const email = String(gm.email || '').trim();
+
+    // Check if GM has a custom password saved in `users` table
+    const [uRows] = await db.query(
+      `SELECT id, username, password FROM users
+       WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
+          OR LOWER(COALESCE(username,'')) = LOWER(?)
+          OR ( ? <> '' AND LOWER(COALESCE(username,'')) = LOWER(?) )
+       LIMIT 1`,
+      [badge, badge, email, email]
+    );
+    const userRow = Array.isArray(uRows) && uRows.length > 0 ? uRows[0] : null;
+
+    if (userRow && userRow.password && String(userRow.password).trim() !== '') {
+      if (pass !== String(userRow.password).trim()) {
+        return res.status(401).json({ success: false, error: 'كلمة المرور غير صحيحة' });
+      }
+    } else {
+      // Default password before first customization
+      if (pass !== '123456' && pass.toLowerCase() !== badge.toLowerCase()) {
+        return res.status(401).json({ success: false, error: 'كلمة المرور غير صحيحة (الافتراضية: 123456)' });
+      }
+    }
+
+    res.json({ success: true, employee: gm });
+  } catch (err) {
+    console.error('Executive login error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Executive App (General Manager) Change Password
+app.post('/api/executive/change-password', async (req, res) => {
+  try {
+    const { badgeNo, email, fullName, currentPassword, newPassword } = req.body || {};
+    const badge = String(badgeNo || '').trim();
+    const mail = String(email || '').trim();
+    const curPass = String(currentPassword || '').trim();
+    const nextPass = String(newPassword || '').trim();
+
+    if (!badge || !curPass || !nextPass) {
+      return res.status(400).json({ success: false, error: 'يرجى تعبئة جميع الحقول المطلوبة' });
+    }
+    if (nextPass.length < 6) {
+      return res.status(400).json({ success: false, error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' });
+    }
+
+    const [uRows] = await db.query(
+      `SELECT id, username, password FROM users
+       WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
+          OR LOWER(COALESCE(username,'')) = LOWER(?)
+          OR ( ? <> '' AND LOWER(COALESCE(username,'')) = LOWER(?) )
+       LIMIT 1`,
+      [badge, badge, mail, mail]
+    );
+    const existing = Array.isArray(uRows) && uRows.length > 0 ? uRows[0] : null;
+
+    if (existing && existing.password && String(existing.password).trim() !== '') {
+      if (curPass !== String(existing.password).trim()) {
+        return res.status(401).json({ success: false, error: 'كلمة المرور الحالية غير صحيحة' });
+      }
+      await query(`UPDATE users SET password = ? WHERE id = ?`, [nextPass, existing.id]);
+    } else {
+      if (curPass !== '123456' && curPass.toLowerCase() !== badge.toLowerCase()) {
+        return res.status(401).json({ success: false, error: 'كلمة المرور الحالية غير صحيحة (الافتراضية: 123456)' });
+      }
+      await query(
+        `INSERT INTO users (username, password, role, employee_id, status) VALUES (?, ?, ?, ?, 'active')`,
+        [badge, nextPass, 'General Manager', badge]
+      );
+    }
+
+    triggerRealtimeSync(db, 'users');
+    res.json({ success: true, message: 'تم تغيير كلمة المرور بنجاح' });
+  } catch (err) {
+    console.error('Executive change password error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // System Users API Endpoints (Direct MySQL `users` table)
 app.get('/api/users', async (req, res) => {
   try {
