@@ -5462,7 +5462,6 @@ export const Category9RiskComplianceView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          applyRolePreset('General Manager');
                           setNewUserForm(prev => ({
                             ...prev,
                             userType: 'special_executive',
@@ -5484,7 +5483,6 @@ export const Category9RiskComplianceView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          applyRolePreset('HR Manager');
                           setNewUserForm(prev => ({
                             ...prev,
                             userType: 'special_executive',
@@ -5506,7 +5504,6 @@ export const Category9RiskComplianceView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          applyRolePreset('Compliance Officer');
                           setNewUserForm(prev => ({
                             ...prev,
                             userType: 'special_executive',

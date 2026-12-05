@@ -161,7 +161,7 @@ export const Login: React.FC = () => {
                   fullNameAr: userProfile.name,
                   email: userProfile.email,
                   department: userProfile.department,
-                  position: userProfile.jobTitle || 'موظف',
+                  position: (userProfile as any).jobTitle || userProfile.job_title || 'موظف',
                   branch: userProfile.branch,
                   role: 'Employee'
                 },

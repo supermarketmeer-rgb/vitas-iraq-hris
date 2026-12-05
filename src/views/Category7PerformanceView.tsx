@@ -208,7 +208,7 @@ export const Category7PerformanceView: React.FC = () => {
           setCurrentEvaluationYear(Number(activeCamp.evaluation_year));
         }
       }
-      const res = await api.getAppraisals();
+      const res: any = await api.getAppraisals();
       if (res && res.success && Array.isArray(res.data)) {
         setSavedAppraisals(res.data);
       }
@@ -391,7 +391,7 @@ export const Category7PerformanceView: React.FC = () => {
     if (!currentSelfEmployee) return;
 
     // Calculate self score average
-    const scoreValues = Object.values(selfScores);
+    const scoreValues: number[] = Object.values(selfScores).map(v => Number(v) || 0);
     const avgSelf = scoreValues.length > 0 ? Number((scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length).toFixed(2)) : 4.5;
 
     try {

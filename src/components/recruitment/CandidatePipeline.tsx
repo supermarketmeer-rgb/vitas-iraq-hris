@@ -173,6 +173,27 @@ export const CandidatePipeline: React.FC = () => {
     score: 85
   });
 
+  const handleAddEvaluator = () => {
+    if (!newEvaluator.fullName.trim()) return;
+    setCommitteeScoresList(prev => [...prev, { ...newEvaluator, score: Number(newEvaluator.score) || 0 }]);
+    setNewEvaluator({ fullName: '', jobTitle: '', officeName: '', score: 85 });
+  };
+
+  const handleRemoveEvaluator = (idx: number) => {
+    setCommitteeScoresList(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSaveCommitteeScores = () => {
+    if (!activeCandidateForCommitteeScores) return;
+    const total = committeeScoresList.reduce((sum, item) => sum + (Number(item.score) || 0), 0);
+    const avg = committeeScoresList.length > 0 ? Math.round((total / committeeScoresList.length) * 10) / 10 : 0;
+    updateCandidate(activeCandidateForCommitteeScores.id, {
+      committeeScores: committeeScoresList,
+      score: avg || activeCandidateForCommitteeScores.score
+    } as any);
+    setActiveCandidateForCommitteeScores(null);
+  };
+
   const getCandidateAverageScore = (c: Candidate): number => {
     if (!c) return 0;
     if (c.committeeScores && Array.isArray(c.committeeScores) && c.committeeScores.length > 0) {

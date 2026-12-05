@@ -185,23 +185,20 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className={`p-6 rounded-3xl border transition-all ${
-        isDark 
-          ? 'bg-[#0a0c10] border-white/10 text-white shadow-xl' 
+      <div className={`p-6 rounded-3xl border transition-all ${isDark
+          ? 'bg-[#0a0c10] border-white/10 text-white shadow-xl'
           : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-      }`}>
+        }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
-                isDark ? 'bg-teal-500/20 text-white border-teal-500/30' : 'bg-teal-50 text-teal-700 border-teal-200'
-              }`}>
+              <span className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${isDark ? 'bg-teal-500/20 text-white border-teal-500/30' : 'bg-teal-50 text-teal-700 border-teal-200'
+                }`}>
                 <span className="material-symbols-outlined text-sm">fingerprint</span>
                 <span>{lang === 'ar' ? 'سجل الحضور والدوام الموحد' : 'Biometric Attendance Registry'}</span>
               </span>
-              <span className={`text-xs font-mono px-2.5 py-0.5 rounded-full ${
-                isDark ? 'text-slate-400 bg-white/5' : 'text-slate-600 bg-slate-100'
-              }`}>
+              <span className={`text-xs font-mono px-2.5 py-0.5 rounded-full ${isDark ? 'text-slate-400 bg-white/5' : 'text-slate-600 bg-slate-100'
+                }`}>
                 {totalCount} {lang === 'ar' ? 'سجل دوام' : 'Records'}
               </span>
             </div>
@@ -378,8 +375,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                       {lang === 'ar' ? r.employee_name_ar : r.employee_name_en}
                     </td>
                     <td className="p-3 text-slate-600 dark:text-slate-300">
-                      {lang === 'ar' 
-                        ? (r.department_name_ar || r.department_name_en) 
+                      {lang === 'ar'
+                        ? (r.department_name_ar || r.department_name_en)
                         : (DEPT_EN_LOOKUP[r.department_name_ar] || r.department_name_en || r.department_name_ar)}
                     </td>
                     <td className="p-3 font-mono text-slate-600 dark:text-slate-300">{r.date}</td>

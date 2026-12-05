@@ -440,7 +440,7 @@ $offices = $pdo->query($sql)->fetchAll();
             </div>
             <div class="modal-footer bg-light">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
-                <a href="#" id="openMailClientBtn" class="btn btn-primary fw-bold px-4" target="_blank">
+                <a href="mailto:" id="openMailClientBtn" class="btn btn-primary fw-bold px-4" target="_blank" rel="noopener noreferrer">
                     <i class="fa-solid fa-envelope-open-text me-2"></i> فتح في برنامج البريد (Outlook / Mail)
                 </a>
             </div>
@@ -546,9 +546,9 @@ document.addEventListener('DOMContentLoaded', function() {
     if (copyEmailBodyBtn) {
         copyEmailBodyBtn.addEventListener('click', function() {
             navigator.clipboard.writeText(emailModalBody.value).then(() => {
-                const orig = this.innerHTML;
-                this.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i> تم النسخ!';
-                setTimeout(() => { this.innerHTML = orig; }, 2000);
+                const origText = this.textContent;
+                this.textContent = '✓ تم النسخ!';
+                setTimeout(() => { this.textContent = origText; }, 2000);
             });
         });
     }

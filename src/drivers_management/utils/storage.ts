@@ -15,7 +15,7 @@ import {
   PhotoVerification,
 } from '../types';
 import { getLang } from './i18n';
-import { initialSettings, initialOffices, initialDrivers, initialVehicles } from '../mockData';
+import { initialSettings, initialOffices, initialDrivers, initialVehicles } from '../defaultData';
 import { SoundEffects } from './soundEffects';
 import {
   syncDeleteVehicle,

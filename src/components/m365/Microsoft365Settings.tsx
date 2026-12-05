@@ -908,8 +908,9 @@ export const Microsoft365Settings: React.FC = () => {
                     className={`p-2.5 rounded-xl border text-[11px] line-clamp-3 mb-4 ${
                       isDark ? 'bg-[#0a0c10] border-white/5 text-slate-300' : 'bg-white border-slate-200 text-slate-600'
                     }`}
-                    dangerouslySetInnerHTML={{ __html: tpl.body.replace(/<[^>]*>?/gm, ' ').slice(0, 150) + '...' }}
-                  />
+                  >
+                    {tpl.body.replace(/<[^>]*>?/gm, ' ').slice(0, 150) + '...'}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/5">

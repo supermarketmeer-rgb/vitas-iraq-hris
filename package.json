@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist dist-desktop",
     "lint": "tsc --noEmit",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs",
     "server": "node server.js",
     "dev:full": "concurrently \"node server.js\" \"npm run dev\"",
     "electron:dev": "concurrently \"npm run dev:full\" \"npx electron .\"",
@@ -37,7 +39,8 @@
     "react-easy-crop": "^6.2.5",
     "react-router-dom": "^7.18.2",
     "recharts": "^3.10.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.14",

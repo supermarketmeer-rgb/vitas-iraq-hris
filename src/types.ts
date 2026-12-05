@@ -105,8 +105,16 @@ export interface Employee {
   fixedBonus?: number;
   phoneAllowance?: number;
   certificateAllowance?: number;
+  spouseAllowance?: number;
+  spouse_allowance?: number;
+  childAllowance?: number;
+  child_allowance?: number;
+  familyAllowance?: number;
+  family_allowance?: number;
   graduationDegree?: 'Diplome' | 'Bachelar' | 'Master' | string;
   graduation_degree?: string;
+  allowanceDeduction10?: string;
+  allowance_deduction_10?: string;
   writtenBasicSalaryAr?: string;
   bankName?: string;
   bank_name?: string;
@@ -318,6 +326,7 @@ export interface InterviewCommittee {
   interviewDate: string;
   interviewTime: string;
   interviewLocation: string;
+  chair?: any;
   createdBy: string;
   members: CommitteeMember[];
   candidates: Array<{ id: string; fullName: string; phone?: string; email?: string }>;

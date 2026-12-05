@@ -94,7 +94,7 @@ export const IncentivesExcelImportView: React.FC<ExcelImportViewProps> = ({
         Excellence_Index: 3 + (i % 3),
       }));
 
-    const mockData: ParsedSheetData = {
+    const sampleSheetData: ParsedSheetData = {
       sheetNames: ['Loan_Officers_Variables_Oct'],
       activeSheet: 'Loan_Officers_Variables_Oct',
       headers: mockHeaders,
@@ -102,7 +102,7 @@ export const IncentivesExcelImportView: React.FC<ExcelImportViewProps> = ({
       totalRows: mockRows.length,
     };
 
-    setParsedData(mockData);
+    setParsedData(sampleSheetData);
     setActiveSheet('Loan_Officers_Variables_Oct');
 
     const suggested = ExcelService.autoSuggestMappings(mockHeaders, variables);

@@ -4,6 +4,8 @@
 export interface AppraisalItem {
   num: number;
   text: string;
+  empScore?: number;
+  mgrScore?: number;
   defaultEmpScore?: number;
   defaultMgrScore?: number;
 }
@@ -13,6 +15,8 @@ export interface AppraisalSection {
   title: string;
   items: AppraisalItem[];
   isLeadership?: boolean;
+  hasSubtotal?: boolean;
+  subtotalRow?: number;
 }
 
 export interface GoalRow {

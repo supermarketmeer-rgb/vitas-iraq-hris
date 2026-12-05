@@ -473,8 +473,9 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
         if (m.id != null) grouped[String(m.id)] = [];
       });
       Object.entries(rotationDeptMap).forEach(([dept, mgId]) => {
-        if (mgId && grouped[mgId]) {
-          grouped[mgId].push(dept);
+        const key = String(mgId || '');
+        if (key && grouped[key]) {
+          grouped[key].push(dept);
         }
       });
       const assignments = Object.entries(grouped).map(([mgId, departments]) => ({

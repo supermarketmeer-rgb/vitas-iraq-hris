@@ -6,6 +6,7 @@ scratch/
 coverage/
 .DS_Store
 *.log
+.env
 .env*
 !.env.example
 backups/

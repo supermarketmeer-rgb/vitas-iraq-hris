@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Component, useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
@@ -47,10 +47,12 @@ const DTMS_ROLES: Role[] = ['admin', 'supervisor', 'security', 'viewer', 'driver
 const normalizeRole = (role: unknown): Role =>
   DTMS_ROLES.includes(role as Role) ? (role as Role) : 'supervisor';
 
-class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  declare props: ErrorBoundaryProps;
+  state: ErrorBoundaryState = { hasError: false, error: null };
+
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, error: null };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
@@ -82,7 +84,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             )}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
-                onClick={() => this.setState({ hasError: false, error: null })}
+                onClick={() => (this as any).setState({ hasError: false, error: null })}
                 className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white text-sm font-bold rounded-xl transition-colors cursor-pointer"
               >
                 إعادة المحاولة

@@ -39,6 +39,10 @@ export const IncomeTaxView: React.FC = () => {
     setIsRuleModalOpen,
   } = useApp();
   const isDark = theme === 'dark';
+  const currency = lang === 'ar' ? 'د.ع' : 'IQD';
+  const taxRules = (rules || []).filter((r: any) =>
+    String(r.category || '').toUpperCase().includes('TAX') || String(r.code || '').toUpperCase().includes('TAX')
+  );
 
   const [activeSubTab, setActiveSubTab] = useState<'brackets' | 'rules' | 'reports'>('brackets');
   const [regionFilter, setRegionFilter] = useState<'ALL' | 'IRAQ' | 'KURDISTAN'>('ALL');

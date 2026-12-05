@@ -112,12 +112,23 @@ export const exitAppOrFullscreen = () => {
       toast.style.fontSize = '13px';
       toast.style.direction = 'rtl';
 
-      toast.innerHTML = `
-        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;flex-shrink:0;"></span>
-        <span>تم إنهاء وضع ملء الشاشة. لإغلاق علامة تبويب المتصفح اضغط <b>Ctrl + W</b> أو أغلق التبويب من المتصفح.</span>
-        <button id="vitas-close-toast-btn" style="background:#ef4444;color:#fff;border:none;padding:4px 10px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;">إغلاق التبويب</button>
-        <button id="vitas-dismiss-toast-btn" style="background:transparent;color:#94a3b8;border:none;cursor:pointer;font-size:16px;padding:0 4px;">✕</button>
-      `;
+      const dot = document.createElement('span');
+      dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;flex-shrink:0;';
+
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = 'تم إنهاء وضع ملء الشاشة. لإغلاق علامة تبويب المتصفح اضغط Ctrl + W أو أغلق التبويب من المتصفح.';
+
+      const closeBtnEl = document.createElement('button');
+      closeBtnEl.id = 'vitas-close-toast-btn';
+      closeBtnEl.style.cssText = 'background:#ef4444;color:#fff;border:none;padding:4px 10px;border-radius:8px;cursor:pointer;font-weight:bold;font-size:11px;';
+      closeBtnEl.textContent = 'إغلاق التبويب';
+
+      const dismissBtnEl = document.createElement('button');
+      dismissBtnEl.id = 'vitas-dismiss-toast-btn';
+      dismissBtnEl.style.cssText = 'background:transparent;color:#94a3b8;border:none;cursor:pointer;font-size:16px;padding:0 4px;';
+      dismissBtnEl.textContent = '✕';
+
+      toast.append(dot, msgSpan, closeBtnEl, dismissBtnEl);
 
       document.body.appendChild(toast);
 

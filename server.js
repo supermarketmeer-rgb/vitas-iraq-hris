@@ -108,6 +108,16 @@ function ensurePhpBackend(cb) {
   checkReq.end();
 }
 
+// Production Security Headers Middleware (OWASP hardening)
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+  next();
+});
+
 // Middleware
 app.use(cors());
 
@@ -862,10 +872,16 @@ app.post('/api/sync/push', async (req, res) => {
         [change_id, deviceId || 'UNKNOWN', user_id || null, table_name, String(record_id || ''), operation, typeof payload === 'string' ? payload : JSON.stringify(payload), version, timestamp]
       ).catch(() => { });
 
+      const SAFE_SQL_IDENT = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/;
+      if (!table_name || !SAFE_SQL_IDENT.test(String(table_name))) {
+        console.warn('[SYNC PUSH] Rejected unsafe table identifier:', table_name);
+        continue;
+      }
+
       const dataObj = typeof payload === 'string' ? JSON.parse(payload || '{}') : (payload || {});
 
       if (operation === 'CREATE' || operation === 'UPDATE') {
-        const keys = Object.keys(dataObj);
+        const keys = Object.keys(dataObj).filter(k => SAFE_SQL_IDENT.test(k));
         if (keys.length > 0) {
           const cols = keys.map(k => `\`${k}\``).join(', ');
           const placeholders = keys.map(() => '?').join(', ');

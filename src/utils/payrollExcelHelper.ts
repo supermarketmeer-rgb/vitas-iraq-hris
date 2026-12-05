@@ -537,7 +537,7 @@ export async function parsePayrollExcel(
               if (sysId && sysId !== badgeKey) parsedAdjustments[sysId] = adjData;
 
               matchedCount++;
-              totalIncentives += incentivesVal;
+              totalIncentives += inc;
               totalTransportation += trans;
               totalBonus += bonus;
             }
@@ -855,7 +855,7 @@ export async function parsePayrollExcel(
 
           parsedAdjustments[matchedEmp.id] = {
             employeeId: matchedEmp.id,
-            waid: empWaidVal,
+            waid: matchedEmp.waid || matchedEmp.badge_no || matchedEmp.badgeNo || '',
             badgeNo: matchedEmp.badge_no || matchedEmp.badgeNo || '',
             employeeName: matchedEmp.fullNameEn || matchedEmp.fullNameAr || matchedEmp.full_name_ar || matchedEmp.fullName || matchedEmp.name || '',
             incentives: isNaN(incentives) ? 0 : incentives,

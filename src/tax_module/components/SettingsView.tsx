@@ -23,6 +23,7 @@ import {
   Eye,
   Hash,
   Activity,
+  Trash2,
   History,
   AlertCircle,
   Copy,

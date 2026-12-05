@@ -694,7 +694,7 @@ export const api = {
     if (data && (data.pending_leaves || data.pending_corrections)) return data;
 
     return {
-      pending_leaves: mockLeaves.filter((r) => !isLebanonEmployee(r) && (r.status === 'pending_approval' || r.status === 'pending')),
+      pending_leaves: mockLeaves.filter((r) => !isLebanonEmployee(r) && (String(r.status) === 'pending_approval' || String(r.status) === 'pending' || r.status === 'submitted')),
       pending_corrections: mockCorrections.filter((c) => !isLebanonEmployee(c) && c.status === 'pending'),
     };
   },

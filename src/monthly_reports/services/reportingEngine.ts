@@ -124,15 +124,17 @@ function matchesDateFilter(dateStr: string | null | undefined, filters: FilterSt
     return true;
   }
 
-  if (filters.periodType === 'ytd' || filters.periodType === 'year' || filters.periodType === 'prev_year') {
+  const pType = String(filters.periodType);
+
+  if (pType === 'ytd' || pType === 'year' || pType === 'prev_year') {
     if (filters.fromDate && filters.toDate) {
       return iso >= filters.fromDate && iso <= filters.toDate;
     }
-    const yr = filters.periodType === 'prev_year' ? '2025' : filters.selectedYear;
+    const yr = pType === 'prev_year' ? '2025' : filters.selectedYear;
     return iso.startsWith(yr);
   }
 
-  if (filters.periodType === 'q1' || filters.periodType === 'q2' || filters.periodType === 'q3' || filters.periodType === 'q4') {
+  if (pType === 'q1' || pType === 'q2' || pType === 'q3' || pType === 'q4') {
     if (filters.fromDate && filters.toDate) {
       return iso >= filters.fromDate && iso <= filters.toDate;
     }

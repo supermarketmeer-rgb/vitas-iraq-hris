@@ -1,5 +1,11 @@
 import multer from 'multer';
 import path from 'path';
+import {
+  archiveCategorySchema,
+  archiveWorkflowSchema,
+  archiveDocumentPatchSchema,
+  validateBody
+} from './validationSchemas.js';
 
 const DEFAULT_CATEGORIES = [
   { name_ar: 'عقود العمل والتعيين', name_en: 'Employment Contracts', code: 'CONTRACT', color: '#0d9488', icon: 'description', retention_days: 3650, requires_expiry: 1 },
@@ -189,7 +195,7 @@ export function mountArchiveRoutes(app, db) {
     }
   });
 
-  app.post('/api/archive/categories', async (req, res) => {
+  app.post('/api/archive/categories', validateBody(archiveCategorySchema), async (req, res) => {
     try {
       const { name_ar, name_en, code, color = '#0d9488', icon = 'folder', retention_days = 1825, requires_expiry = 0, user_name } = req.body;
       if (!name_ar && !name_en) return res.status(400).json({ error: 'Category name is required' });
@@ -442,7 +448,7 @@ export function mountArchiveRoutes(app, db) {
     }
   });
 
-  app.patch('/api/archive/documents/:id', async (req, res) => {
+  app.patch('/api/archive/documents/:id', validateBody(archiveDocumentPatchSchema), async (req, res) => {
     try {
       const { title, description, category_id, issue_date, expiry_date, tags, ocr_text, status, user_name } = req.body;
       const [[existing]] = await promiseDb.query('SELECT id, title, employee_name, status FROM archive_documents WHERE id = ?', [req.params.id]);
@@ -517,7 +523,7 @@ export function mountArchiveRoutes(app, db) {
     }
   });
 
-  app.post('/api/archive/workflows', async (req, res) => {
+  app.post('/api/archive/workflows', validateBody(archiveWorkflowSchema), async (req, res) => {
     try {
       const { name, trigger_event = 'document_uploaded', webhook_url = '', description = '', is_active = 1, user_name } = req.body;
       if (!name) return res.status(400).json({ error: 'Workflow name is required' });

@@ -576,6 +576,11 @@ export const Category5PayrollView: React.FC = () => {
     }
   });
 
+interface SalaryHoldRecord {
+  id: string;
+  [key: string]: any;
+}
+
   // Comprehensive Salary Hold & Release Audit History Records
   const [salaryHoldRecords, setSalaryHoldRecords] = useState<SalaryHoldRecord[]>(() => {
     try {
