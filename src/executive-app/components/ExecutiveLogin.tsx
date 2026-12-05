@@ -120,31 +120,6 @@ export const ExecutiveLogin: React.FC = () => {
           </div>
         </div>
 
-        {/* Quick Instant GM Access (Real GMs from Live DB) */}
-        {generalManagers.length > 0 && (
-          <div className="p-4 rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-teal-500/10 border border-amber-500/30 text-center space-y-2 shadow-sm">
-            <div className="flex items-center justify-center gap-1.5 text-amber-400 text-xs font-bold">
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span>{t('الدخول المباشر للمدراء العامين المعتمدين', 'Direct Access for General Managers')}</span>
-            </div>
-            <div className="space-y-2 pt-1">
-              {generalManagers.map((gm: any) => (
-                <button
-                  key={gm.id}
-                  type="button"
-                  onClick={() => loginAsGeneralManager(gm)}
-                  className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-all"
-                >
-                  <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span className="truncate">
-                    {language === 'ar' ? gm.fullNameAr : gm.fullNameEn} ({gm.badgeNo})
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         {error && (
           <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs text-center font-bold">
             {error}
