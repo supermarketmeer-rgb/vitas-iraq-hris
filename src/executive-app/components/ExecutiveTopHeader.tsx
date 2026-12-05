@@ -126,7 +126,7 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
             <img
               src={executiveUser.avatar}
               alt={executiveUser.fullNameEn || 'GM'}
-              className="w-6 h-6 rounded-full object-cover border border-amber-500/50 shadow-2xs shrink-0"
+              className="w-6 h-6 rounded-full object-cover object-top border border-amber-500/50 shadow-2xs shrink-0 bg-white"
             />
           ) : (
             <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs shrink-0">

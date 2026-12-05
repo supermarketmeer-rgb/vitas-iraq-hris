@@ -164,7 +164,7 @@ export const ExecutiveProfile: React.FC = () => {
             <div
               onClick={() => !isUploadingPhoto && fileInputRef.current?.click()}
               title={t('تغيير الصورة الشخصية', 'Change profile photo')}
-              className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-teal-400 p-0.5 shadow-md cursor-pointer overflow-hidden"
+              className="w-20 h-24 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-teal-400 p-0.5 shadow-md cursor-pointer overflow-hidden"
             >
               {gmPhoto && !photoLoadError ? (
                 <img
@@ -172,7 +172,7 @@ export const ExecutiveProfile: React.FC = () => {
                   src={gmPhoto}
                   alt={isAr ? executiveUser.fullNameAr : executiveUser.fullNameEn}
                   onError={() => setPhotoLoadError(true)}
-                  className="w-full h-full rounded-[14px] object-cover bg-white"
+                  className="w-full h-full rounded-[14px] object-contain bg-white"
                 />
               ) : (
                 <div className={`w-full h-full rounded-[14px] flex items-center justify-center font-bold text-xl ${
