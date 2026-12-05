@@ -12,6 +12,7 @@ import { EmployeePayroll } from './components/EmployeePayroll';
 import { EmployeeEvaluation } from './components/EmployeeEvaluation';
 import { EmployeeSupport } from './components/EmployeeSupport';
 import { EmployeeTopTabBar } from './components/EmployeeTopTabBar';
+import { MobileShortcutPrompt } from '../components/MobileShortcutPrompt';
 import { EmployeeContextProvider, useEmployeeContext } from './context/EmployeeContext';
 
 function EmployeeAppMain() {
@@ -93,6 +94,15 @@ function EmployeeAppMain() {
       }`}>
         {/* Top Tab Bar matching the 6 ESS buttons */}
         {isAuthenticated && <EmployeeTopTabBar onLogout={handleLogout} />}
+
+        {/* Mobile Home Screen Shortcut Prompt (auto-hides after install) */}
+        <MobileShortcutPrompt
+          appKey="employee"
+          appNameAr="تطبيق الموظفين"
+          appNameEn="Employee App"
+          language={language}
+          isDark={isDark}
+        />
 
         {/* Dynamic Route Content (Main Scrollable Area) */}
         <div className={`flex-1 overflow-y-auto relative no-scrollbar ${!isAuthenticated ? 'min-h-full flex flex-col justify-start md:justify-center items-center py-4 md:py-0' : ''}`}>

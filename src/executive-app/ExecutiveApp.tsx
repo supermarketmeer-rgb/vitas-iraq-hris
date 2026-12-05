@@ -10,6 +10,7 @@ import { ExecutiveWorkforce } from './components/ExecutiveWorkforce';
 import { ExecutiveDecrees } from './components/ExecutiveDecrees';
 import { ExecutiveProfile } from './components/ExecutiveProfile';
 import { ExecutiveLogin } from './components/ExecutiveLogin';
+import { MobileShortcutPrompt } from '../components/MobileShortcutPrompt';
 import { Smartphone, Monitor, Wifi, BatteryCharging, Signal } from 'lucide-react';
 
 function ExecutiveAppMain() {
@@ -30,7 +31,22 @@ function ExecutiveAppMain() {
   }, []);
 
   if (!isAuthenticated) {
-    return <ExecutiveLogin />;
+    return (
+      <div className="executive-app-root">
+        <div className={isDark ? 'bg-[#070b14] pt-2' : 'bg-slate-100 pt-2'}>
+          <div className="max-w-sm mx-auto">
+            <MobileShortcutPrompt
+              appKey="executive"
+              appNameAr="تطبيق الإدارة العليا"
+              appNameEn="Executive Suite"
+              language={language}
+              isDark={isDark}
+            />
+          </div>
+        </div>
+        <ExecutiveLogin />
+      </div>
+    );
   }
 
   return (
@@ -91,6 +107,15 @@ function ExecutiveAppMain() {
 
         {/* Top Executive Header */}
         <ExecutiveTopHeader />
+
+        {/* Mobile Home Screen Shortcut Prompt (auto-hides after install) */}
+        <MobileShortcutPrompt
+          appKey="executive"
+          appNameAr="تطبيق الإدارة العليا"
+          appNameEn="Executive Suite"
+          language={language}
+          isDark={isDark}
+        />
 
         {/* Scrollable Main Views Container */}
         <div className="flex-1 overflow-y-auto no-scrollbar relative">
