@@ -7800,7 +7800,7 @@ app.post('/api/executive/login', async (req, res) => {
     }
 
     // Find matching General Manager in employees table
-    const [gmRows] = await db.query(
+    const gmRows = await query(
       `SELECT * FROM employees
        WHERE (LOWER(COALESCE(position,'')) LIKE '%general manager%'
           OR LOWER(COALESCE(position,'')) LIKE '%ceo%'
@@ -7822,7 +7822,7 @@ app.post('/api/executive/login', async (req, res) => {
     const email = String(gm.email || '').trim();
 
     // Check if GM has a custom password saved in `users` table
-    const [uRows] = await db.query(
+    const uRows = await query(
       `SELECT id, username, password FROM users
        WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
           OR LOWER(COALESCE(username,'')) = LOWER(?)
@@ -7866,7 +7866,7 @@ app.post('/api/executive/change-password', async (req, res) => {
       return res.status(400).json({ success: false, error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' });
     }
 
-    const [uRows] = await db.query(
+    const uRows = await query(
       `SELECT id, username, password FROM users
        WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
           OR LOWER(COALESCE(username,'')) = LOWER(?)
