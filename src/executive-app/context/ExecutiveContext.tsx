@@ -33,6 +33,7 @@ export interface BranchPerformance {
   governorate: string;
   managerName: string;
   managerPhone: string;
+  managerNationality?: string;
   headcount: number;
   activeToday: number;
   attendanceRate: number;
@@ -88,6 +89,7 @@ export interface LeadershipMember {
   roleAr: string;
   roleEn: string;
   phone: string;
+  nationality?: string;
   email: string;
   status: string;
 }
@@ -467,6 +469,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
             governorate: b.governorate,
             managerName: mgr ? (mgr.full_name_ar || mgr.full_name_en || mgr.fullName || '—') : '—',
             managerPhone: mgr ? (mgr.phone || mgr.mobile || '') : '',
+            managerNationality: mgr ? (mgr.nationality || 'Iraq') : 'Iraq',
             headcount: hc,
             activeToday: b.activeToday,
             attendanceRate: attRate,
@@ -516,6 +519,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
           roleAr: e.position_ar || e.position || e.job_title || '—',
           roleEn: e.position || e.job_title || '—',
           phone: e.phone || e.mobile || '',
+          nationality: e.nationality || 'Iraq',
           email: e.email || e.work_email || '',
           status: e.status || 'Active'
         }));

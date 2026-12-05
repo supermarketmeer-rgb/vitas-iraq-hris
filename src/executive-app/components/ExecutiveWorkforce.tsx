@@ -1,5 +1,6 @@
 import React from 'react';
 import { useExecutiveContext } from '../context/ExecutiveContext';
+import { getTelHref, getWhatsAppHref } from '../../utils/phoneCountryCode';
 import { 
   Users, 
   UserCheck, 
@@ -10,6 +11,7 @@ import {
   ShieldCheck, 
   Mail, 
   PhoneCall,
+  MessageSquare,
   GraduationCap
 } from 'lucide-react';
 
@@ -114,20 +116,35 @@ export const ExecutiveWorkforce: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <a
-                  href={`tel:${exec.phone}`}
-                  className="p-2 rounded-xl bg-teal-600/20 hover:bg-teal-600/30 text-teal-400 border border-teal-500/30"
-                  title={t('اتصال هاتفي', 'Phone Call')}
-                >
-                  <PhoneCall className="w-3.5 h-3.5" />
-                </a>
-                <a
-                  href={`mailto:${exec.email}`}
-                  className="p-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30"
-                  title={t('إرسال بريد إلكتروني', 'Send Email')}
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                </a>
+                {exec.phone && (
+                  <>
+                    <a
+                      href={getTelHref(exec.phone, exec.nationality)}
+                      className="p-2 rounded-xl bg-teal-600/20 hover:bg-teal-600/30 text-teal-400 border border-teal-500/30"
+                      title={t('اتصال هاتفي', 'Phone Call')}
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                    </a>
+                    <a
+                      href={getWhatsAppHref(exec.phone, exec.nationality)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30"
+                      title="WhatsApp"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                    </a>
+                  </>
+                )}
+                {exec.email && (
+                  <a
+                    href={`mailto:${exec.email}`}
+                    className="p-2 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30"
+                    title={t('إرسال بريد إلكتروني', 'Send Email')}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
             </div>
           ))}

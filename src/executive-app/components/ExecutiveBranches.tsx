@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useExecutiveContext, BranchPerformance } from '../context/ExecutiveContext';
+import { getTelHref, getWhatsAppHref } from '../../utils/phoneCountryCode';
 import { 
   Building2, 
   Search, 
@@ -209,7 +210,7 @@ export const ExecutiveBranches: React.FC = () => {
                 <div className="flex items-center gap-1.5 shrink-0">
                   {/* Phone Call */}
                   <a
-                    href={`tel:${branch.managerPhone}`}
+                    href={getTelHref(branch.managerPhone, branch.managerNationality, branch.nameEn)}
                     className="p-1.5 rounded-xl bg-teal-600/20 hover:bg-teal-600/30 border border-teal-500/30 text-teal-400 transition-all cursor-pointer flex items-center gap-1 text-[10px] font-bold"
                     title={t('اتصال مباشر بمدير الفرع', 'Direct Call to Manager')}
                   >
@@ -219,7 +220,7 @@ export const ExecutiveBranches: React.FC = () => {
 
                   {/* WhatsApp Message */}
                   <a
-                    href={`https://wa.me/${branch.managerPhone.replace(/[^0-9]/g, '')}`}
+                    href={getWhatsAppHref(branch.managerPhone, branch.managerNationality, branch.nameEn)}
                     target="_blank"
                     rel="noreferrer"
                     className="p-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-400 transition-all cursor-pointer flex items-center gap-1 text-[10px] font-bold"
