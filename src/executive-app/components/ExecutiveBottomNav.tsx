@@ -71,12 +71,14 @@ export const ExecutiveBottomNav: React.FC = () => {
             <button
               key={item.id}
               onClick={() => navigate(item.path)}
-              className={`flex-1 py-1 px-1 flex flex-col items-center justify-center relative rounded-xl transition-all ${
+              className={`exec-nav-btn flex-1 py-1 px-1 flex flex-col items-center justify-center relative rounded-xl transition-all cursor-pointer ${
                 isActive
                   ? isDark 
                     ? 'text-amber-400 bg-amber-500/10' 
-                    : 'text-amber-600 bg-amber-50 font-bold'
-                  : 'hover:text-slate-300'
+                    : 'exec-nav-active text-amber-800 bg-amber-100/90 border border-amber-300/70 font-bold'
+                  : isDark
+                    ? 'text-slate-400 hover:text-slate-200'
+                    : 'text-slate-700 hover:text-slate-950'
               }`}
             >
               <div className="relative">

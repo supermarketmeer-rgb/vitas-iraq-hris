@@ -36,22 +36,26 @@ function ExecutiveAppMain() {
   return (
     <div 
       dir={language === 'ar' ? 'rtl' : 'ltr'} 
-      className={`min-h-screen w-full flex flex-col items-center justify-center p-0 md:p-4 transition-colors duration-300 ${
+      className={`executive-app-root min-h-screen w-full flex flex-col items-center justify-center p-0 md:p-4 transition-colors duration-300 ${
         isDark ? 'bg-[#050811] text-slate-100' : 'bg-slate-200/80 text-slate-900'
       }`}
     >
       {/* Desktop Helper Toggle: Phone Frame vs Full Responsive View */}
       <div className="hidden md:flex items-center justify-between w-full max-w-md lg:max-w-xl mb-2 px-2 text-xs">
-        <div className="flex items-center gap-1.5 text-amber-500 font-bold">
-          <span className="w-2 h-2 rounded-full bg-amber-400" />
+        <div className={`flex items-center gap-1.5 font-bold ${isDark ? 'text-amber-500' : 'text-amber-700'}`}>
+          <span className="w-2 h-2 rounded-full bg-amber-500" />
           <span>{t('تطبيق المدير العام والقيادة التنفيذية (VITAS Iraq GM Suite)', 'VITAS Iraq Executive Suite')}</span>
         </div>
 
         <button
           onClick={() => setIsPhoneMockup(!isPhoneMockup)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 hover:text-white text-[11px] font-medium transition-all cursor-pointer"
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+            isDark
+              ? 'bg-slate-800/80 border-slate-700 text-slate-200 hover:text-white'
+              : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-100 shadow-xs'
+          }`}
         >
-          {isPhoneMockup ? <Monitor className="w-3.5 h-3.5 text-amber-400" /> : <Smartphone className="w-3.5 h-3.5 text-amber-400" />}
+          {isPhoneMockup ? <Monitor className={`w-3.5 h-3.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} /> : <Smartphone className={`w-3.5 h-3.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />}
           <span>{isPhoneMockup ? t('العرض الممتد', 'Full Screen Mode') : t('إطار الهاتف', 'Phone Mockup')}</span>
         </button>
       </div>

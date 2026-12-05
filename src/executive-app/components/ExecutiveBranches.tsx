@@ -90,10 +90,14 @@ export const ExecutiveBranches: React.FC = () => {
           <button
             key={gov}
             onClick={() => setSelectedGovernorate(gov)}
-            className={`px-3 py-1.5 rounded-xl whitespace-nowrap font-medium transition-all cursor-pointer ${
+            className={`exec-chip px-3 py-1.5 rounded-xl whitespace-nowrap font-bold transition-all cursor-pointer border ${
               selectedGovernorate === gov
-                ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold'
-                : 'bg-slate-800/60 border border-slate-700/60 text-slate-400 hover:text-slate-200'
+                ? isDark
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : 'exec-chip-active bg-amber-100 border-amber-400 text-amber-900'
+                : isDark
+                  ? 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:text-white'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950'
             }`}
           >
             {gov === 'all' ? t('كافة المحافظات', 'All Governorates') : gov}

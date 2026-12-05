@@ -48,15 +48,19 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-amber-500 flex items-center gap-0.5">
-                <ShieldCheck className="w-3 h-3 text-amber-500 inline" />
+              <span className={`text-[10px] uppercase font-bold tracking-wider flex items-center gap-0.5 ${isDark ? 'text-amber-400' : 'text-amber-700'}`}>
+                <ShieldCheck className={`w-3 h-3 inline ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
                 {t('القيادة التنفيذية', 'EXECUTIVE PORTAL')}
               </span>
-              <span className="px-1.5 py-0.2 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[9px] font-mono font-bold">
+              <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-mono font-bold border ${
+                isDark
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                  : 'bg-amber-100 border-amber-300 text-amber-800'
+              }`}>
                 GM SUITE
               </span>
             </div>
-            <h1 className="text-xs font-bold truncate text-slate-100 dark:text-slate-100 light:text-slate-900" style={{ color: isDark ? '#ffffff' : '#0f172a' }}>
+            <h1 className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {t('فيتاس العراق للتمويل الأصغر', 'VITAS Iraq Microfinance')}
             </h1>
           </div>
@@ -114,20 +118,22 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
       </div>
 
       {/* Secondary User Strip: GM Profile & Today's Date */}
-      <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/40 text-[11px]">
+      <div className={`flex items-center justify-between mt-2 pt-2 border-t text-[11px] ${
+        isDark ? 'border-slate-800/60' : 'border-slate-200'
+      }`}>
         <div className="flex items-center gap-2">
           <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs">
-            {executiveUser.fullNameAr?.charAt(0) || 'ش'}
+            {executiveUser.fullNameAr?.charAt(0) || 'م'}
           </div>
-          <span className="font-semibold text-slate-200 dark:text-slate-200 light:text-slate-800" style={{ color: isDark ? '#e2e8f0' : '#1e293b' }}>
+          <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}
           </span>
-          <span className="text-slate-400 text-[10px] hidden sm:inline">
+          <span className={`text-[10px] hidden sm:inline font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             ({t('المدير العام', 'Managing Director')})
           </span>
         </div>
 
-        <div className="text-[10px] text-slate-400 font-mono">
+        <div className={`text-[10px] font-mono font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
           {todayDate}
         </div>
       </div>

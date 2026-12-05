@@ -74,33 +74,35 @@ export const ExecutiveApprovals: React.FC = () => {
       </div>
 
       {/* Status Pills */}
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+      <div className={`flex items-center gap-1.5 p-1 rounded-xl border text-xs ${
+        isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-300 shadow-2xs'
+      }`}>
         <button
           onClick={() => setFilterStatus('pending')}
-          className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
+          className={`flex-1 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
             filterStatus === 'pending'
-              ? 'bg-amber-500 text-slate-950 shadow-xs'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-amber-600 text-white shadow-xs'
+              : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
           }`}
         >
           {t('المعلقة', 'Pending')} ({decisions.filter(d => d.status === 'pending').length})
         </button>
         <button
           onClick={() => setFilterStatus('approved')}
-          className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
+          className={`flex-1 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
             filterStatus === 'approved'
               ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-400 hover:text-slate-200'
+              : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
           }`}
         >
           {t('المعتمدة', 'Approved')} ({decisions.filter(d => d.status === 'approved').length})
         </button>
         <button
           onClick={() => setFilterStatus('all')}
-          className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
+          className={`flex-1 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
             filterStatus === 'all'
-              ? 'bg-slate-700 text-white shadow-xs'
-              : 'text-slate-400 hover:text-slate-200'
+              ? isDark ? 'bg-slate-700 text-white shadow-xs' : 'bg-slate-800 text-white shadow-xs'
+              : isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
           }`}
         >
           {t('الكل', 'All')} ({decisions.length})
@@ -121,10 +123,14 @@ export const ExecutiveApprovals: React.FC = () => {
           <button
             key={cat.id}
             onClick={() => setFilterType(cat.id)}
-            className={`px-3 py-1.5 rounded-xl whitespace-nowrap font-medium transition-all cursor-pointer ${
+            className={`exec-chip px-3 py-1.5 rounded-xl whitespace-nowrap font-bold transition-all cursor-pointer border ${
               filterType === cat.id
-                ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold'
-                : 'bg-slate-800/60 border border-slate-700/60 text-slate-400 hover:text-slate-200'
+                ? isDark
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                  : 'exec-chip-active bg-amber-100 border-amber-400 text-amber-900'
+                : isDark
+                  ? 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:text-white'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950'
             }`}
           >
             {cat.label}

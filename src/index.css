@@ -3380,3 +3380,106 @@ html.dark td.payroll-deduction-cell * {
   color: #f87171 !important;
   -webkit-text-fill-color: #f87171 !important;
 }
+
+/* ================================================================
+   EXECUTIVE APP (GM SUITE) — HIGH-CONTRAST LIGHT MODE FIXES
+   Overrides desktop dark-header & solid-amber button rules inside .executive-app-root
+   ================================================================ */
+html.light .executive-app-root header,
+html:not(.dark) .executive-app-root header {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light .executive-app-root header h1,
+html:not(.dark) .executive-app-root header h1,
+html.light .executive-app-root header span.text-slate-900,
+html:not(.dark) .executive-app-root header span.text-slate-900 {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+
+html.light .executive-app-root header .text-slate-600,
+html:not(.dark) .executive-app-root header .text-slate-600,
+html.light .executive-app-root header .text-slate-400,
+html:not(.dark) .executive-app-root header .text-slate-400 {
+  color: #475569 !important;
+  -webkit-text-fill-color: #475569 !important;
+}
+
+html.light .executive-app-root header .text-amber-700,
+html:not(.dark) .executive-app-root header .text-amber-700,
+html.light .executive-app-root header .text-amber-800,
+html:not(.dark) .executive-app-root header .text-amber-800 {
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+html.light .executive-app-root header button,
+html:not(.dark) .executive-app-root header button {
+  color: #0f172a !important;
+}
+
+/* Soft amber buttons / active nav tabs / active filter chips in Light Mode */
+html.light .executive-app-root button.exec-nav-active,
+html.light .executive-app-root button.exec-nav-active *,
+html:not(.dark) .executive-app-root button.exec-nav-active,
+html:not(.dark) .executive-app-root button.exec-nav-active *,
+html.light .executive-app-root button.exec-chip-active,
+html.light .executive-app-root button.exec-chip-active *,
+html:not(.dark) .executive-app-root button.exec-chip-active,
+html:not(.dark) .executive-app-root button.exec-chip-active *,
+html.light .executive-app-root button[class*="bg-amber-500/10"],
+html.light .executive-app-root button[class*="bg-amber-500/10"] *,
+html:not(.dark) .executive-app-root button[class*="bg-amber-500/10"],
+html:not(.dark) .executive-app-root button[class*="bg-amber-500/10"] * {
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+/* Soft teal buttons in Light Mode (e.g. Branch Matrix quick action) */
+html.light .executive-app-root button[class*="bg-teal-500/10"],
+html.light .executive-app-root button[class*="bg-teal-500/10"] *,
+html:not(.dark) .executive-app-root button[class*="bg-teal-500/10"],
+html:not(.dark) .executive-app-root button[class*="bg-teal-500/10"] * {
+  color: #0f766e !important;
+  -webkit-text-fill-color: #0f766e !important;
+}
+
+/* Pale text utility classes on light cards inside Executive App */
+html.light .executive-app-root .text-amber-300,
+html.light .executive-app-root .text-amber-400,
+html:not(.dark) .executive-app-root .text-amber-300,
+html:not(.dark) .executive-app-root .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.light .executive-app-root .text-teal-300,
+html.light .executive-app-root .text-teal-400,
+html:not(.dark) .executive-app-root .text-teal-300,
+html:not(.dark) .executive-app-root .text-teal-400 {
+  color: #0f766e !important;
+}
+
+html.light .executive-app-root .text-emerald-400,
+html:not(.dark) .executive-app-root .text-emerald-400 {
+  color: #047857 !important;
+}
+
+/* Keep white text inside dark gradient hero banner in Dashboard */
+html.light .executive-app-root .bg-gradient-to-br.from-slate-900 *,
+html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 * {
+  color: #ffffff;
+}
+html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-300,
+html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-400,
+html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-300,
+html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-400 {
+  color: #fcd34d !important;
+}
+html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-teal-400,
+html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-teal-400 {
+  color: #2dd4bf !important;
+}
+
