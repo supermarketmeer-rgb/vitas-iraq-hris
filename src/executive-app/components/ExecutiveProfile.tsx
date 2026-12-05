@@ -308,14 +308,7 @@ export const ExecutiveProfile: React.FC = () => {
         )}
       </div>
 
-      {/* Logout Action */}
-      <button
-        onClick={logout}
-        className="w-full py-2.5 rounded-2xl bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/30 text-rose-400 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-      >
-        <LogOut className="w-4 h-4" />
-        <span>{t('تسجيل الخروج من تطبيق المدير العام', 'Sign Out of General Manager Suite')}</span>
-      </button>
+
 
       {/* Emergency Alert Broadcast Modal */}
       {isAlertModalOpen && (
