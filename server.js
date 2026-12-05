@@ -7815,7 +7815,44 @@ app.post('/api/executive/login', async (req, res) => {
     );
     const gm = Array.isArray(gmRows) && gmRows.length > 0 ? gmRows[0] : null;
     if (!gm) {
-      return res.status(401).json({ success: false, error: 'لم يتم العثور على حساب مدير عام مطابق' });
+      // Also allow HR Manager from `users` table (e.g. csrour - Lebanon Branch) to use Executive Mobile App
+      const hrUserRows = await query(
+        `SELECT * FROM users
+         WHERE (LOWER(COALESCE(role,'')) LIKE '%hr manager%' OR COALESCE(job_title,'') LIKE '%مدير الموارد البشرية%')
+           AND (LOWER(COALESCE(username,'')) = LOWER(?)
+             OR LOWER(COALESCE(email,'')) = LOWER(?)
+             OR LOWER(COALESCE(employee_id,'')) = LOWER(?))
+         LIMIT 1`,
+        [q, q, q]
+      );
+      const hrUser = Array.isArray(hrUserRows) && hrUserRows.length > 0 ? hrUserRows[0] : null;
+      if (!hrUser) {
+        return res.status(401).json({ success: false, error: 'لم يتم العثور على حساب مدير عام أو مدير موارد بشرية مطابق' });
+      }
+      const savedPass = String(hrUser.password || '').trim();
+      if (savedPass ? pass !== savedPass : pass !== '123456') {
+        return res.status(401).json({ success: false, error: 'كلمة المرور غير صحيحة' });
+      }
+      return res.json({
+        success: true,
+        isHrManager: true,
+        employee: {
+          id: `user-${hrUser.id}`,
+          employee_id: hrUser.employee_id || hrUser.username,
+          badge_no: hrUser.employee_id || hrUser.username,
+          username: hrUser.username,
+          full_name_ar: hrUser.full_name || hrUser.name || 'مدير الموارد البشرية',
+          full_name_en: hrUser.full_name || hrUser.name || 'HR Manager',
+          position: 'مدير الموارد البشرية (فرع لبنان)',
+          position_en: 'HR Manager (Lebanon Branch)',
+          role: 'HR Manager',
+          department: hrUser.department || 'الموارد البشرية والشؤون الإدارية',
+          branch: 'فرع لبنان',
+          email: hrUser.email || '',
+          phone: '',
+          isHrManager: true
+        }
+      });
     }
 
     const badge = String(gm.badge_no || '').trim();

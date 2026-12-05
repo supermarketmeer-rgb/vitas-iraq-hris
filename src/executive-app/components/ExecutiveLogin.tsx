@@ -44,21 +44,24 @@ export const ExecutiveLogin: React.FC = () => {
         return;
       }
       const emp = data.employee;
+      const isHrMgr = Boolean(data.isHrManager || emp.isHrManager || String(emp.role || '').toLowerCase().includes('hr manager'));
       loginAsGeneralManager({
         id: emp.id || emp.employee_id || 'exec-gm',
         employeeId: emp.employee_id || emp.id || '',
-        badgeNo: emp.badge_no || emp.employee_id || 'GM',
+        badgeNo: emp.badge_no || emp.employee_id || emp.username || 'GM',
+        username: emp.username || emp.badge_no || '',
         fullNameAr: emp.full_name_ar || emp.full_name_en || 'المدير العام',
         fullNameEn: emp.full_name_en || emp.full_name_ar || 'General Manager',
-        role: emp.position || 'General Manager',
-        titleAr: emp.position || 'المدير العام',
-        titleEn: emp.position || 'General Manager',
-        organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
-        organizationEn: 'VITAS Iraq Microfinance',
+        role: isHrMgr ? 'HR Manager' : (emp.position || 'General Manager'),
+        titleAr: isHrMgr ? 'مدير الموارد البشرية (فرع لبنان)' : (emp.position || 'المدير العام'),
+        titleEn: isHrMgr ? 'HR Manager (Lebanon Branch)' : (emp.position_en || emp.position || 'General Manager'),
+        organizationAr: isHrMgr ? 'فيتاس العراق — فرع لبنان (الموارد البشرية)' : 'شركة فيتاس العراق للتمويل الأصغر',
+        organizationEn: isHrMgr ? 'VITAS Iraq — Lebanon Branch (HR)' : 'VITAS Iraq Microfinance',
         avatar: emp.photo_url || emp.photo || emp.avatar || '',
         photoUrl: emp.photo_url || emp.photo || emp.avatar || '',
         email: emp.email || '',
-        phone: emp.phone || ''
+        phone: emp.phone || '',
+        isHrManager: isHrMgr
       });
     } catch {
       setError(t('تعذر الاتصال بالخادم، يرجى المحاولة مجدداً', 'Could not reach server, please try again'));

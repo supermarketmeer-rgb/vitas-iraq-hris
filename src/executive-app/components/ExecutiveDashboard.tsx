@@ -63,7 +63,9 @@ export const ExecutiveDashboard: React.FC = () => {
               </span>
             </div>
             <h2 className="text-base font-bold text-white leading-tight">
-              {t('مرحباً سيادة المدير العام،', 'Welcome, Managing Director,')}
+              {executiveUser?.isHrManager
+                ? t('مرحباً مدير الموارد البشرية،', 'Welcome, HR Manager,')
+                : t('مرحباً سيادة المدير العام،', 'Welcome, Managing Director,')}
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
               {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}

@@ -178,13 +178,19 @@ const normalizeTicketStatus = (raw: string): ExecutiveDecision['status'] => {
   return 'pending';
 };
 
-const isDirectReportOfGM = (emp: any, gm: any): boolean => {
-  if (!emp || !gm) return false;
+const isDirectReportOfExecutive = (emp: any, execUser: any): boolean => {
+  if (!emp || !execUser) return false;
+  // HR Manager (Lebanon Branch) directly oversees the HR department staff
+  const isHrMgr = Boolean(execUser.isHrManager || String(execUser.role || '').toLowerCase().includes('hr manager'));
+  if (isHrMgr) {
+    const dept = `${emp.department || ''} ${emp.position || ''}`.toLowerCase();
+    return dept.includes('موارد بشرية') || dept.includes('الموارد البشرية') || dept.includes('human resource') || /\bhr\b/.test(dept);
+  }
   const sup1 = String(emp.supervisor_name || emp.supervisorName || '').trim().toLowerCase();
   const sup2 = String(emp.admin_supervisor_name || emp.adminSupervisorName || '').trim().toLowerCase();
-  const gmEn = String(gm.fullNameEn || gm.full_name_en || '').trim().toLowerCase();
-  const gmAr = String(gm.fullNameAr || gm.full_name_ar || '').trim().toLowerCase();
-  const gmBadge = String(gm.badgeNo || gm.badge_no || '').trim().toLowerCase();
+  const gmEn = String(execUser.fullNameEn || execUser.full_name_en || '').trim().toLowerCase();
+  const gmAr = String(execUser.fullNameAr || execUser.full_name_ar || '').trim().toLowerCase();
+  const gmBadge = String(execUser.badgeNo || execUser.badge_no || '').trim().toLowerCase();
   const matches = (s: string) =>
     !!s && (
       (gmEn && (s === gmEn || s.includes(gmEn) || gmEn.includes(s))) ||
@@ -367,9 +373,10 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       });
       setGeneralManagers(gms.map(mapEmployeeToExecUser));
 
-      // Populate/refresh executiveUser with real GM record from DB (including latest photo)
+      // Populate/refresh executiveUser with real GM record from DB (preserve HR Manager account!)
       let activeGmUser = executiveUser;
-      if (gms.length > 0) {
+      const isLoggedInHrMgr = Boolean(executiveUser?.isHrManager || String(executiveUser?.role || '').toLowerCase().includes('hr manager'));
+      if (!isLoggedInHrMgr && gms.length > 0) {
         const currentBadge = String(executiveUser?.badgeNo || '').toUpperCase();
         const matched = gms.find((g: any) => String(g.badge_no || g.badgeNo || '').toUpperCase() === currentBadge) || gms[0];
         const freshGm = mapEmployeeToExecUser(matched);
@@ -483,8 +490,8 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         }));
       setDepartments(liveDepts);
 
-      // Build live executive/leadership team: prioritize direct reports of the logged-in GM per Org Chart
-      const directReports = activeEmps.filter((e: any) => isDirectReportOfGM(e, activeGmUser));
+      // Build live executive/leadership team: prioritize direct reports of the logged-in executive per Org Chart
+      const directReports = activeEmps.filter((e: any) => isDirectReportOfExecutive(e, activeGmUser));
       const leadersPool = directReports.length > 0
         ? directReports
         : activeEmps.filter((e: any) => {
@@ -532,7 +539,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         .filter((lr: any) => {
           const empKey = String(lr.employee_id || lr.employeeId || '');
           const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
-          return isDirectReportOfGM(emp, activeGmUser);
+          return isDirectReportOfExecutive(emp, activeGmUser);
         })
         .map((lr: any) => {
           const empKey = String(lr.employee_id || lr.employeeId || '');

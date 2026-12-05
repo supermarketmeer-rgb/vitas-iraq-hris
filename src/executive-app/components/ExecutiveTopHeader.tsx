@@ -223,7 +223,7 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
             {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}
           </span>
           <span className={`text-[10px] hidden sm:inline font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-            ({t('المدير العام', 'Managing Director')})
+            ({language === 'ar' ? (executiveUser?.titleAr || 'المدير العام') : (executiveUser?.titleEn || 'Managing Director')})
           </span>
         </div>
 
