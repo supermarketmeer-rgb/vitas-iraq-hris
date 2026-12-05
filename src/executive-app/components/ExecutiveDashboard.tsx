@@ -211,13 +211,21 @@ export const ExecutiveDashboard: React.FC = () => {
             <h3 className="text-xs font-bold text-slate-100 dark:text-slate-100 light:text-slate-900" style={{ color: isDark ? '#f1f5f9' : '#0f172a' }}>
               {t('رادار القرارات المستعجلة', 'Urgent Decision Radar')}
             </h3>
-            <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-400 text-[10px] font-bold">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono shadow-2xs ${
+              isDark
+                ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
+                : 'bg-rose-600 text-white'
+            }`}>
               {pendingDecisions.length}
             </span>
           </div>
           <button
             onClick={() => navigate('/executive-app/approvals')}
-            className="text-[11px] text-amber-500 hover:underline font-semibold"
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              isDark
+                ? 'bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
+                : 'bg-amber-600 hover:bg-amber-700 text-white shadow-2xs'
+            }`}
           >
             {t('عرض الكل', 'View All')}
           </button>
