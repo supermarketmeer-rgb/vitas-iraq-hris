@@ -7823,12 +7823,12 @@ app.post('/api/executive/login', async (req, res) => {
 
     // Check if GM has a custom password saved in `users` table
     const uRows = await query(
-      `SELECT id, username, password FROM users
+      `SELECT id, username, email, password FROM users
        WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
           OR LOWER(COALESCE(username,'')) = LOWER(?)
-          OR ( ? <> '' AND LOWER(COALESCE(username,'')) = LOWER(?) )
+          OR ( ? <> '' AND (LOWER(COALESCE(username,'')) = LOWER(?) OR LOWER(COALESCE(email,'')) = LOWER(?)) )
        LIMIT 1`,
-      [badge, badge, email, email]
+      [badge, badge, email, email, email]
     );
     const userRow = Array.isArray(uRows) && uRows.length > 0 ? uRows[0] : null;
 
@@ -7866,13 +7866,25 @@ app.post('/api/executive/change-password', async (req, res) => {
       return res.status(400).json({ success: false, error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' });
     }
 
+    // Fetch GM's real email & profile fields from `employees` table
+    const empRows = await query(
+      `SELECT full_name_ar, full_name_en, email, department, branch, position
+       FROM employees
+       WHERE LOWER(COALESCE(badge_no,'')) = LOWER(?)
+       LIMIT 1`,
+      [badge]
+    );
+    const empRec = Array.isArray(empRows) && empRows.length > 0 ? empRows[0] : null;
+    const resolvedEmail = String(empRec?.email || mail || `${badge.toLowerCase()}@vitasiraq.com`).trim();
+    const resolvedName = String(empRec?.full_name_ar || empRec?.full_name_en || fullName || badge).trim();
+
     const uRows = await query(
-      `SELECT id, username, password FROM users
+      `SELECT id, username, email, password FROM users
        WHERE LOWER(COALESCE(employee_id,'')) = LOWER(?)
           OR LOWER(COALESCE(username,'')) = LOWER(?)
-          OR ( ? <> '' AND LOWER(COALESCE(username,'')) = LOWER(?) )
+          OR LOWER(COALESCE(email,'')) = LOWER(?)
        LIMIT 1`,
-      [badge, badge, mail, mail]
+      [badge, badge, resolvedEmail]
     );
     const existing = Array.isArray(uRows) && uRows.length > 0 ? uRows[0] : null;
 
@@ -7880,14 +7892,26 @@ app.post('/api/executive/change-password', async (req, res) => {
       if (curPass !== String(existing.password).trim()) {
         return res.status(401).json({ success: false, error: 'كلمة المرور الحالية غير صحيحة' });
       }
-      await query(`UPDATE users SET password = ? WHERE id = ?`, [nextPass, existing.id]);
+      await query(`UPDATE users SET password = ?, email = ? WHERE id = ?`, [nextPass, resolvedEmail, existing.id]);
     } else {
       if (curPass !== '123456' && curPass.toLowerCase() !== badge.toLowerCase()) {
         return res.status(401).json({ success: false, error: 'كلمة المرور الحالية غير صحيحة (الافتراضية: 123456)' });
       }
       await query(
-        `INSERT INTO users (username, password, role, employee_id, status) VALUES (?, ?, ?, ?, 'active')`,
-        [badge, nextPass, 'General Manager', badge]
+        `INSERT INTO users (username, password, full_name, name, email, role, employee_id, department, branch, job_title, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+        [
+          badge,
+          nextPass,
+          resolvedName,
+          resolvedName,
+          resolvedEmail,
+          'General Manager',
+          badge,
+          empRec?.department || '',
+          empRec?.branch || '',
+          empRec?.position || 'مدير عام'
+        ]
       );
     }
 
