@@ -21,47 +21,8 @@ export const EmployeeMessages: React.FC<EmployeeMessagesProps> = ({ employee, on
     content: ''
   });
 
-  // Mock messages
-  const mockMessages = [
-    {
-      id: '1',
-      from: isEn ? 'HR Department' : 'إدارة الموارد البشرية',
-      fromId: 'HR001',
-      subject: isEn ? 'Annual Leave Policy Update' : 'تحديث سياسة الإجازات',
-      content: isEn 
-        ? 'Please be informed that the annual leave request guidelines have been updated for 2026. Review the leave section in your ESS app.'
-        : 'نود إعلامكم بتحديث سياسة الإجازات السنوية ابتداءً من الشهر القادم. يرجى مراجعة القسم الجديد في بوابة الموظفين للحصول على التفاصيل الكاملة.',
-      timestamp: '2026-08-08T10:30:00',
-      read: false,
-      priority: 'high'
-    },
-    {
-      id: '2',
-      from: isEn ? 'Direct Supervisor' : 'المدير المباشر',
-      fromId: 'MGR001',
-      subject: isEn ? 'Weekly Branch Sync Meeting' : 'اجتماع الفريق الأسبوعي',
-      content: isEn
-        ? 'Reminder for our weekly operational sync meeting this Sunday at 09:00 AM in the branch meeting hall.'
-        : 'تذكير بموعد اجتماع الفريق الأسبوعي يوم الأحد القادم الساعة 9 صباحاً في قاعة الاجتماعات رقم 2. يرجى التأكد من حضوركم.',
-      timestamp: '2026-08-07T14:15:00',
-      read: true,
-      priority: 'normal'
-    },
-    {
-      id: '3',
-      from: isEn ? 'Finance & Payroll' : 'قسم المالية',
-      fromId: 'FIN001',
-      subject: isEn ? 'Monthly Salary Slip Issued' : 'إشعار كشف الراتب',
-      content: isEn
-        ? 'Your official salary slip for the month of August has been uploaded. You can view or download the verified PDF in the payroll section.'
-        : 'تم إصدار كشف الراتب للشهر الحالي. يمكنك الآن عرض وتحميل كشف الراتب من قسم الرواتب في البوابة.',
-      timestamp: '2026-08-05T09:00:00',
-      read: true,
-      priority: 'normal'
-    }
-  ];
-
-  const allMessages = [...mockMessages, ...messages];
+  // Real messages from context/system only (no hardcoded mock data in production)
+  const allMessages = messages;
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,7 +241,19 @@ export const EmployeeMessages: React.FC<EmployeeMessagesProps> = ({ employee, on
       ) : (
         /* Mobile Message List */
         <div className="space-y-2.5">
-          {allMessages.map((message) => (
+          {allMessages.length === 0 ? (
+            <div className={`p-8 rounded-3xl border text-center space-y-2 ${
+              isDark ? 'bg-[#131b2e] border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'
+            }`}>
+              <span className="material-symbols-outlined text-3xl opacity-50">inbox</span>
+              <p className="text-xs font-bold">
+                {isEn ? 'No messages yet' : 'لا توجد رسائل حالياً'}
+              </p>
+              <p className="text-[11px] opacity-80">
+                {isEn ? 'Tap Compose to send a message to HR or your manager.' : 'اضغط على "كتابة" لإرسال رسالة إلى الموارد البشرية أو مديرك المباشر.'}
+              </p>
+            </div>
+          ) : allMessages.map((message) => (
             <div
               key={message.id}
               onClick={() => handleSelectMessage(message)}

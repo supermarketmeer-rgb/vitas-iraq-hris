@@ -39,7 +39,9 @@ export const ExecutiveDashboard: React.FC = () => {
   const pendingDecisions = decisions.filter(d => d.status === 'pending');
   const recentUrgent = pendingDecisions.slice(0, 3);
 
-  const formatIqd = (amount: number) => {
+  const formatCompactIqd = (amount: number) => {
+    if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(2)}B`;
+    if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1)}M`;
     return new Intl.NumberFormat('en-US').format(amount);
   };
 
@@ -70,7 +72,7 @@ export const ExecutiveDashboard: React.FC = () => {
 
           <div className="text-end shrink-0">
             <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold block">
-              16/16 {t('فرع نشط', 'Branches')}
+              {kpis.activeBranches} {t('فرع نشط', 'Branches')}
             </span>
             <span className="text-[10px] text-slate-400 mt-1 block">
               {t('العراق بأكمله', 'All Iraq Coverage')}
@@ -120,7 +122,7 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 mt-1 text-[10px] text-emerald-400">
             <TrendingUp className="w-3 h-3" />
-            <span>96.8% {t('حضور اليوم', 'today attendance')}</span>
+            <span>{kpis.todayAttendancePct > 0 ? `${kpis.todayAttendancePct}% ${t('حضور اليوم', 'today attendance')}` : t('بيانات حية من النظام', 'Live HRIS count')}</span>
           </div>
         </div>
 
@@ -138,7 +140,7 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-lg font-bold tracking-tight text-amber-400">
-              1.845B
+              {formatCompactIqd(kpis.monthlyPayrollTotalIqd)}
             </span>
             <span className="text-[10px] text-slate-400 ms-1 font-normal">
               {t('د.ع / شهر', 'IQD / mo')}
@@ -146,7 +148,7 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 mt-1 text-[10px] text-teal-400">
             <CheckCircle2 className="w-3 h-3" />
-            <span>100% {t('امتثال للضمان والضريبة', 'Tax & SS Compliant')}</span>
+            <span>{kpis.socialSecurityCompliancePct}% {t('امتثال للضمان والضريبة', 'Tax & SS Compliant')}</span>
           </div>
         </div>
 
@@ -164,14 +166,14 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-bold tracking-tight text-white dark:text-white light:text-slate-900" style={{ color: isDark ? '#ffffff' : '#0f172a' }}>
-              16 / 16
+              {kpis.activeBranches}
             </span>
             <span className="text-[10px] text-emerald-400 ms-1 font-bold">
-              {t('نشط بالكامل', '100% Active')}
+              {t('موقع نشط', 'Active')}
             </span>
           </div>
           <div className="text-[10px] text-slate-400 mt-1 truncate">
-            {t('بغداد، البصرة، أربيل، الموصل...', 'Baghdad, Basra, Erbil...')}
+            {branches.slice(0, 3).map(b => b.governorate).join('، ') || t('كافة الفروع', 'All branches')}
           </div>
         </div>
 
@@ -181,7 +183,7 @@ export const ExecutiveDashboard: React.FC = () => {
         }`}>
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-400">
-              {t('الانضباط المالي', 'Budget Adherence')}
+              {t('الطلبات المعلقة', 'Pending Decisions')}
             </span>
             <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
@@ -189,14 +191,14 @@ export const ExecutiveDashboard: React.FC = () => {
           </div>
           <div className="mt-1">
             <span className="text-xl font-bold tracking-tight text-emerald-400">
-              98.4%
+              {pendingDecisions.length}
             </span>
             <span className="text-[10px] text-slate-400 ms-1 font-normal">
-              {t('ضمن السقف', 'on target')}
+              {t('طلب', 'pending')}
             </span>
           </div>
           <div className="text-[10px] text-slate-400 mt-1">
-            {t('دوران الكادر: 2.1% فقط', 'Turnover: 2.1% low')}
+            {t(`نسبة التسرب: ${kpis.turnoverRatePct}%`, `Turnover: ${kpis.turnoverRatePct}%`)}
           </div>
         </div>
       </div>
@@ -222,7 +224,14 @@ export const ExecutiveDashboard: React.FC = () => {
         </div>
 
         <div className="space-y-2.5">
-          {recentUrgent.map(decision => (
+          {recentUrgent.length === 0 ? (
+            <div className={`p-6 rounded-2xl border text-center text-xs ${
+              isDark ? 'bg-slate-900/60 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'
+            }`}>
+              <CheckCircle2 className="w-8 h-8 mx-auto mb-1.5 text-emerald-500/70" />
+              {t('لا توجد قرارات معلقة حالياً — جميع الطلبات منجزة.', 'No pending decisions right now — all clear.')}
+            </div>
+          ) : recentUrgent.map(decision => (
             <div
               key={decision.id}
               className={`p-3.5 rounded-2xl border transition-all ${

@@ -22,7 +22,7 @@ export const ExecutiveBranches: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGovernorate, setSelectedGovernorate] = useState<string>('all');
 
-  const governorates = ['all', 'بغداد', 'البصرة', 'أربيل', 'السليمانية', 'النجف', 'كربلاء', 'نينوى', 'كركوك', 'واسط', 'بابل', 'ذي قار', 'القادسية', 'ميسان'];
+  const governorates = ['all', ...Array.from(new Set(branches.map(b => b.governorate).filter(Boolean)))];
 
   const filteredBranches = branches.filter(b => {
     if (selectedGovernorate !== 'all' && b.governorate !== selectedGovernorate) return false;
@@ -37,6 +37,9 @@ export const ExecutiveBranches: React.FC = () => {
 
   const totalHeadcount = branches.reduce((acc, b) => acc + b.headcount, 0);
   const totalPayroll = branches.reduce((acc, b) => acc + b.monthlyPayrollIqd, 0);
+  const avgAttendance = branches.length > 0
+    ? Math.round((branches.reduce((acc, b) => acc + b.attendanceRate, 0) / branches.length) * 10) / 10
+    : 0;
 
   const formatIqd = (val: number) => new Intl.NumberFormat('en-US').format(val);
 
@@ -49,11 +52,11 @@ export const ExecutiveBranches: React.FC = () => {
             {t('شبكة الفروع والأقاليم العراقية', 'Iraqi Branches & Regional Network')}
           </h2>
           <p className="text-xs text-slate-400">
-            {t('المتابعة المباشرة لـ 16 فرعاً في كافة المحافظات', 'Direct operational telemetry of 16 branches across Iraq')}
+            {t(`المتابعة المباشرة لـ ${branches.length} فرعاً وموقعاً في كافة المحافظات`, `Direct operational telemetry of ${branches.length} active locations across Iraq`)}
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-300 font-mono text-xs font-bold">
-          16 {t('فرعاً نشطاً', 'Active')}
+          {branches.length} {t('فرعاً نشطاً', 'Active')}
         </span>
       </div>
 
@@ -64,13 +67,17 @@ export const ExecutiveBranches: React.FC = () => {
           <div className="text-base font-bold text-amber-400 mt-0.5">{totalHeadcount.toLocaleString()} {t('موظف', 'staff')}</div>
           <div className="text-[10px] text-emerald-400 mt-0.5 flex items-center gap-1">
             <CheckCircle className="w-3 h-3" />
-            <span>97.2% {t('متوسط الحضور', 'avg attendance')}</span>
+            <span>{avgAttendance > 0 ? `${avgAttendance}% ${t('متوسط الحضور', 'avg attendance')}` : t('بيانات حية', 'Live DB')}</span>
           </div>
         </div>
 
         <div className={`p-3 rounded-2xl border ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="text-[10px] text-slate-400 font-medium">{t('كتلة رواتب الفروع', 'Total Branch Payroll')}</div>
-          <div className="text-base font-bold text-teal-400 mt-0.5">{(totalPayroll / 1000000000).toFixed(3)}B {t('د.ع', 'IQD')}</div>
+          <div className="text-base font-bold text-teal-400 mt-0.5">
+            {totalPayroll >= 1_000_000_000
+              ? `${(totalPayroll / 1_000_000_000).toFixed(2)}B`
+              : `${(totalPayroll / 1_000_000).toFixed(1)}M`} {t('د.ع', 'IQD')}
+          </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
             100% {t('امتثال بنكي وقانوني', 'statutory compliant')}
           </div>

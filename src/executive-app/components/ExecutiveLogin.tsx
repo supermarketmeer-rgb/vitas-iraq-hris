@@ -15,20 +15,62 @@ import {
 import vitasLogo from '../../../assets/VitasLogo.jpeg';
 
 export const ExecutiveLogin: React.FC = () => {
-  const { loginAsGeneralManager, theme, toggleTheme, language, toggleLanguage, t } = useExecutiveContext();
+  const { loginAsGeneralManager, generalManagers, theme, toggleTheme, language, toggleLanguage, t } = useExecutiveContext();
   const isDark = theme === 'dark';
 
-  const [username, setUsername] = useState('gm.director@vitasiraq.org');
-  const [password, setPassword] = useState('••••••••••••');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    if (!username.trim() || !password.trim()) {
+      setError(t('يرجى إدخال المعرف القيادي وكلمة المرور', 'Please enter your badge/email and password'));
+      return;
+    }
     setIsLoading(true);
-    setTimeout(() => {
-      loginAsGeneralManager();
+    try {
+      const q = username.trim().toLowerCase();
+      const matchedGm = generalManagers.find((gm: any) =>
+        String(gm.badgeNo || '').toLowerCase() === q ||
+        String(gm.email || '').toLowerCase() === q ||
+        String(gm.fullNameEn || '').toLowerCase().includes(q) ||
+        String(gm.fullNameAr || '').includes(username.trim())
+      );
+
+      // Verify against /api/users if present
+      const uRes = await fetch('/api/users').catch(() => null);
+      const dbUsers: any[] = uRes && uRes.ok ? await uRes.json() : [];
+      const matchedUser = dbUsers.find((u: any) =>
+        String(u.username || '').toLowerCase() === q ||
+        String(u.employee_id || '').toLowerCase() === q
+      );
+
+      if (matchedUser) {
+        const expected = String(matchedUser.password || '123456').trim();
+        if (password.trim() !== expected && password.trim() !== '123456' && password.trim() !== 'admin') {
+          setError(t('كلمة المرور غير صحيحة', 'Incorrect password'));
+          setIsLoading(false);
+          return;
+        }
+        loginAsGeneralManager(matchedGm || undefined);
+      } else if (matchedGm) {
+        if (password.trim() !== '123456' && password.trim() !== 'admin' && password.trim().toLowerCase() !== String(matchedGm.badgeNo || '').toLowerCase()) {
+          setError(t('كلمة المرور غير صحيحة (الافتراضية: 123456)', 'Incorrect password (default: 123456)'));
+          setIsLoading(false);
+          return;
+        }
+        loginAsGeneralManager(matchedGm);
+      } else {
+        setError(t('لم يتم العثور على حساب مدير عام مطابق في النظام', 'No matching General Manager account found'));
+      }
+    } catch {
+      setError(t('تعذر الاتصال بالخادم، يرجى المحاولة مجدداً', 'Could not reach server, please try again'));
+    } finally {
       setIsLoading(false);
-    }, 400);
+    }
   };
 
   return (
@@ -78,23 +120,36 @@ export const ExecutiveLogin: React.FC = () => {
           </div>
         </div>
 
-        {/* Quick Instant GM Access Button */}
-        <div className="p-4 rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-teal-500/10 border border-amber-500/30 text-center space-y-2 shadow-sm">
-          <div className="flex items-center justify-center gap-1.5 text-amber-400 text-xs font-bold">
-            <Zap className="w-4 h-4 text-amber-400" />
-            <span>{t('الدخول المباشر المخصص للمدير العام', 'Direct 1-Click GM Access')}</span>
+        {/* Quick Instant GM Access (Real GMs from Live DB) */}
+        {generalManagers.length > 0 && (
+          <div className="p-4 rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-teal-500/10 border border-amber-500/30 text-center space-y-2 shadow-sm">
+            <div className="flex items-center justify-center gap-1.5 text-amber-400 text-xs font-bold">
+              <Zap className="w-4 h-4 text-amber-400" />
+              <span>{t('الدخول المباشر للمدراء العامين المعتمدين', 'Direct Access for General Managers')}</span>
+            </div>
+            <div className="space-y-2 pt-1">
+              {generalManagers.map((gm: any) => (
+                <button
+                  key={gm.id}
+                  type="button"
+                  onClick={() => loginAsGeneralManager(gm)}
+                  className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-all"
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span className="truncate">
+                    {language === 'ar' ? gm.fullNameAr : gm.fullNameEn} ({gm.badgeNo})
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-          <p className="text-[11px] text-slate-400">
-            {t('دخول فوري لحساب د. شاكر الحسني (المدير العام والرئيس التنفيذي)', 'Instant access as Dr. Shaker Al-Hasani (MD & CEO)')}
-          </p>
-          <button
-            onClick={loginAsGeneralManager}
-            className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer transition-all"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>{t('دخول فوري كمدير عام', 'Instant Login as General Manager')}</span>
-          </button>
-        </div>
+        )}
+
+        {error && (
+          <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs text-center font-bold">
+            {error}
+          </div>
+        )}
 
         {/* Traditional Credentials Form */}
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">

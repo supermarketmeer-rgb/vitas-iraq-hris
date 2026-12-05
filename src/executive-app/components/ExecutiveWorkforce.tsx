@@ -14,57 +14,9 @@ import {
 } from 'lucide-react';
 
 export const ExecutiveWorkforce: React.FC = () => {
-  const { kpis, theme, language, t } = useExecutiveContext();
+  const { kpis, departments, executiveTeam, workforceStats, theme, language, t } = useExecutiveContext();
   const isDark = theme === 'dark';
   const isAr = language === 'ar';
-
-  const departments = [
-    { nameAr: 'إدارة الائتمان والعمليات الميدانية', nameEn: 'Credit & Field Operations', count: 820, pct: 55.3, color: 'bg-teal-500' },
-    { nameAr: 'إدارات الفروع والمحافظات', nameEn: 'Branch Management & Regional Offices', count: 310, pct: 20.9, color: 'bg-amber-500' },
-    { nameAr: 'الموارد البشرية والخدمات الإدارية', nameEn: 'Human Resources & General Services', count: 120, pct: 8.1, color: 'bg-sky-500' },
-    { nameAr: 'المخاطر والالتزام والرقابة الشرعية', nameEn: 'Risk, Compliance & Governance', count: 85, pct: 5.7, color: 'bg-purple-500' },
-    { nameAr: 'المالية والمحاسبة والمدفوعات', nameEn: 'Finance, Accounts & Disbursements', count: 82, pct: 5.5, color: 'bg-emerald-500' },
-    { nameAr: 'تكنولوجيا المعلومات والتحول الرقمي', nameEn: 'IT, Cloud Infrastructure & Digital', count: 65, pct: 4.5, color: 'bg-rose-500' },
-  ];
-
-  const executiveTeam = [
-    {
-      nameAr: 'د. ياسمين خليل السامرائي',
-      nameEn: 'Dr. Yasmeen K. Al-Samarrai',
-      roleAr: 'مديرة إدارة الموارد البشرية والتوظيف',
-      roleEn: 'HR & Talent Acquisition Director',
-      phone: '+964 780 111 4455',
-      email: 'hr.director@vitasiraq.org',
-      status: 'على رأس العمل'
-    },
-    {
-      nameAr: 'أ. طارق عبدالكريم العبيدي',
-      nameEn: 'Tariq A. Al-Obaidi',
-      roleAr: 'مدير إدارة العمليات والائتمان المركزي',
-      roleEn: 'Chief Operations & Credit Officer',
-      phone: '+964 781 222 5566',
-      email: 'operations@vitasiraq.org',
-      status: 'على رأس العمل'
-    },
-    {
-      nameAr: 'أ. زينب مهدي الكعبي',
-      nameEn: 'Zainab M. Al-Kaabi',
-      roleAr: 'مديرة إدارة المخاطر والالتزام الرقابي',
-      roleEn: 'Chief Risk & Compliance Officer',
-      phone: '+964 782 333 6677',
-      email: 'risk.compliance@vitasiraq.org',
-      status: 'على رأس العمل'
-    },
-    {
-      nameAr: 'م. سرمد فؤاد الجبوري',
-      nameEn: 'Sarmad F. Al-Jubouri',
-      roleAr: 'مدير البنية الرقمية وتكنولوجيا المعلومات',
-      roleEn: 'Head of IT & Digital Transformation',
-      phone: '+964 783 444 7788',
-      email: 'it.infrastructure@vitasiraq.org',
-      status: 'على رأس العمل'
-    }
-  ];
 
   return (
     <div className="p-3.5 space-y-4 pb-20 animate-in fade-in duration-300">
@@ -82,19 +34,19 @@ export const ExecutiveWorkforce: React.FC = () => {
       <div className="grid grid-cols-3 gap-2 text-center text-xs">
         <div className={`p-3 rounded-2xl border ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="text-[10px] text-slate-400">{t('نسبة التوطين', 'Nationalization')}</div>
-          <div className="text-base font-bold text-teal-400 mt-0.5">99.4%</div>
+          <div className="text-base font-bold text-teal-400 mt-0.5">{workforceStats.nationalizationPct}%</div>
           <div className="text-[9px] text-slate-400 mt-0.5">{t('كوادر عراقية', 'Iraqi Nationals')}</div>
         </div>
 
         <div className={`p-3 rounded-2xl border ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="text-[10px] text-slate-400">{t('العنصر النسائي', 'Female Ratio')}</div>
-          <div className="text-base font-bold text-amber-400 mt-0.5">34.2%</div>
-          <div className="text-[9px] text-slate-400 mt-0.5">{t('507 موظفة', '507 females')}</div>
+          <div className="text-base font-bold text-amber-400 mt-0.5">{workforceStats.femalePct}%</div>
+          <div className="text-[9px] text-slate-400 mt-0.5">{t(`${workforceStats.femaleCount} موظفة`, `${workforceStats.femaleCount} females`)}</div>
         </div>
 
         <div className={`p-3 rounded-2xl border ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
           <div className="text-[10px] text-slate-400">{t('العقود الدائمية', 'Permanent')}</div>
-          <div className="text-base font-bold text-emerald-400 mt-0.5">88.5%</div>
+          <div className="text-base font-bold text-emerald-400 mt-0.5">{workforceStats.permanentPct}%</div>
           <div className="text-[9px] text-slate-400 mt-0.5">{t('استقرار وظيفي', 'High Retention')}</div>
         </div>
       </div>
@@ -108,7 +60,7 @@ export const ExecutiveWorkforce: React.FC = () => {
             <PieChart className="w-4 h-4 text-amber-500" />
             <span>{t('توزيع الكادر حسب القطاعات التشغيلية', 'Staff by Operational Directorate')}</span>
           </h3>
-          <span className="text-[10px] text-slate-400 font-mono">1,482 {t('موظف', 'total')}</span>
+          <span className="text-[10px] text-slate-400 font-mono">{kpis.totalStaff.toLocaleString()} {t('موظف', 'total')}</span>
         </div>
 
         <div className="space-y-2.5">

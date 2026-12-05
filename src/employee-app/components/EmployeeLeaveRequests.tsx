@@ -29,8 +29,12 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
   }, []);
 
   const todayDate = new Date().toISOString().split('T')[0];
+  const currentYear = new Date().getFullYear();
+  const monthStart = `${todayDate.slice(0, 7)}-01`;
 
   // Employee details
+  const empId = String(employee?.id || employee?.employee_id || employee?.employeeId || '');
+  const empBadge = String(employee?.badgeNo || employee?.badge_no || '').trim();
   const empName = isEn 
     ? (employee?.fullNameEn || employee?.full_name_en || employee?.fullName || employee?.full_name_ar || 'Employee') 
     : (employee?.full_name_ar || employee?.fullNameAr || employee?.fullName || employee?.name || 'الموظف');
@@ -41,58 +45,148 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
     ? (employee?.departmentEn || employee?.department_en || employee?.department || 'Department') 
     : (employee?.department || employee?.department_ar || 'القسم');
 
-  // Attendance Today State
+  // Attendance Today State (live from /api/attendance)
   const [attendanceToday, setAttendanceToday] = useState({
     scheduled_start: '08:00',
     scheduled_end: '16:00',
-    check_in: '07:55',
-    check_out: '16:15',
-    worked_hours: isEn ? '8.35 hrs' : '8.35 ساعة'
+    check_in: '—',
+    check_out: '—',
+    worked_hours: '—'
   });
 
-  // Leave Balances
+  // Monthly Attendance KPI Stats (live from /api/attendance)
+  const [kpiStats, setKpiStats] = useState({
+    present: 0,
+    late: 0,
+    onLeave: 0,
+    earlyLeave: 0,
+    missingPunch: 0,
+    absent: 0,
+    attendanceRate: 0
+  });
+
+  // Leave Balances (computed dynamically from live leave_requests)
   const [leaveBalances, setLeaveBalances] = useState({
-    annual: { available: 17, entitled: 21 },
-    sick: { available: 13, entitled: 14 },
+    annual: { available: 21, entitled: 21 },
+    sick: { available: 14, entitled: 14 },
     emergency: { available: 5, entitled: 5 }
   });
 
-  // Requests History
-  const [requests, setRequests] = useState([
-    {
-      id: 'LV-2026-0012',
-      leaveType: 'إجازة سنوية',
-      startDate: '2026-08-15',
-      endDate: '2026-08-20',
-      totalDays: 5,
-      reason: 'قضاء عطلة عائلية مجدولة',
-      status: 'pending',
-      appliedDate: '2026-08-08',
-      approvedBy: null
-    },
-    {
-      id: 'LV-2026-0008',
-      leaveType: 'إجازة مرضية',
-      startDate: '2026-07-10',
-      endDate: '2026-07-12',
-      totalDays: 2,
-      reason: 'علاج طارئ ومراجعة طبية',
-      status: 'approved',
-      appliedDate: '2026-07-09',
-      approvedBy: 'مدير الموارد البشرية'
-    },
-    {
-      id: 'LV-2026-0003',
-      leaveType: 'إجازة سنوية',
-      startDate: '2026-06-01',
-      endDate: '2026-06-05',
-      totalDays: 4,
-      reason: 'عطلة سنوية',
-      status: 'approved',
-      appliedDate: '2026-05-25',
-      approvedBy: 'المدير المباشر'
+  // Requests History (live from /api/leave-requests)
+  const [requests, setRequests] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const normalizeStatus = (raw: string): 'approved' | 'pending' | 'rejected' => {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s === 'approved' || s.includes('مقبول') || s.includes('موافق') || s.includes('معتمد')) return 'approved';
+    if (s === 'rejected' || s.includes('مرفوض')) return 'rejected';
+    return 'pending';
+  };
+
+  const fetchLiveAttendanceAndLeaves = async () => {
+    setIsLoading(true);
+    try {
+      // 1. Fetch live leave requests from MySQL
+      const lrRes = await fetch('/api/leave-requests');
+      if (lrRes.ok) {
+        const allLeaves = await lrRes.json();
+        const myLeaves = (Array.isArray(allLeaves) ? allLeaves : [])
+          .filter((r: any) => {
+            const rid = String(r.employee_id || r.employeeId || '').trim();
+            return (empId && rid === empId) || (empBadge && rid.toUpperCase() === empBadge.toUpperCase());
+          })
+          .map((r: any) => ({
+            id: r.id,
+            leaveType: r.leave_type || r.leaveType || 'إجازة سنوية',
+            startDate: String(r.start_date || r.startDate || '').slice(0, 10),
+            endDate: String(r.end_date || r.endDate || '').slice(0, 10),
+            totalDays: Number(r.total_days || r.totalDays || 1),
+            reason: r.reason || '',
+            status: normalizeStatus(r.status),
+            appliedDate: String(r.applied_date || r.appliedDate || '').slice(0, 10),
+            approvedBy: r.approved_by || r.approvedBy || null
+          }));
+
+        setRequests(myLeaves);
+
+        // Compute real balances for current year (approved + pending deduct from available)
+        let usedAnnual = 0, usedSick = 0, usedEmergency = 0;
+        myLeaves.forEach((r: any) => {
+          if (r.status === 'rejected') return;
+          if (r.startDate && !r.startDate.startsWith(String(currentYear))) return;
+          const t = String(r.leaveType || '').toLowerCase();
+          if (t.includes('مرض') || t.includes('sick')) usedSick += r.totalDays;
+          else if (t.includes('طارئ') || t.includes('emergency')) usedEmergency += r.totalDays;
+          else if (!t.includes('بدون راتب') && !t.includes('unpaid')) usedAnnual += r.totalDays;
+        });
+
+        setLeaveBalances({
+          annual: { available: Math.max(0, 21 - usedAnnual), entitled: 21 },
+          sick: { available: Math.max(0, 14 - usedSick), entitled: 14 },
+          emergency: { available: Math.max(0, 5 - usedEmergency), entitled: 5 }
+        });
+      }
+
+      // 2. Fetch live biometric attendance for this month
+      const queryParam = empId ? `employee_id=${encodeURIComponent(empId)}` : '';
+      const attRes = await fetch(`/api/attendance?${queryParam}&start_date=${monthStart}&end_date=${todayDate}`);
+      if (attRes.ok) {
+        const rawAtt = await attRes.json();
+        const attList = (Array.isArray(rawAtt) ? rawAtt : []).filter((a: any) => {
+          const aid = String(a.employee_id || a.employeeId || '').trim();
+          const abadge = String(a.badge_no || a.badgeNo || '').trim();
+          return (empId && aid === empId) || (empBadge && (aid.toUpperCase() === empBadge.toUpperCase() || abadge.toUpperCase() === empBadge.toUpperCase()));
+        });
+
+        let present = 0, late = 0, onLeave = 0, earlyLeave = 0, missingPunch = 0, absent = 0;
+        attList.forEach((a: any) => {
+          const st = String(a.status || '').toLowerCase();
+          const hasIn = !!(a.check_in || a.checkIn || a.time_in);
+          const hasOut = !!(a.check_out || a.checkOut || a.time_out);
+          if (st.includes('leave') || st.includes('إجازة') || st.includes('اجازة')) onLeave++;
+          else if (st.includes('absent') || st.includes('غائب') || st.includes('غياب')) absent++;
+          else if (st.includes('late') || st.includes('متأخر')) { present++; late++; }
+          else if (st.includes('early') || st.includes('مبكر')) { present++; earlyLeave++; }
+          else if (hasIn && !hasOut) { present++; missingPunch++; }
+          else if (hasIn || st.includes('present') || st.includes('حاضر')) present++;
+        });
+
+        const totalDays = present + absent + onLeave;
+        const rate = totalDays > 0 ? Math.round((present / totalDays) * 100) : 0;
+        setKpiStats({ present, late, onLeave, earlyLeave, missingPunch, absent, attendanceRate: rate });
+
+        const todayRec = attList.find((a: any) => String(a.date || a.attendance_date || '').slice(0, 10) === todayDate);
+        if (todayRec) {
+          const checkIn = todayRec.check_in || todayRec.checkIn || todayRec.time_in || '—';
+          const checkOut = todayRec.check_out || todayRec.checkOut || todayRec.time_out || '—';
+          const hrs = todayRec.worked_hours || todayRec.workedHours;
+          setAttendanceToday({
+            scheduled_start: '08:00',
+            scheduled_end: '16:00',
+            check_in: String(checkIn).slice(0, 5),
+            check_out: String(checkOut).slice(0, 5),
+            worked_hours: hrs ? `${hrs} ${isEn ? 'hrs' : 'ساعة'}` : '—'
+          });
+        } else {
+          setAttendanceToday({
+            scheduled_start: '08:00',
+            scheduled_end: '16:00',
+            check_in: '—',
+            check_out: '—',
+            worked_hours: '—'
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to load live attendance/leaves:', err);
+    } finally {
+      setIsLoading(false);
     }
-  ]);
+  };
+
+  useEffect(() => {
+    fetchLiveAttendanceAndLeaves();
+  }, [empId, empBadge]);
 
   const [newRequest, setNewRequest] = useState({
     leaveType: 'إجازة سنوية',
@@ -137,16 +231,15 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
     return reason;
   };
 
-  const handleSyncNow = () => {
+  const handleSyncNow = async () => {
     setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
-      setToastMessage(isEn 
-        ? 'Attendance logs successfully synced with biometric devices' 
-        : 'تمت مزامنة سجلات الحضور بنجاح مع أجهزة البصمة'
-      );
-      setTimeout(() => setToastMessage(null), 3000);
-    }, 1000);
+    await fetchLiveAttendanceAndLeaves();
+    setIsSyncing(false);
+    setToastMessage(isEn 
+      ? 'Attendance & leave logs refreshed from live server' 
+      : 'تم تحديث سجلات الحضور والإجازات من النظام بنجاح'
+    );
+    setTimeout(() => setToastMessage(null), 3000);
   };
 
   const calculateDays = () => {
@@ -157,47 +250,36 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
   };
 
-  const handleSubmitRequest = (e: React.FormEvent) => {
+  const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     const days = calculateDays();
-    const newReqItem = {
-      id: `LV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      leaveType: newRequest.leaveType,
-      startDate: newRequest.startDate,
-      endDate: newRequest.endDate,
-      totalDays: days,
-      reason: newRequest.reason,
-      status: 'pending',
-      appliedDate: todayDate,
-      approvedBy: null
-    };
-
-    setRequests([newReqItem, ...requests]);
-
-    if (newRequest.leaveType === 'إجازة سنوية' && leaveBalances.annual.available >= days) {
-      setLeaveBalances(prev => ({
-        ...prev,
-        annual: { ...prev.annual, available: prev.annual.available - days }
-      }));
-    } else if (newRequest.leaveType === 'إجازة مرضية' && leaveBalances.sick.available >= days) {
-      setLeaveBalances(prev => ({
-        ...prev,
-        sick: { ...prev.sick, available: prev.sick.available - days }
-      }));
-    } else if (newRequest.leaveType === 'إجازة طارئة' && leaveBalances.emergency.available >= days) {
-      setLeaveBalances(prev => ({
-        ...prev,
-        emergency: { ...prev.emergency, available: prev.emergency.available - days }
-      }));
+    try {
+      const res = await fetch('/api/leave-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: empId || empBadge,
+          leaveType: newRequest.leaveType,
+          startDate: newRequest.startDate,
+          endDate: newRequest.endDate,
+          totalDays: days,
+          reason: newRequest.reason
+        })
+      });
+      if (!res.ok) throw new Error('Failed to submit leave request');
+      await fetchLiveAttendanceAndLeaves();
+      setShowForm(false);
+      setNewRequest({ leaveType: 'إجازة سنوية', startDate: '', endDate: '', reason: '' });
+      setToastMessage(isEn 
+        ? `Leave request (${days} days) saved & sent to HR` 
+        : `تم حفظ طلب الإجازة (${days} أيام) وإرساله للموارد البشرية بنجاح`
+      );
+      setTimeout(() => setToastMessage(null), 3500);
+    } catch (err) {
+      console.error(err);
+      setToastMessage(isEn ? 'Failed to submit leave request. Please try again.' : 'تعذر إرسال طلب الإجازة، يرجى المحاولة مرة أخرى.');
+      setTimeout(() => setToastMessage(null), 3500);
     }
-
-    setShowForm(false);
-    setNewRequest({ leaveType: 'إجازة سنوية', startDate: '', endDate: '', reason: '' });
-    setToastMessage(isEn 
-      ? `Leave request (${days} days) submitted successfully` 
-      : `تم تقديم طلب الإجازة (${days} أيام) بنجاح`
-    );
-    setTimeout(() => setToastMessage(null), 3500);
   };
 
   const handleCorrectionSubmit = (e: React.FormEvent) => {
@@ -277,10 +359,10 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">person_check</span>
             </div>
           </div>
-          <div className="text-2xl font-black text-emerald-500">20</div>
+          <div className="text-2xl font-black text-emerald-500">{kpiStats.present}</div>
           <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{isEn ? '41% Attendance Rate' : '41% نسبة الحضور'}</span>
+            <span>{isEn ? `${kpiStats.attendanceRate}% Attendance Rate` : `${kpiStats.attendanceRate}% نسبة الحضور`}</span>
           </div>
         </div>
 
@@ -294,7 +376,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">schedule</span>
             </div>
           </div>
-          <div className="text-2xl font-black text-amber-500">10</div>
+          <div className="text-2xl font-black text-amber-500">{kpiStats.late}</div>
           <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5">
             {isEn ? 'Morning delays' : 'تأخير صباحي'}
           </div>
@@ -310,7 +392,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">event_available</span>
             </div>
           </div>
-          <div className="text-2xl font-black text-blue-500">5</div>
+          <div className="text-2xl font-black text-blue-500">{kpiStats.onLeave}</div>
           <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5">
             {isEn ? 'Approved leaves' : 'إجازات معتمدة'}
           </div>
@@ -326,7 +408,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">output</span>
             </div>
           </div>
-          <div className="text-2xl font-black text-purple-500">5</div>
+          <div className="text-2xl font-black text-purple-500">{kpiStats.earlyLeave}</div>
           <div className="text-[10px] text-purple-600 dark:text-purple-400 mt-0.5">
             {isEn ? 'Left early' : 'خروج قبل الوقت'}
           </div>
@@ -342,7 +424,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">warning</span>
             </div>
           </div>
-          <div className="text-2xl font-black text-rose-500">4</div>
+          <div className="text-2xl font-black text-rose-500">{kpiStats.missingPunch}</div>
           <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">
             {isEn ? 'Needs correction' : 'بحاجة لتصحيح'}
           </div>
@@ -358,7 +440,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
               <span className="material-symbols-outlined text-sm">person_off</span>
             </div>
           </div>
-          <div className={`text-2xl font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>5</div>
+          <div className={`text-2xl font-black ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{kpiStats.absent}</div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
             {isEn ? 'Unexcused absence' : 'غائب بدون عذر'}
           </div>
@@ -455,7 +537,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
                   <span className={`font-black text-[10px] truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {isEn ? 'Annual' : 'إجازة اعتيادية'}
                   </span>
-                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">2026</span>
+                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">{currentYear}</span>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="text-xl font-black text-teal-600 dark:text-teal-400">{leaveBalances.annual.available}</span>
@@ -474,7 +556,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
                   <span className={`font-black text-[10px] truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {isEn ? 'Sick' : 'إجازة مرضية'}
                   </span>
-                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">2026</span>
+                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">{currentYear}</span>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="text-xl font-black text-teal-600 dark:text-teal-400">{leaveBalances.sick.available}</span>
@@ -493,7 +575,7 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
                   <span className={`font-black text-[10px] truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {isEn ? 'Emergency' : 'إجازة طارئة'}
                   </span>
-                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">2026</span>
+                  <span className="text-[8px] px-1 py-0.2 rounded font-mono font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400">{currentYear}</span>
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="text-xl font-black text-teal-600 dark:text-teal-400">{leaveBalances.emergency.available}</span>
@@ -531,7 +613,15 @@ export const EmployeeLeaveRequests: React.FC<EmployeeLeaveRequestsProps> = ({ em
         </div>
 
         <div className="space-y-2.5">
-          {requests.map((request) => (
+          {isLoading ? (
+            <div className={`p-6 rounded-2xl border text-center text-xs ${isDark ? 'bg-[#131b2e] border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
+              {isEn ? 'Loading leave history...' : 'جاري تحميل سجل الإجازات...'}
+            </div>
+          ) : requests.length === 0 ? (
+            <div className={`p-6 rounded-2xl border text-center text-xs ${isDark ? 'bg-[#131b2e] border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
+              {isEn ? 'No leave requests submitted yet.' : 'لا توجد طلبات إجازة مسجلة حالياً.'}
+            </div>
+          ) : requests.map((request) => (
             <div
               key={request.id}
               className={`p-3.5 rounded-2xl border transition-all ${

@@ -143,7 +143,7 @@ export const ExecutiveProfile: React.FC = () => {
 
         <p className="text-[11px] text-slate-400 leading-relaxed">
           {t('إرسال تنبيه أمني فوري أو تعليق طارئ للعمليات يتم بثه مباشرة لكافة شاشات مدراء الفروع وموظفي فيتاس العراق.',
-             'Trigger instant security broadcast or emergency operations freeze across all 16 Iraqi branches.')}
+             'Trigger instant security broadcast or emergency operations freeze across all active Iraqi branches.')}
         </p>
 
         {emergencyAlert?.active ? (

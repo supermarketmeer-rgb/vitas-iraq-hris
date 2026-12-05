@@ -1,5 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useEmployeeContext } from '../context/EmployeeContext';
+import {
+  calculateCombinedPayrollTaxAndSecurity,
+  getDefaultLegalSettings,
+  getDefaultTaxBrackets,
+  isKurdistanLocation
+} from '../../utils/iraqPayrollTaxEngine';
 import { 
   CreditCard, 
   Download, 
@@ -163,8 +169,56 @@ export const EmployeePayroll: React.FC<EmployeePayrollProps> = ({ employee: prop
     return AVAILABLE_PERIODS.find(p => p.key === selectedPeriodKey) || AVAILABLE_PERIODS[0]; // Default to Oct 2026
   }, [selectedPeriodKey]);
 
-  // Rehydrate with full employee profile from localStorage (vitas_employees) to match Category5PayrollView 100%
+  // Live policy settings fetched from /api/settings/app (with localStorage fallback)
+  const [livePolicySettings, setLivePolicySettings] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem('vitas_app_settings');
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return {};
+  });
+  const [liveEmployeeRecord, setLiveEmployeeRecord] = useState<any>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/settings/app')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled || !data) return;
+        const map: Record<string, string> = {};
+        if (Array.isArray(data)) {
+          data.forEach((row: any) => {
+            if (row?.setting_key) map[row.setting_key] = String(row.setting_value ?? '');
+          });
+        } else if (typeof data === 'object') {
+          Object.entries(data).forEach(([k, v]) => { map[k] = String(v ?? ''); });
+        }
+        if (Object.keys(map).length > 0) setLivePolicySettings(map);
+      })
+      .catch(() => {});
+
+    const bNo = String(rawEmployee?.badgeNo || rawEmployee?.badge_no || '').trim();
+    const empId = String(rawEmployee?.id || '').trim();
+    if (bNo || empId) {
+      fetch(`/api/employees?badge=${encodeURIComponent(bNo)}&id=${encodeURIComponent(empId)}`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          if (cancelled || !data) return;
+          const arr = Array.isArray(data) ? data : (data?.employees || [data]);
+          const found = arr.find((e: any) =>
+            (bNo && String(e?.badge_no || e?.badgeNo || '').toUpperCase() === bNo.toUpperCase()) ||
+            (empId && String(e?.id || '') === empId)
+          ) || arr[0];
+          if (found && found.id) setLiveEmployeeRecord(found);
+        })
+        .catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [rawEmployee?.id, rawEmployee?.badgeNo, rawEmployee?.badge_no]);
+
+  // Rehydrate with live DB employee record (highest priority) + localStorage fallback to match Category5PayrollView 100%
   const fullEmployee = useMemo(() => {
+    let merged = { ...rawEmployee };
     try {
       const savedEmps = localStorage.getItem('vitas_employees');
       if (savedEmps) {
@@ -179,14 +233,13 @@ export const EmployeePayroll: React.FC<EmployeePayrollProps> = ({ employee: prop
             const eidStr = String(e.id || '').trim();
             return (bNo && eb === bNo) || (eid && eeid === eid) || (empId && eidStr === empId);
           });
-          if (match) return { ...rawEmployee, ...match };
+          if (match) merged = { ...merged, ...match };
         }
       }
-    } catch (e) {
-      console.warn('Failed to load full employee from storage', e);
-    }
-    return rawEmployee;
-  }, [rawEmployee]);
+    } catch {}
+    if (liveEmployeeRecord) merged = { ...merged, ...liveEmployeeRecord };
+    return merged;
+  }, [rawEmployee, liveEmployeeRecord]);
 
   // Read live manual adjustments entered in Category5PayrollView (vitas_payroll_manual_adjustments)
   const manualAdjustments = useMemo(() => {
@@ -267,36 +320,34 @@ export const EmployeePayroll: React.FC<EmployeePayrollProps> = ({ employee: prop
         ? Number(manualAdjustments.overtimeAmount)
         : ((Number(manualAdjustments.overtimeHours) || 0) * (basicSalary / 240) * 1.5 || 0));
 
-  // Family allowance calculation - reads from policy settings (same as Category5PayrollView)
-  const policySettings = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('vitas_app_settings');
-      if (raw) return JSON.parse(raw);
-    } catch {}
-    return {};
-  }, []);
-
+  // Family, Certificate, Tax & SS calculations — 100% aligned with Category5PayrollView.tsx & iraqPayrollTaxEngine.ts
+  const policySettings = livePolicySettings;
   const fxRate = parseFloat(policySettings['usd_to_iqd_rate'] || '1310') || 1310;
 
-  // Spouse allowance from policy
-  const rawSpousePolicy = parseFloat(policySettings['marriage_allowance_default'] || policySettings['spouse_allowance_default'] || policySettings['marriage_allowance'] || '50000');
-  const spouseCurrPolicy = policySettings['marriage_allowance_currency'] || 'IQD';
+  // 10%? Allowance Deduction policy flag ('Y' vs 'N')
+  const rawAllowDed = String(fullEmployee?.allowance_deduction_10 ?? fullEmployee?.allowanceDeduction10 ?? 'N').trim().toUpperCase();
+  const isDeducted10 = rawAllowDed === 'Y';
+
+  // Spouse allowance from live policy (N -> marriage_allowance_default 10$, Y -> marriage_allowance_other_default 9$)
+  const rawSpousePolicy = isDeducted10
+    ? parseFloat(policySettings['marriage_allowance_other_default'] || policySettings['marriage_allowance_default'] || '9')
+    : parseFloat(policySettings['marriage_allowance_default'] || policySettings['spouse_allowance_default'] || '10');
+  const spouseCurrPolicy = isDeducted10
+    ? (policySettings['marriage_allowance_other_currency'] || policySettings['marriage_allowance_currency'] || 'USD')
+    : (policySettings['marriage_allowance_currency'] || 'USD');
   const spouseAllowanceVal = spouseCurrPolicy === 'USD' ? Math.round(rawSpousePolicy * fxRate) : rawSpousePolicy;
 
-  // Child allowance from policy (use loan officer rate if applicable)
-  const deptStrEmp = `${fullEmployee?.department || ''}`.toLowerCase();
-  const posStrEmp = `${fullEmployee?.jobTitle || fullEmployee?.job_title || ''}`.toLowerCase();
-  const isLoanOfficerEmp = deptStrEmp.includes('credit') || deptStrEmp.includes('ائتمان') || posStrEmp.includes('loan officer') || posStrEmp.includes('credit');
-  const loChildRaw = parseFloat(policySettings['child_allowance_loan_officer_default'] || '5');
-  const loChildCurr = policySettings['child_allowance_loan_officer_currency'] || 'USD';
-  const loChildVal = loChildCurr === 'USD' ? Math.round(loChildRaw * fxRate) : loChildRaw;
-  const otherChildRaw = parseFloat(policySettings['child_allowance_default'] || policySettings['child_allowance'] || '4');
-  const otherChildCurr = policySettings['child_allowance_currency'] || 'USD';
-  const otherChildVal = otherChildCurr === 'USD' ? Math.round(otherChildRaw * fxRate) : otherChildRaw;
-  const childAllowanceVal = isLoanOfficerEmp ? loChildVal : otherChildVal;
+  // Child allowance from live policy (N -> child_allowance_loan_officer_default 5$, Y -> child_allowance_default 4.5$)
+  const rawChildPolicy = isDeducted10
+    ? parseFloat(policySettings['child_allowance_default'] || '4.5')
+    : parseFloat(policySettings['child_allowance_loan_officer_default'] || policySettings['child_allowance_default'] || '5');
+  const childCurrPolicy = isDeducted10
+    ? (policySettings['child_allowance_currency'] || 'USD')
+    : (policySettings['child_allowance_loan_officer_currency'] || policySettings['child_allowance_currency'] || 'USD');
+  const childAllowanceVal = childCurrPolicy === 'USD' ? Math.round(rawChildPolicy * fxRate) : rawChildPolicy;
 
-  const spouseWorksHere = fullEmployee?.spouseEmployedHere === true || 
-    fullEmployee?.spouse_employed_here === true || 
+  const spouseWorksHere = fullEmployee?.spouseEmployedHere === true ||
+    fullEmployee?.spouse_employed_here === true ||
     String(fullEmployee?.spouse_employed_here) === '1';
 
   const mStatus = String(fullEmployee?.maritalStatus || fullEmployee?.marital_status || '').toLowerCase().trim();
@@ -317,47 +368,102 @@ export const EmployeePayroll: React.FC<EmployeePayrollProps> = ({ employee: prop
   if (Array.isArray(fullEmployee?.childrenList)) {
     rawChildren = fullEmployee.childrenList;
   } else if (typeof fullEmployee?.childrenList === 'string') {
-    try { rawChildren = JSON.parse(fullEmployee.childrenList); } catch (e) {}
+    try { rawChildren = JSON.parse(fullEmployee.childrenList); } catch {}
   } else if (fullEmployee?.children_details) {
-    try { rawChildren = JSON.parse(fullEmployee.children_details); } catch (e) {}
+    try { rawChildren = typeof fullEmployee.children_details === 'string' ? JSON.parse(fullEmployee.children_details) : fullEmployee.children_details; } catch {}
+  } else if (fullEmployee?.children_json) {
+    try { rawChildren = typeof fullEmployee.children_json === 'string' ? JSON.parse(fullEmployee.children_json) : fullEmployee.children_json; } catch {}
   }
-  const childCount = rawChildren.length;
+  const validChildren = (Array.isArray(rawChildren) ? rawChildren : []).filter((c: any) => {
+    if (!c) return false;
+    if (c.dob) {
+      const d = new Date(c.dob);
+      if (!isNaN(d.getTime()) && d.getFullYear() <= 1999) return false;
+    }
+    return true;
+  });
+  const refDate = new Date(activePeriod.year, activePeriod.month - 1, 1);
+  const childrenUnder18 = validChildren.filter((c: any) => {
+    if (!c.dob) return true;
+    const d = new Date(c.dob);
+    if (isNaN(d.getTime())) return true;
+    let age = refDate.getFullYear() - d.getFullYear();
+    const mDiff = refDate.getMonth() - d.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < d.getDate())) age--;
+    return age < 18;
+  });
+  const childCount = childrenUnder18.length;
   const childAllow = childCount * childAllowanceVal;
   const derivedFamilyAllowance = spouseAllow + childAllow;
 
   const familyAllowance = manualAdjustments.familyAllowance !== undefined
     ? Number(manualAdjustments.familyAllowance)
-    : (fullEmployee?.familyAllowance !== undefined && Number(fullEmployee.familyAllowance) > 0
-        ? Number(fullEmployee.familyAllowance)
-        : derivedFamilyAllowance);
+    : derivedFamilyAllowance;
 
   // Total Allowances & Gross Salary
   const allowancesTotal = phoneAllowance + certAllowance + transportation + bonus + familyAllowance + overtime + incentives + earnedLeave;
   const grossSalary = currentMonthBasic + allowancesTotal;
 
-  // 4. Deductions & Insurance - Matching Category5PayrollView fields
-  // Social Security (5% of basic salary)
-  const autoSocialSecurity = isExempt ? 0 : Math.round(basicSalary * 0.05);
+  // 4. Central Iraqi Social Security & Income Tax Engine (100% identical to Category5PayrollView.tsx)
+  const empBranch = fullEmployee?.branch || fullEmployee?.branch_en || fullEmployee?.branch_ar || fullEmployee?.office || '';
+  const empLocation = fullEmployee?.work_location || fullEmployee?.location || fullEmployee?.location_en || fullEmployee?.location_ar || fullEmployee?.city || '';
+  const isKurdistan = isKurdistanLocation(empLocation, empBranch);
+  const combinedCalc = useMemo(() => {
+    return calculateCombinedPayrollTaxAndSecurity(
+      {
+        id: fullEmployee?.id,
+        basic_salary: currentMonthBasic,
+        ss_base_salary: basicSalary,
+        marital_status: isMarried ? 'married' : 'single',
+        gender: fullEmployee?.gender,
+        children_count: validChildren.length,
+        spouse_has_income: spouseWorksHere,
+        is_ss_tax_exempt: isExempt,
+        exemption_reason: fullEmployee?.ss_tax_exemption_reason,
+        branch: empBranch,
+        location: empLocation,
+        region: isKurdistan ? 'KURDISTAN' : 'IRAQ',
+        allowances: {
+          transport: transportation,
+          phone: phoneAllowance,
+          cert: certAllowance,
+          overtime,
+          bonus,
+          incentives,
+          family: familyAllowance
+        }
+      },
+      getDefaultLegalSettings(),
+      getDefaultTaxBrackets()
+    );
+  }, [
+    fullEmployee?.id, fullEmployee?.gender, fullEmployee?.ss_tax_exemption_reason,
+    currentMonthBasic, basicSalary, isMarried, validChildren.length, spouseWorksHere,
+    isExempt, empBranch, empLocation, isKurdistan, transportation, phoneAllowance,
+    certAllowance, overtime, bonus, incentives, familyAllowance
+  ]);
+
+  const autoSocialSecurity = isExempt ? 0 : combinedCalc.item_5_employee_ss_amount;
   const socialSecurity = manualAdjustments.socialSecurity !== undefined
     ? Number(manualAdjustments.socialSecurity)
     : autoSocialSecurity;
 
-  // Health and Life Insurance (25,000 IQD standard)
-  const insurance = isExempt ? 0 : 25000;
+  // Health and Life Insurance from live Policies settings (10,700 IQD default)
+  const rawInsSetting = parseFloat(policySettings['insurance_deduction_default'] ?? '10700');
+  const fullMonthlyInsurance = (!isNaN(rawInsSetting) && rawInsSetting >= 0)
+    ? (policySettings['insurance_deduction_currency'] === 'USD' ? Math.round(rawInsSetting * fxRate) : rawInsSetting)
+    : 10700;
+  const insurance = manualAdjustments.insurance !== undefined
+    ? Number(manualAdjustments.insurance)
+    : (isExempt ? 0 : fullMonthlyInsurance);
 
-  // Income Tax calculation (tax brackets matching Category5)
-  let autoIncomeTax = 0;
-  if (!isExempt) {
-    const monthlyExemption = isMarried ? (375000 + childCount * 16667) : 208333;
-    const taxableBase = Math.max(0, grossSalary - socialSecurity - monthlyExemption);
-    if (taxableBase > 0) {
-      const b1 = Math.min(taxableBase, 250000) * 0.03;
-      const b2 = taxableBase > 250000 ? Math.min(taxableBase - 250000, 250000) * 0.05 : 0;
-      const b3 = taxableBase > 500000 ? Math.min(taxableBase - 500000, 500000) * 0.10 : 0;
-      const b4 = taxableBase > 1000000 ? (taxableBase - 1000000) * 0.15 : 0;
-      autoIncomeTax = Math.round(b1 + b2 + b3 + b4);
-    }
-  }
+  // Income Tax from central engine
+  const customTaxRate = parseFloat(policySettings['income_tax_rate_default'] || '');
+  const autoIncomeTax = isExempt
+    ? 0
+    : (!isNaN(customTaxRate) && customTaxRate > 0
+        ? Math.round(basicSalary * (customTaxRate / 100))
+        : combinedCalc.item_16_monthly_tax);
   const incomeTax = manualAdjustments.incomeTax !== undefined
     ? Number(manualAdjustments.incomeTax)
     : autoIncomeTax;

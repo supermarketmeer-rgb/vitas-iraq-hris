@@ -3461,7 +3461,24 @@ app.post('/api/leave-requests', async (req, res) => {
       `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
       [requestId, data.employeeId, data.leaveType, data.startDate, data.endDate, data.totalDays, data.reason, 'قيد الانتظار']
     );
+    triggerRealtimeSync(db, 'leave_requests');
     res.json({ success: true, id: requestId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/leave-requests/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy } = req.body || {};
+    if (!status) return res.status(400).json({ error: 'status is required' });
+    await query(
+      `UPDATE leave_requests SET status = ?, approved_by = COALESCE(?, approved_by) WHERE id = ?`,
+      [status, approvedBy || null, id]
+    );
+    triggerRealtimeSync(db, 'leave_requests');
+    res.json({ success: true, id, status });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

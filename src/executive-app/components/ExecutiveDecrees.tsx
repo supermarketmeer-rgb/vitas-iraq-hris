@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export const ExecutiveDecrees: React.FC = () => {
-  const { decrees, issueDecree, theme, language, t } = useExecutiveContext();
+  const { decrees, issueDecree, executiveUser, theme, language, t } = useExecutiveContext();
   const isDark = theme === 'dark';
   const isAr = language === 'ar';
 
@@ -47,14 +47,14 @@ export const ExecutiveDecrees: React.FC = () => {
     if (!newTitleAr.trim() || !newContentAr.trim()) return;
 
     issueDecree({
-      number: `أمر إداري رقم (${decrees.length + 50})`,
-      year: 2026,
+      number: `أمر إداري رقم (${decrees.length + 1})`,
+      year: new Date().getFullYear(),
       titleAr: newTitleAr.trim(),
       titleEn: newTitleEn.trim() || newTitleAr.trim(),
       category: newCategory,
       priority: newPriority,
       date: new Date().toISOString().split('T')[0],
-      issuedBy: 'د. شاكر الحسني - المدير العام التنفيذي',
+      issuedBy: `${executiveUser?.fullNameAr || 'المدير العام'} - ${executiveUser?.titleAr || 'الإدارة العامة'}`,
       targetAudienceAr: newTargetAr,
       targetAudienceEn: 'All Operational Branches & Departments',
       contentAr: newContentAr.trim(),
@@ -107,7 +107,14 @@ export const ExecutiveDecrees: React.FC = () => {
 
       {/* Decrees List */}
       <div className="space-y-3">
-        {filteredDecrees.map(decree => (
+        {filteredDecrees.length === 0 ? (
+          <div className={`p-8 rounded-2xl border text-center text-xs ${
+            isDark ? 'bg-slate-900/60 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'
+          }`}>
+            <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
+            {t('لا توجد أوامر إدارية أو تعاميم منشورة حالياً.', 'No decrees or circulars published yet.')}
+          </div>
+        ) : filteredDecrees.map(decree => (
           <div
             key={decree.id}
             className={`p-4 rounded-2xl border transition-all ${

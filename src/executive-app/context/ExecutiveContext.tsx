@@ -71,501 +71,122 @@ export interface StrategicKPIs {
   socialSecurityCompliancePct: number;
 }
 
+export interface DepartmentSummary {
+  nameAr: string;
+  nameEn: string;
+  count: number;
+  pct: number;
+  color: string;
+}
+
+export interface LeadershipMember {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  roleAr: string;
+  roleEn: string;
+  phone: string;
+  email: string;
+  status: string;
+}
+
+export interface WorkforceStats {
+  nationalizationPct: number;
+  femalePct: number;
+  femaleCount: number;
+  permanentPct: number;
+}
+
 interface ExecutiveContextType {
   executiveUser: any;
   setExecutiveUser: (user: any) => void;
+  generalManagers: any[];
   isAuthenticated: boolean;
-  loginAsGeneralManager: () => void;
+  loginAsGeneralManager: (user?: any) => void;
   logout: () => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
   language: 'ar' | 'en';
   toggleLanguage: () => void;
   t: (ar: string, en: string) => string;
-  
-  // Data
+
+  // Live Data
+  isLoading: boolean;
+  refreshData: () => Promise<void>;
   kpis: StrategicKPIs;
   decisions: ExecutiveDecision[];
   branches: BranchPerformance[];
   decrees: ExecutiveDecree[];
-  
+  departments: DepartmentSummary[];
+  executiveTeam: LeadershipMember[];
+  workforceStats: WorkforceStats;
+
   // Decision Actions
   approveDecision: (id: string, note?: string) => void;
   rejectDecision: (id: string, reason: string) => void;
   requestRevision: (id: string, comment: string) => void;
-  
+
   // Decree Actions
   issueDecree: (decree: Omit<ExecutiveDecree, 'id' | 'acknowledgmentRate' | 'status'>) => void;
-  
+
   // Emergency Actions
   triggerEmergencyAlert: (title: string, message: string) => void;
   emergencyAlert: { active: boolean; title: string; message: string; timestamp?: string } | null;
   clearEmergencyAlert: () => void;
 }
 
-const DEFAULT_KPIS: StrategicKPIs = {
-  totalStaff: 1482,
-  activeBranches: 16,
-  monthlyPayrollTotalIqd: 1845250000,
-  pendingDecisionsCount: 7,
-  todayAttendancePct: 96.8,
-  turnoverRatePct: 2.1,
-  criticalVacancies: 3,
-  budgetAdherencePct: 98.4,
+const EMPTY_KPIS: StrategicKPIs = {
+  totalStaff: 0,
+  activeBranches: 0,
+  monthlyPayrollTotalIqd: 0,
+  pendingDecisionsCount: 0,
+  todayAttendancePct: 0,
+  turnoverRatePct: 0,
+  criticalVacancies: 0,
+  budgetAdherencePct: 100,
   socialSecurityCompliancePct: 100
 };
 
-const INITIAL_DECISIONS: ExecutiveDecision[] = [
-  {
-    id: 'dec-001',
-    type: 'leave',
-    titleAr: 'طلب إجازة خارجية لمدير فرع البصرة',
-    titleEn: 'Annual Leave Request - Basra Branch Manager',
-    requesterName: 'أ. حيدر جاسم الموسوي',
-    requesterRole: 'مدير فرع البصرة والمنطقة الجنوبية',
-    department: 'إدارة الفروع الجنوبية',
-    branch: 'البصرة - المركز',
-    date: '2026-10-20',
-    priority: 'urgent',
-    detailsAr: 'طلب إجازة اعتيادية سنوية لمدة 14 يوماً لغرض السفر مع تفويض نائب مدير الفرع (م. كرار ناصر) بكافة الصلاحيات التشغيلية والإدارية.',
-    detailsEn: 'Annual leave request for 14 days with official operational delegation to Deputy Manager Karrar Nasser.',
-    amountOrDuration: '14 يوماً (15 Nov - 29 Nov 2026)',
-    status: 'pending',
-    policyCompliance: 'compliant',
-    impactSummaryAr: 'تم التنسيق مع إدارة العمليات لضمان استمرارية نشاط الفرع وسقف الإقراض اليومي.',
-    impactSummaryEn: 'Operations coordinated to ensure branch lending continuity.'
-  },
-  {
-    id: 'dec-002',
-    type: 'hire',
-    titleAr: 'المصادقة على تعيين رئيس قسم العمليات المركزية',
-    titleEn: 'Approval of Central Operations Department Head Hiring',
-    requesterName: 'د. ياسمين خليل السامرائي',
-    requesterRole: 'مديرة إدارة الموارد البشرية والتوظيف',
-    department: 'الموارد البشرية والعمليات',
-    branch: 'المقر العام - بغداد المنصور',
-    date: '2026-10-19',
-    priority: 'urgent',
-    detailsAr: 'المرشح (م. عمر رعد طه) اجتاز المقابلات بنسبة 94% بخبرة 12 عاماً في المصارف العراقية ومؤسسات التمويل الأصغر. الراتب المقترح 3,200,000 د.ع ضمن سلم الدرجات القيادية.',
-    detailsEn: 'Candidate Eng. Omar Raad Taha passed interviews with 94% score. Proposed salary 3.2M IQD within Grade A leadership band.',
-    amountOrDuration: '3,200,000 د.ع شهرياً',
-    status: 'pending',
-    policyCompliance: 'compliant',
-    impactSummaryAr: 'شغل موقع قيادي استراتيجي لرفع كفاءة تسوية المحافظ التمويلية في كافة الفروع.',
-    impactSummaryEn: 'Strategic leadership role to elevate portfolio settlement efficiency.'
-  },
-  {
-    id: 'dec-003',
-    type: 'bonus',
-    titleAr: 'مكافأة أداء استثنائية لكادر فرع أربيل',
-    titleEn: 'Exceptional Performance Bonus - Erbil Branch Team',
-    requesterName: 'أ. آزاد سيروان البرزنجي',
-    requesterRole: 'المدير الإقليمي لكردستان العراق',
-    department: 'إقليم كردستان',
-    branch: 'أربيل',
-    date: '2026-10-18',
-    priority: 'high',
-    detailsAr: 'تحقيق فرع أربيل نسبة 142% من المستهدف الربعي في برنامج تمويل المشاريع الريادية مع صفر تعثر ائتماني خلال الربع الثالث. إجمالي المكافأة المقترحة 8,500,000 د.ع توزع على 18 موظفاً.',
-    detailsEn: 'Erbil branch exceeded Q3 microfinance targets by 142% with zero default. Proposed bonus: 8.5M IQD distributed among 18 staff.',
-    amountOrDuration: '8,500,000 د.ع (إجمالي 18 موظفاً)',
-    status: 'pending',
-    policyCompliance: 'exception_required',
-    impactSummaryAr: 'حافز تنافسي مباشر يتماشى مع خطة تحفيز الفروع المتميزة والمعتمدة من مجلس الإدارة.',
-    impactSummaryEn: 'Direct performance incentive aligned with board-approved motivation scheme.'
-  },
-  {
-    id: 'dec-004',
-    type: 'contract',
-    titleAr: 'تجديد عقود 8 مدراء أقسام مع علاوة أداء سنوية',
-    titleEn: 'Contract Renewal for 8 Division Directors + Performance Step',
-    requesterName: 'د. ياسمين خليل السامرائي',
-    requesterRole: 'مديرة إدارة الموارد البشرية',
-    department: 'المقر الرئيسي والفروع',
-    branch: 'كافة الفروع والمقر',
-    date: '2026-10-17',
-    priority: 'high',
-    detailsAr: 'انتهاء العقود السنوية لـ 8 من قيادات الإدارة الوسطى (تقنية المعلومات، التدقيق، الالتزام، إدارة المخاطر، وفروع الكرخ والرصافة). التوصية: تجديد لمدة سنتين مع زيادة دورية 5%.',
-    detailsEn: 'Annual contracts expiring for 8 middle-management directors. Recommended: 2-year renewal with 5% annual increment.',
-    amountOrDuration: 'تجديد لمدة سنتين (2026 - 2028)',
-    status: 'pending',
-    policyCompliance: 'compliant',
-    impactSummaryAr: 'ضمان الاستقرار الإداري واستبقاء الكفاءات القيادية المصرفية في فيتاس العراق.',
-    impactSummaryEn: 'Preserving leadership stability and retaining top banking talent.'
-  },
-  {
-    id: 'dec-005',
-    type: 'overtime',
-    titleAr: 'استثناء صرف ساعات عمل إضافي طارئ لفريق السحابة والـ IT',
-    titleEn: 'Emergency Overtime Exception - Cloud & IT Engineering',
-    requesterName: 'م. سرمد فؤاد الجبوري',
-    requesterRole: 'مدير البنية التحتية والتحول الرقمي',
-    department: 'تكنولوجيا المعلومات والاتصالات',
-    branch: 'المقر العام - بغداد',
-    date: '2026-10-16',
-    priority: 'normal',
-    detailsAr: 'تنفيذ أعمال الصيانة الكبرى ونقل قاعدة بيانات الفروع إلى الخوادم السحابية الجديدة في عطلة نهاية الأسبوع (48 ساعة عمل ليلي متواصل لـ 6 مهندسين). تجاوز السقف الاعتيادي.',
-    detailsEn: 'Major database server migration over weekend. 48 hours continuous night work for 6 engineers exceeding regular limit.',
-    amountOrDuration: '2,880,000 د.ع (48 ساعة × 6 مهندسين)',
-    status: 'pending',
-    policyCompliance: 'exception_required',
-    impactSummaryAr: 'إجراء تشغيلي حرج لتفادي أي توقف لمنظومة الإقراض وصرف الرواتب.',
-    impactSummaryEn: 'Critical operational upgrade preventing lending/payroll service interruptions.'
-  },
-  {
-    id: 'dec-006',
-    type: 'termination',
-    titleAr: 'تسوية إنهاء خدمات بالتراضي لمسؤول ائتمان فرع النجف',
-    titleEn: 'Mutual Separation & Settlement - Najaf Credit Officer',
-    requesterName: 'أ. ضياء عبدالأمير الخفاجي',
-    requesterRole: 'مدير فرع النجف الأشرف',
-    department: 'إدارة الائتمان',
-    branch: 'النجف الأشرف',
-    date: '2026-10-15',
-    priority: 'normal',
-    detailsAr: 'طلب إنهاء خدمة بالتراضي ونقل كفالات الموظف، مع براءة ذمة مالية تامة ومكافأة نهاية الخدمة وفق المادة 45 من قانون العمل العراقي.',
-    detailsEn: 'Mutual separation agreement with full financial clearance and statutory severance under Iraqi Labor Law Art. 45.',
-    amountOrDuration: 'مستحقات نهاية الخدمة: 4,120,000 د.ع',
-    status: 'pending',
-    policyCompliance: 'compliant',
-    impactSummaryAr: 'تم تدقيق كافة ملفات القروض والذمم المالية والتحقق من عدم وجود أي التزامات معلقة.',
-    impactSummaryEn: 'Audited all credit files with zero outstanding liabilities.'
-  },
-  {
-    id: 'dec-007',
-    type: 'budget',
-    titleAr: 'اعتماد موازنة برنامج القيادة المصرفية العليا لعام 2026',
-    titleEn: 'Approval of 2026 Executive Banking Leadership Program Budget',
-    requesterName: 'أ. رامي عبدالستار التميمي',
-    requesterRole: 'مدير التدريب والتطوير المؤسسي',
-    department: 'التدريب وبناء القدرات',
-    branch: 'المقر العام والفروع',
-    date: '2026-10-14',
-    priority: 'high',
-    detailsAr: 'برنامج تدريبي معتمد بالتعاون مع المعهد المصرفي العراقي لتدريب 25 مدير فرع وقسم على أحدث تقنيات الإقراض المتطور والتحليل المالي.',
-    detailsEn: 'Executive leadership certification for 25 branch & division managers in advanced lending & financial analysis.',
-    amountOrDuration: '15,000,000 د.ع (شامل الشهادات والمدربين)',
-    status: 'pending',
-    policyCompliance: 'compliant',
-    impactSummaryAr: 'استثمار استراتيجي لرفع جودة إدارة المحافظ وتخفيض المخاطر الائتمانية.',
-    impactSummaryEn: 'Strategic capacity-building lowering institutional credit risk.'
-  }
-];
-
-const INITIAL_BRANCHES: BranchPerformance[] = [
-  {
-    id: 'br-bgd-mansour',
-    code: 'BGD-01',
-    nameAr: 'المقر العام - بغداد المنصور',
-    nameEn: 'Baghdad HQ - Mansour',
-    governorate: 'بغداد',
-    managerName: 'د. شاكر الحسني',
-    managerPhone: '+964 780 111 2233',
-    headcount: 245,
-    activeToday: 241,
-    attendanceRate: 98.4,
-    monthlyPayrollIqd: 385000000,
-    budgetUtilizationPct: 97.2,
-    performanceScore: 99.1,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-bgd-karrada',
-    code: 'BGD-02',
-    nameAr: 'بغداد - فرع الكرادة',
-    nameEn: 'Baghdad - Karrada Branch',
-    governorate: 'بغداد',
-    managerName: 'أ. حيدر صباح الجبوري',
-    managerPhone: '+964 781 222 3344',
-    headcount: 112,
-    activeToday: 109,
-    attendanceRate: 97.3,
-    monthlyPayrollIqd: 142000000,
-    budgetUtilizationPct: 96.5,
-    performanceScore: 97.8,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-bgd-wehda',
-    code: 'BGD-03',
-    nameAr: 'بغداد - فرع الوحدة',
-    nameEn: 'Baghdad - Wehda Branch',
-    governorate: 'بغداد',
-    managerName: 'أ. نورالدين ماجد البغدادي',
-    managerPhone: '+964 782 333 4455',
-    headcount: 98,
-    activeToday: 95,
-    attendanceRate: 96.9,
-    monthlyPayrollIqd: 120500000,
-    budgetUtilizationPct: 94.8,
-    performanceScore: 96.2,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-bgd-shaab',
-    code: 'BGD-04',
-    nameAr: 'بغداد - فرع الشعب',
-    nameEn: 'Baghdad - Shaab Branch',
-    governorate: 'بغداد',
-    managerName: 'أ. مصطفى فاضل الحمداني',
-    managerPhone: '+964 783 444 5566',
-    headcount: 88,
-    activeToday: 84,
-    attendanceRate: 95.5,
-    monthlyPayrollIqd: 108000000,
-    budgetUtilizationPct: 99.1,
-    performanceScore: 95.0,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-basra',
-    code: 'BSR-01',
-    nameAr: 'البصرة - الفرع الإقليمي',
-    nameEn: 'Basra Regional Branch',
-    governorate: 'البصرة',
-    managerName: 'أ. حيدر جاسم الموسوي',
-    managerPhone: '+964 780 555 6677',
-    headcount: 148,
-    activeToday: 143,
-    attendanceRate: 96.6,
-    monthlyPayrollIqd: 182000000,
-    budgetUtilizationPct: 101.4,
-    performanceScore: 98.2,
-    operationalStatus: 'warning',
-    activeAlert: 'تجاوز ميزانية العمل الإضافي بنسبة 1.4% بسبب تدقيق المحافظ النصف سنوية'
-  },
-  {
-    id: 'br-erbil',
-    code: 'EBL-01',
-    nameAr: 'أربيل - فرع كردستان',
-    nameEn: 'Erbil - Kurdistan Branch',
-    governorate: 'أربيل',
-    managerName: 'أ. آزاد سيروان البرزنجي',
-    managerPhone: '+964 750 666 7788',
-    headcount: 125,
-    activeToday: 123,
-    attendanceRate: 98.4,
-    monthlyPayrollIqd: 165000000,
-    budgetUtilizationPct: 95.0,
-    performanceScore: 100.0,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-sulaymaniyah',
-    code: 'SUL-01',
-    nameAr: 'السليمانية - فرع الإقليم',
-    nameEn: 'Sulaymaniyah Branch',
-    governorate: 'السليمانية',
-    managerName: 'أ. دلير محمد شواني',
-    managerPhone: '+964 750 777 8899',
-    headcount: 94,
-    activeToday: 91,
-    attendanceRate: 96.8,
-    monthlyPayrollIqd: 119000000,
-    budgetUtilizationPct: 93.5,
-    performanceScore: 97.4,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-najaf',
-    code: 'NJF-01',
-    nameAr: 'النجف الأشرف - الفرع الرئيسي',
-    nameEn: 'Najaf Branch',
-    governorate: 'النجف',
-    managerName: 'أ. ضياء عبدالأمير الخفاجي',
-    managerPhone: '+964 781 888 9900',
-    headcount: 86,
-    activeToday: 83,
-    attendanceRate: 96.5,
-    monthlyPayrollIqd: 105000000,
-    budgetUtilizationPct: 94.0,
-    performanceScore: 96.0,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-karbala',
-    code: 'KRB-01',
-    nameAr: 'كربلاء المقدسة - الفرع الرئيسي',
-    nameEn: 'Karbala Branch',
-    governorate: 'كربلاء',
-    managerName: 'أ. علاء مهدي الحسيني',
-    managerPhone: '+964 782 999 0011',
-    headcount: 82,
-    activeToday: 80,
-    attendanceRate: 97.6,
-    monthlyPayrollIqd: 101000000,
-    budgetUtilizationPct: 96.0,
-    performanceScore: 97.5,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-mosul',
-    code: 'MSL-01',
-    nameAr: 'نينوى - فرع الموصل',
-    nameEn: 'Mosul - Nineveh Branch',
-    governorate: 'نينوى',
-    managerName: 'أ. مهند ذنون الأعرجي',
-    managerPhone: '+964 770 123 4567',
-    headcount: 92,
-    activeToday: 88,
-    attendanceRate: 95.7,
-    monthlyPayrollIqd: 114000000,
-    budgetUtilizationPct: 98.2,
-    performanceScore: 96.8,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-kirkuk',
-    code: 'KRK-01',
-    nameAr: 'كركوك - فرع المدينة',
-    nameEn: 'Kirkuk Branch',
-    governorate: 'كركوك',
-    managerName: 'أ. برهان كمال الداودي',
-    managerPhone: '+964 771 234 5678',
-    headcount: 76,
-    activeToday: 73,
-    attendanceRate: 96.1,
-    monthlyPayrollIqd: 94500000,
-    budgetUtilizationPct: 95.8,
-    performanceScore: 95.4,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-kut',
-    code: 'KUT-01',
-    nameAr: 'واسط - فرع الكوت',
-    nameEn: 'Wasit - Kut Branch',
-    governorate: 'واسط',
-    managerName: 'أ. وسام كاظم السعدون',
-    managerPhone: '+964 780 345 6789',
-    headcount: 65,
-    activeToday: 63,
-    attendanceRate: 96.9,
-    monthlyPayrollIqd: 81000000,
-    budgetUtilizationPct: 92.4,
-    performanceScore: 96.1,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-hillah',
-    code: 'BAB-01',
-    nameAr: 'بابل - فرع الحلة',
-    nameEn: 'Babil - Hillah Branch',
-    governorate: 'بابل',
-    managerName: 'أ. ثامر سلمان المعموري',
-    managerPhone: '+964 781 456 7890',
-    headcount: 72,
-    activeToday: 70,
-    attendanceRate: 97.2,
-    monthlyPayrollIqd: 89000000,
-    budgetUtilizationPct: 95.0,
-    performanceScore: 96.5,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-nasiriyah',
-    code: 'DHI-01',
-    nameAr: 'ذي قار - فرع الناصرية',
-    nameEn: 'Dhi Qar - Nasiriyah Branch',
-    governorate: 'ذي قار',
-    managerName: 'أ. علي جبار الغزي',
-    managerPhone: '+964 782 567 8901',
-    headcount: 68,
-    activeToday: 65,
-    attendanceRate: 95.6,
-    monthlyPayrollIqd: 83500000,
-    budgetUtilizationPct: 94.2,
-    performanceScore: 95.8,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-diwaniyah',
-    code: 'QAD-01',
-    nameAr: 'القادسية - فرع الديوانية',
-    nameEn: 'Qadisiyah - Diwaniyah Branch',
-    governorate: 'القادسية',
-    managerName: 'أ. فراس كريم الخزعلي',
-    managerPhone: '+964 783 678 9012',
-    headcount: 54,
-    activeToday: 52,
-    attendanceRate: 96.3,
-    monthlyPayrollIqd: 67000000,
-    budgetUtilizationPct: 93.0,
-    performanceScore: 95.2,
-    operationalStatus: 'optimal'
-  },
-  {
-    id: 'br-amarah',
-    code: 'MAY-01',
-    nameAr: 'ميسان - فرع العمارة',
-    nameEn: 'Maysan - Amarah Branch',
-    governorate: 'ميسان',
-    managerName: 'أ. مازن رحيم البهادلي',
-    managerPhone: '+964 780 789 0123',
-    headcount: 55,
-    activeToday: 53,
-    attendanceRate: 96.4,
-    monthlyPayrollIqd: 68250000,
-    budgetUtilizationPct: 91.5,
-    performanceScore: 96.0,
-    operationalStatus: 'optimal'
-  }
-];
-
-const INITIAL_DECREES: ExecutiveDecree[] = [
-  {
-    id: 'dcr-58',
-    number: 'أمر إداري رقم (58)',
-    year: 2026,
-    titleAr: 'تطبيق التعديلات التشريعية لقانون الضمان الاجتماعي رقم 18 لسنة 2023',
-    titleEn: 'Implementation of Social Security Law No. 18 of 2023 Amendments',
-    category: 'financial',
-    priority: 'urgent',
-    date: '2026-10-18',
-    issuedBy: 'د. شاكر الحسني - المدير العام التنفيذي',
-    targetAudienceAr: 'كافة الفروع والإدارات والأقسام في عموم العراق',
-    targetAudienceEn: 'All branches, directorates and units across Iraq',
-    contentAr: 'بناءً على الصلاحيات المخولة لنا واستناداً إلى الجريدة الرسمية (الوقائع العراقية) وبدء نفاذ قانون التقاعد والضمان الاجتماعي للعمال رقم 18 لسنة 2023، تقرر اعتماد نسب الاستقطاع الرسمية (5% على الموظف و12% على رب العمل) مع الالتزام التام بالحدين الأدنى (350,000 د.ع) والأعلى (5,000,000 د.ع).',
-    contentEn: 'Pursuant to our executive authorities and Law 18 of 2023, standard statutory contribution rates (5% employee, 12% employer) are implemented across all payroll systems.',
-    acknowledgmentRate: 100,
-    status: 'active'
-  },
-  {
-    id: 'dcr-52',
-    number: 'أمر إداري رقم (52)',
-    year: 2026,
-    titleAr: 'منح مكافأة مالية تحفيزية لفرق التميز الإقليمي (الربع الثالث)',
-    titleEn: 'Performance Incentive Awards for Regional Excellence (Q3)',
-    category: 'promotions',
-    priority: 'normal',
-    date: '2026-10-10',
-    issuedBy: 'د. شاكر الحسني - المدير العام التنفيذي',
-    targetAudienceAr: 'الفروع المتميزة (أربيل، بغداد الكرادة، البصرة)',
-    targetAudienceEn: 'Winning Branches (Erbil, Baghdad Karrada, Basra)',
-    contentAr: 'تقديراً للجهود الاستثنائية التي بذلتها كوادرنا في تحقيق الأهداف الائتمانية والتشغيلية بنسب إنجاز قياسية، تقرر صرف حافز تفوق مالي للفروع الفائزة بالمراكز الثلاثة الأولى وفق سلم التقييم المعتمد.',
-    contentEn: 'Awarding financial performance bonuses to top 3 achieving branches for exceptional microfinance outreach and recovery.',
-    acknowledgmentRate: 98,
-    status: 'active'
-  },
-  {
-    id: 'dcr-45',
-    number: 'تعميم إداري رقم (14)',
-    year: 2026,
-    titleAr: 'سياسة حماية البيانات المصرفية والتحول الكامل للأرشفة الرقمية المشفرة',
-    titleEn: 'Banking Data Protection & Encrypted Digital Archiving Policy',
-    category: 'security',
-    priority: 'confidential',
-    date: '2026-09-28',
-    issuedBy: 'د. شاكر الحسني - المدير العام التنفيذي',
-    targetAudienceAr: 'مدراء الفروع، مسؤولي الائتمان، وموظفي العمليات',
-    targetAudienceEn: 'Branch Managers, Credit Officers & Operations Staff',
-    contentAr: 'يمنع منعاً باتاً تداول مستندات كفالات واقتراض العملاء عبر القنوات غير المعتمدة رسمياً، والتأكيد على حصر حفظ كافة أضابير الموظفين والمقترضين عبر منظومة الأرشفة الرقمية المشفرة لنظام VITAS IRAQ HRMS.',
-    contentEn: 'Strict prohibition of sharing client collateral documents through unapproved channels. All records must be stored in encrypted HRMS vaults.',
-    acknowledgmentRate: 96,
-    status: 'active'
-  }
+const DEPT_COLORS = [
+  'bg-teal-500',
+  'bg-amber-500',
+  'bg-sky-500',
+  'bg-purple-500',
+  'bg-emerald-500',
+  'bg-rose-500',
+  'bg-indigo-500',
+  'bg-cyan-500'
 ];
 
 const ExecutiveContext = createContext<ExecutiveContextType | undefined>(undefined);
+
+const normalizeLeaveStatus = (raw: string): ExecutiveDecision['status'] => {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'approved' || s.includes('موافق') || s.includes('مقبول') || s.includes('معتمد')) return 'approved';
+  if (s === 'rejected' || s.includes('مرفوض')) return 'rejected';
+  if (s === 'revision' || s.includes('مراجعة') || s.includes('استيفاء')) return 'revision';
+  return 'pending';
+};
+
+const isActiveEmployee = (emp: any): boolean => {
+  const st = String(emp?.status || 'active').trim().toLowerCase();
+  return !st.includes('terminat') && !st.includes('resign') && !st.includes('inactive') && !st.includes('مستقيل') && !st.includes('مفصول') && !st.includes('منتهي');
+};
+
+const mapEmployeeToExecUser = (emp: any) => ({
+  id: emp.id || emp.employee_id || 'exec-gm',
+  badgeNo: emp.badge_no || emp.badgeNo || emp.employee_id || 'GM',
+  fullNameAr: emp.full_name_ar || emp.fullNameAr || emp.full_name_en || emp.fullName || 'المدير العام',
+  fullNameEn: emp.full_name_en || emp.fullNameEn || emp.full_name_ar || emp.fullName || 'General Manager',
+  role: emp.position || emp.job_title || 'General Manager',
+  titleAr: emp.position_ar || emp.position || emp.job_title || 'المدير العام',
+  titleEn: emp.position || emp.job_title_en || emp.job_title || 'General Manager',
+  organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
+  organizationEn: 'VITAS Iraq Microfinance',
+  avatar: emp.photo_url || emp.avatar || '',
+  email: emp.email || emp.work_email || '',
+  phone: emp.phone || emp.mobile || ''
+});
 
 export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -575,6 +196,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       return 'dark';
     }
   });
+
   const [language, setLanguage] = useState<'ar' | 'en'>(() => {
     try {
       return (localStorage.getItem('vitas_language') as 'ar' | 'en') || 'ar';
@@ -629,32 +251,330 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   React.useLayoutEffect(() => {
     applyLanguageToDOM(language);
   }, [language]);
-  
+
   const [executiveUser, setExecutiveUser] = useState<any>(() => {
+    try {
+      const saved = localStorage.getItem('vitas_exec_user');
+      if (saved) return JSON.parse(saved);
+    } catch {}
     return {
-      id: 'exec-gm-001',
-      badgeNo: 'VTS-GM-01',
-      fullNameAr: 'د. شاكر الحسني',
-      fullNameEn: 'Dr. Shaker Al-Hasani',
-      role: 'General Manager & CEO',
-      titleAr: 'المدير العام والرئيس التنفيذي',
-      titleEn: 'Managing Director & CEO',
+      id: 'exec-gm',
+      badgeNo: 'GM',
+      fullNameAr: 'المدير العام',
+      fullNameEn: 'General Manager',
+      role: 'General Manager',
+      titleAr: 'المدير العام',
+      titleEn: 'General Manager',
       organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
       organizationEn: 'VITAS Iraq Microfinance',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop&crop=face',
-      email: 'gm.director@vitasiraq.org',
-      phone: '+964 780 111 0001'
+      avatar: '',
+      email: '',
+      phone: ''
     };
   });
 
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [kpis, setKpis] = useState<StrategicKPIs>(DEFAULT_KPIS);
-  const [decisions, setDecisions] = useState<ExecutiveDecision[]>(INITIAL_DECISIONS);
-  const [branches] = useState<BranchPerformance[]>(INITIAL_BRANCHES);
-  const [decrees, setDecrees] = useState<ExecutiveDecree[]>(INITIAL_DECREES);
+  const [generalManagers, setGeneralManagers] = useState<any[]>([]);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('vitas_exec_auth') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [kpis, setKpis] = useState<StrategicKPIs>(EMPTY_KPIS);
+  const [decisions, setDecisions] = useState<ExecutiveDecision[]>([]);
+  const [branches, setBranches] = useState<BranchPerformance[]>([]);
+  const [decrees, setDecrees] = useState<ExecutiveDecree[]>([]);
+  const [departments, setDepartments] = useState<DepartmentSummary[]>([]);
+  const [executiveTeam, setExecutiveTeam] = useState<LeadershipMember[]>([]);
+  const [workforceStats, setWorkforceStats] = useState<WorkforceStats>({
+    nationalizationPct: 0,
+    femalePct: 0,
+    femaleCount: 0,
+    permanentPct: 0
+  });
   const [emergencyAlert, setEmergencyAlert] = useState<{ active: boolean; title: string; message: string; timestamp?: string } | null>(null);
 
-  // Auto calculate pending count
+  const refreshData = async () => {
+    setIsLoading(true);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+
+      const [empRes, settingsRes, leavesRes, attRes, newsRes] = await Promise.all([
+        fetch('/api/employees').catch(() => null),
+        fetch('/api/settings/app').catch(() => null),
+        fetch('/api/leave-requests').catch(() => null),
+        fetch(`/api/attendance?start_date=${today}&end_date=${today}`).catch(() => null),
+        fetch('/api/news').catch(() => null)
+      ]);
+
+      const rawEmployees: any[] = empRes && empRes.ok ? await empRes.json() : [];
+      const settings: Record<string, any> = settingsRes && settingsRes.ok ? await settingsRes.json() : {};
+      const rawLeaves: any[] = leavesRes && leavesRes.ok ? await leavesRes.json() : [];
+      const rawAttendance: any[] = attRes && attRes.ok ? await attRes.json() : [];
+      const rawNews: any[] = newsRes && newsRes.ok ? await newsRes.json() : [];
+
+      const usdToIqd = Number(settings.usd_to_iqd_rate || 1310);
+
+      const allEmps = Array.isArray(rawEmployees) ? rawEmployees : [];
+      const activeEmps = allEmps.filter(isActiveEmployee);
+      const inactiveCount = Math.max(0, allEmps.length - activeEmps.length);
+      const totalStaff = activeEmps.length;
+
+      // Detect real General Managers from DB
+      const gms = activeEmps.filter((e: any) => {
+        const pos = `${e.position || ''} ${e.job_title || ''} ${e.position_ar || ''}`.toLowerCase();
+        return (
+          pos.includes('general manager') ||
+          pos.includes('co-general manager') ||
+          pos.includes('ceo') ||
+          pos.includes('managing director') ||
+          pos.includes('المدير العام') ||
+          pos.includes('مدير عام')
+        );
+      });
+      setGeneralManagers(gms.map(mapEmployeeToExecUser));
+
+      // Populate executiveUser with real GM if currently using generic placeholder
+      if (gms.length > 0 && (!executiveUser?.id || executiveUser.id === 'exec-gm')) {
+        const primaryGm = mapEmployeeToExecUser(gms[0]);
+        setExecutiveUser(primaryGm);
+        try { localStorage.setItem('vitas_exec_user', JSON.stringify(primaryGm)); } catch {}
+      }
+
+      // Attendance lookup for today
+      const presentIds = new Set<string>();
+      (Array.isArray(rawAttendance) ? rawAttendance : []).forEach((a: any) => {
+        const st = String(a.status || '').toLowerCase();
+        if (a.check_in || a.checkIn || st.includes('present') || st.includes('حاضر') || st.includes('late') || st.includes('متأخر')) {
+          if (a.employee_id) presentIds.add(String(a.employee_id));
+          if (a.badge_no) presentIds.add(String(a.badge_no).toUpperCase());
+        }
+      });
+
+      // Compute monthly payroll + branches + departments + workforce stats
+      let totalPayrollIqd = 0;
+      let femaleCount = 0;
+      let iraqiCount = 0;
+      let permanentCount = 0;
+
+      const branchMap = new Map<string, {
+        name: string;
+        governorate: string;
+        employees: any[];
+        payrollIqd: number;
+        activeToday: number;
+      }>();
+
+      const deptMap = new Map<string, number>();
+
+      activeEmps.forEach((e: any) => {
+        const rawSalary = Number(e.base_salary || e.baseSalary || 0);
+        const salaryIqd = rawSalary > 0 && rawSalary < 20000 ? rawSalary * usdToIqd : rawSalary;
+        const allowancesIqd =
+          Number(e.transportation_allowance || 0) +
+          Number(e.certificate_allowance || 0) +
+          Number(e.risk_allowance || 0) +
+          Number(e.other_allowances || 0);
+        const empTotalIqd = salaryIqd + (allowancesIqd > 0 && allowancesIqd < 10000 ? allowancesIqd * usdToIqd : allowancesIqd);
+        totalPayrollIqd += empTotalIqd;
+
+        const gender = String(e.gender || '').toLowerCase();
+        if (gender === 'female' || gender === 'f' || gender.includes('أنثى') || gender.includes('انثى')) femaleCount++;
+
+        const nat = String(e.nationality || 'Iraqi').toLowerCase();
+        if (!nat || nat.includes('iraq') || nat.includes('عراق')) iraqiCount++;
+
+        const contract = String(e.contract_type || e.employment_type || '').toLowerCase();
+        if (!contract || contract.includes('permanent') || contract.includes('دائم') || contract.includes('full')) permanentCount++;
+
+        const branchName = String(e.branch || e.location || e.work_location || 'HQ - Baghdad').trim();
+        const gov = String(e.governorate || e.city || branchName.split('-')[0] || branchName).trim();
+        if (!branchMap.has(branchName)) {
+          branchMap.set(branchName, { name: branchName, governorate: gov, employees: [], payrollIqd: 0, activeToday: 0 });
+        }
+        const bEntry = branchMap.get(branchName)!;
+        bEntry.employees.push(e);
+        bEntry.payrollIqd += empTotalIqd;
+        const empIdStr = String(e.id || '');
+        const empBadgeStr = String(e.badge_no || '').toUpperCase();
+        if (presentIds.has(empIdStr) || (empBadgeStr && presentIds.has(empBadgeStr))) {
+          bEntry.activeToday++;
+        }
+
+        const deptName = String(e.department || 'General').trim();
+        deptMap.set(deptName, (deptMap.get(deptName) || 0) + 1);
+      });
+
+      // Build live branches array
+      const liveBranches: BranchPerformance[] = Array.from(branchMap.values())
+        .sort((a, b) => b.employees.length - a.employees.length)
+        .map((b, idx) => {
+          const mgr = b.employees.find((e: any) => {
+            const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
+            return p.includes('branch manager') || p.includes('manager') || p.includes('مدير فرع') || p.includes('مدير');
+          }) || b.employees[0];
+          const hc = b.employees.length;
+          const attRate = hc > 0 && presentIds.size > 0 ? Math.round((b.activeToday / hc) * 1000) / 10 : 0;
+          return {
+            id: `br-${idx + 1}`,
+            code: `BR-${String(idx + 1).padStart(2, '0')}`,
+            nameAr: b.name,
+            nameEn: b.name,
+            governorate: b.governorate,
+            managerName: mgr ? (mgr.full_name_ar || mgr.full_name_en || mgr.fullName || '—') : '—',
+            managerPhone: mgr ? (mgr.phone || mgr.mobile || '') : '',
+            headcount: hc,
+            activeToday: b.activeToday,
+            attendanceRate: attRate,
+            monthlyPayrollIqd: Math.round(b.payrollIqd),
+            budgetUtilizationPct: 100,
+            performanceScore: attRate > 0 ? Math.min(100, Math.round(attRate)) : 100,
+            operationalStatus: 'optimal'
+          };
+        });
+      setBranches(liveBranches);
+
+      // Build live departments array
+      const liveDepts: DepartmentSummary[] = Array.from(deptMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, count], idx) => ({
+          nameAr: name,
+          nameEn: name,
+          count,
+          pct: totalStaff > 0 ? Math.round((count / totalStaff) * 1000) / 10 : 0,
+          color: DEPT_COLORS[idx % DEPT_COLORS.length]
+        }));
+      setDepartments(liveDepts);
+
+      // Build live executive/leadership team (HODs, Directors, Department Managers)
+      const leaders: LeadershipMember[] = activeEmps
+        .filter((e: any) => {
+          const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
+          return (
+            p.includes('head of') ||
+            p.includes('director') ||
+            p.includes('chief') ||
+            p.includes('general manager') ||
+            p.includes('مدير ادارة') ||
+            p.includes('مدير إدارة') ||
+            p.includes('رئيس قسم') ||
+            p.includes('المدير العام')
+          );
+        })
+        .slice(0, 12)
+        .map((e: any) => ({
+          id: String(e.id),
+          nameAr: e.full_name_ar || e.full_name_en || '—',
+          nameEn: e.full_name_en || e.full_name_ar || '—',
+          roleAr: e.position_ar || e.position || e.job_title || '—',
+          roleEn: e.position || e.job_title || '—',
+          phone: e.phone || e.mobile || '',
+          email: e.email || e.work_email || '',
+          status: e.status || 'Active'
+        }));
+      setExecutiveTeam(leaders);
+
+      setWorkforceStats({
+        nationalizationPct: totalStaff > 0 ? Math.round((iraqiCount / totalStaff) * 1000) / 10 : 0,
+        femalePct: totalStaff > 0 ? Math.round((femaleCount / totalStaff) * 1000) / 10 : 0,
+        femaleCount,
+        permanentPct: totalStaff > 0 ? Math.round((permanentCount / totalStaff) * 1000) / 10 : 0
+      });
+
+      // Map live leave_requests to ExecutiveDecision
+      const empById = new Map<string, any>();
+      allEmps.forEach((e: any) => {
+        if (e.id) empById.set(String(e.id), e);
+        if (e.badge_no) empById.set(String(e.badge_no).toUpperCase(), e);
+      });
+
+      const liveDecisions: ExecutiveDecision[] = (Array.isArray(rawLeaves) ? rawLeaves : []).map((lr: any) => {
+        const empKey = String(lr.employee_id || lr.employeeId || '');
+        const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
+        const requesterName = emp ? (emp.full_name_ar || emp.full_name_en || empKey) : (empKey || 'موظف');
+        const requesterRole = emp ? (emp.position || emp.job_title || 'موظف') : 'موظف';
+        const dept = emp ? (emp.department || 'عام') : 'عام';
+        const branch = emp ? (emp.branch || emp.location || 'المقر العام') : 'المقر العام';
+        const leaveType = lr.leave_type || lr.leaveType || 'إجازة سنوية';
+        const days = Number(lr.total_days || lr.totalDays || 1);
+        const startDate = String(lr.start_date || lr.startDate || '').slice(0, 10);
+        const endDate = String(lr.end_date || lr.endDate || '').slice(0, 10);
+
+        return {
+          id: String(lr.id),
+          type: 'leave',
+          titleAr: `طلب ${leaveType} - ${requesterName}`,
+          titleEn: `${leaveType} Request - ${emp?.full_name_en || requesterName}`,
+          requesterName,
+          requesterRole,
+          department: dept,
+          branch,
+          date: String(lr.applied_date || lr.appliedDate || startDate).slice(0, 10),
+          priority: days >= 5 ? 'urgent' : 'normal',
+          detailsAr: lr.reason || `طلب إجازة من ${startDate} إلى ${endDate} (${days} أيام).`,
+          detailsEn: lr.reason || `Leave request from ${startDate} to ${endDate} (${days} days).`,
+          amountOrDuration: `${days} أيام (${startDate} → ${endDate})`,
+          status: normalizeLeaveStatus(lr.status),
+          policyCompliance: 'compliant',
+          impactSummaryAr: `القسم: ${dept} • الفرع: ${branch}`,
+          impactSummaryEn: `Dept: ${dept} • Branch: ${branch}`
+        };
+      });
+      setDecisions(liveDecisions);
+
+      // Map live company_news to ExecutiveDecree
+      const liveDecrees: ExecutiveDecree[] = (Array.isArray(rawNews) ? rawNews : []).map((n: any, idx: number) => ({
+        id: String(n.id || `news-${idx}`),
+        number: `تعميم #${n.id || idx + 1}`,
+        year: new Date(n.publish_date || n.created_at || Date.now()).getFullYear(),
+        titleAr: n.title_ar || n.title_en || 'تعميم إداري',
+        titleEn: n.title_en || n.title_ar || 'Administrative Circular',
+        category: (['organizational', 'financial', 'security', 'promotions', 'circular'].includes(n.category) ? n.category : 'circular') as ExecutiveDecree['category'],
+        priority: (n.priority === 'urgent' || n.priority === 'high' ? 'urgent' : n.priority === 'confidential' ? 'confidential' : 'normal'),
+        date: String(n.publish_date || n.created_at || today).slice(0, 10),
+        issuedBy: n.published_by || 'الإدارة العامة',
+        targetAudienceAr: n.target_audience === 'all' || !n.target_audience ? 'كافة الفروع والموظفين' : String(n.target_audience),
+        targetAudienceEn: n.target_audience === 'all' || !n.target_audience ? 'All Branches & Staff' : String(n.target_audience),
+        contentAr: n.content_ar || n.content_en || '',
+        contentEn: n.content_en || n.content_ar || '',
+        acknowledgmentRate: 100,
+        status: n.status === 'archived' ? 'archived' : 'active'
+      }));
+      setDecrees(liveDecrees);
+
+      const totalPresentToday = liveBranches.reduce((sum, b) => sum + b.activeToday, 0);
+      const todayAttendancePct = totalStaff > 0 && presentIds.size > 0
+        ? Math.round((totalPresentToday / totalStaff) * 1000) / 10
+        : 0;
+      const turnoverRatePct = allEmps.length > 0
+        ? Math.round((inactiveCount / allEmps.length) * 1000) / 10
+        : 0;
+
+      setKpis({
+        totalStaff,
+        activeBranches: liveBranches.length,
+        monthlyPayrollTotalIqd: Math.round(totalPayrollIqd),
+        pendingDecisionsCount: liveDecisions.filter(d => d.status === 'pending').length,
+        todayAttendancePct,
+        turnoverRatePct,
+        criticalVacancies: 0,
+        budgetAdherencePct: 100,
+        socialSecurityCompliancePct: 100
+      });
+    } catch (err) {
+      console.error('ExecutiveContext live fetch error:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, []);
+
   useEffect(() => {
     const pendingCount = decisions.filter(d => d.status === 'pending').length;
     setKpis(prev => ({ ...prev, pendingDecisionsCount: pendingCount }));
@@ -672,15 +592,38 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   });
   const t = (ar: string, en: string) => (language === 'ar' ? ar : en);
 
-  const loginAsGeneralManager = () => {
+  const loginAsGeneralManager = (user?: any) => {
+    const chosen = user || generalManagers[0] || executiveUser;
+    if (chosen) {
+      setExecutiveUser(chosen);
+      try { localStorage.setItem('vitas_exec_user', JSON.stringify(chosen)); } catch {}
+    }
     setIsAuthenticated(true);
+    try { localStorage.setItem('vitas_exec_auth', 'true'); } catch {}
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+    try { localStorage.removeItem('vitas_exec_auth'); } catch {}
+  };
+
+  const persistDecisionStatus = async (id: string, dbStatus: string) => {
+    try {
+      await fetch(`/api/leave-requests/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: dbStatus,
+          approvedBy: executiveUser?.fullNameAr || executiveUser?.fullNameEn || 'المدير العام'
+        })
+      });
+    } catch (err) {
+      console.error('Failed to persist executive decision:', err);
+    }
   };
 
   const approveDecision = (id: string, note?: string) => {
+    persistDecisionStatus(id, 'موافق عليه');
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
@@ -695,6 +638,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   };
 
   const rejectDecision = (id: string, reason: string) => {
+    persistDecisionStatus(id, 'مرفوض');
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
@@ -709,6 +653,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   };
 
   const requestRevision = (id: string, comment: string) => {
+    persistDecisionStatus(id, 'قيد المراجعة');
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
@@ -722,7 +667,32 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
     }));
   };
 
-  const issueDecree = (decreeData: Omit<ExecutiveDecree, 'id' | 'acknowledgmentRate' | 'status'>) => {
+  const issueDecree = async (decreeData: Omit<ExecutiveDecree, 'id' | 'acknowledgmentRate' | 'status'>) => {
+    try {
+      const res = await fetch('/api/news', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title_ar: decreeData.titleAr,
+          title_en: decreeData.titleEn,
+          content_ar: decreeData.contentAr,
+          content_en: decreeData.contentEn,
+          category: decreeData.category,
+          target_audience: 'all',
+          priority: decreeData.priority,
+          published_by: decreeData.issuedBy,
+          publish_date: decreeData.date,
+          status: 'published'
+        })
+      });
+      if (res.ok) {
+        await refreshData();
+        return;
+      }
+    } catch (err) {
+      console.error('Failed to persist decree to /api/news:', err);
+    }
+
     const newDecree: ExecutiveDecree = {
       ...decreeData,
       id: `dcr-${Date.now()}`,
@@ -750,6 +720,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       value={{
         executiveUser,
         setExecutiveUser,
+        generalManagers,
         isAuthenticated,
         loginAsGeneralManager,
         logout,
@@ -758,10 +729,15 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         language,
         toggleLanguage,
         t,
+        isLoading,
+        refreshData,
         kpis,
         decisions,
         branches,
         decrees,
+        departments,
+        executiveTeam,
+        workforceStats,
         approveDecision,
         rejectDecision,
         requestRevision,
