@@ -122,9 +122,17 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
         isDark ? 'border-slate-800/60' : 'border-slate-200'
       }`}>
         <div className="flex items-center gap-2">
-          <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs">
-            {executiveUser.fullNameAr?.charAt(0) || 'م'}
-          </div>
+          {executiveUser?.avatar ? (
+            <img
+              src={executiveUser.avatar}
+              alt={executiveUser.fullNameEn || 'GM'}
+              className="w-6 h-6 rounded-full object-cover border border-amber-500/50 shadow-2xs shrink-0"
+            />
+          ) : (
+            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs shrink-0">
+              {executiveUser.fullNameAr?.charAt(0) || 'م'}
+            </div>
+          )}
           <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
             {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}
           </span>

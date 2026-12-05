@@ -175,6 +175,7 @@ const isActiveEmployee = (emp: any): boolean => {
 
 const mapEmployeeToExecUser = (emp: any) => ({
   id: emp.id || emp.employee_id || 'exec-gm',
+  employeeId: emp.employee_id || emp.employeeId || emp.id || '',
   badgeNo: emp.badge_no || emp.badgeNo || emp.employee_id || 'GM',
   fullNameAr: emp.full_name_ar || emp.fullNameAr || emp.full_name_en || emp.fullName || 'المدير العام',
   fullNameEn: emp.full_name_en || emp.fullNameEn || emp.full_name_ar || emp.fullName || 'General Manager',
@@ -183,7 +184,8 @@ const mapEmployeeToExecUser = (emp: any) => ({
   titleEn: emp.position || emp.job_title_en || emp.job_title || 'General Manager',
   organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
   organizationEn: 'VITAS Iraq Microfinance',
-  avatar: emp.photo_url || emp.avatar || '',
+  avatar: emp.photoUrl || emp.photo_url || emp.avatar || emp.photo || '',
+  photoUrl: emp.photoUrl || emp.photo_url || emp.avatar || emp.photo || '',
   email: emp.email || emp.work_email || '',
   phone: emp.phone || emp.mobile || ''
 });
@@ -337,11 +339,13 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       });
       setGeneralManagers(gms.map(mapEmployeeToExecUser));
 
-      // Populate executiveUser with real GM if currently using generic placeholder
-      if (gms.length > 0 && (!executiveUser?.id || executiveUser.id === 'exec-gm')) {
-        const primaryGm = mapEmployeeToExecUser(gms[0]);
-        setExecutiveUser(primaryGm);
-        try { localStorage.setItem('vitas_exec_user', JSON.stringify(primaryGm)); } catch {}
+      // Populate/refresh executiveUser with real GM record from DB (including latest photo)
+      if (gms.length > 0) {
+        const currentBadge = String(executiveUser?.badgeNo || '').toUpperCase();
+        const matched = gms.find((g: any) => String(g.badge_no || g.badgeNo || '').toUpperCase() === currentBadge) || gms[0];
+        const freshGm = mapEmployeeToExecUser(matched);
+        setExecutiveUser(freshGm);
+        try { localStorage.setItem('vitas_exec_user', JSON.stringify(freshGm)); } catch {}
       }
 
       // Attendance lookup for today
@@ -371,7 +375,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       const deptMap = new Map<string, number>();
 
       activeEmps.forEach((e: any) => {
-        const rawSalary = Number(e.base_salary || e.baseSalary || 0);
+        const rawSalary = Number(e.basic_salary || e.base_salary || e.baseSalary || 0);
         const salaryIqd = rawSalary > 0 && rawSalary < 20000 ? rawSalary * usdToIqd : rawSalary;
         const allowancesIqd =
           Number(e.transportation_allowance || 0) +

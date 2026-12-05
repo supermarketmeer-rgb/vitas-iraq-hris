@@ -3438,13 +3438,13 @@ html:not(.dark) .executive-app-root button[class*="bg-amber-500/10"] * {
   -webkit-text-fill-color: #92400e !important;
 }
 
-/* Soft teal buttons in Light Mode (e.g. Branch Matrix quick action) */
-html.light .executive-app-root button[class*="bg-teal-500/10"],
-html.light .executive-app-root button[class*="bg-teal-500/10"] *,
-html:not(.dark) .executive-app-root button[class*="bg-teal-500/10"],
-html:not(.dark) .executive-app-root button[class*="bg-teal-500/10"] * {
-  color: #0f766e !important;
-  -webkit-text-fill-color: #0f766e !important;
+/* Solid teal quick action button in Light Mode -> pure white text & icon */
+html.light .executive-app-root button.exec-teal-action-btn,
+html.light .executive-app-root button.exec-teal-action-btn *,
+html:not(.dark) .executive-app-root button.exec-teal-action-btn,
+html:not(.dark) .executive-app-root button.exec-teal-action-btn * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
 
 /* Pale text utility classes on light cards inside Executive App */
@@ -3467,19 +3467,28 @@ html:not(.dark) .executive-app-root .text-emerald-400 {
   color: #047857 !important;
 }
 
-/* Keep white text inside dark gradient hero banner in Dashboard */
-html.light .executive-app-root .bg-gradient-to-br.from-slate-900 *,
-html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 * {
-  color: #ffffff;
+/* Keep crisp white text inside dark gradient hero banner in Dashboard (Image 1) */
+html.light .executive-app-root .exec-hero-card h2,
+html.light .executive-app-root .exec-hero-card p,
+html.light .executive-app-root .exec-hero-card .text-slate-300,
+html.light .executive-app-root .exec-hero-card .text-slate-400,
+html:not(.dark) .executive-app-root .exec-hero-card h2,
+html:not(.dark) .executive-app-root .exec-hero-card p,
+html:not(.dark) .executive-app-root .exec-hero-card .text-slate-300,
+html:not(.dark) .executive-app-root .exec-hero-card .text-slate-400 {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
-html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-300,
-html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-400,
-html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-300,
-html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-amber-400 {
+html.light .executive-app-root .exec-hero-card .text-amber-300,
+html.light .executive-app-root .exec-hero-card .text-amber-400,
+html:not(.dark) .executive-app-root .exec-hero-card .text-amber-300,
+html:not(.dark) .executive-app-root .exec-hero-card .text-amber-400 {
   color: #fcd34d !important;
+  -webkit-text-fill-color: #fcd34d !important;
 }
-html.light .executive-app-root .bg-gradient-to-br.from-slate-900 .text-teal-400,
-html:not(.dark) .executive-app-root .bg-gradient-to-br.from-slate-900 .text-teal-400 {
+html.light .executive-app-root .exec-hero-card .text-teal-400,
+html:not(.dark) .executive-app-root .exec-hero-card .text-teal-400 {
   color: #2dd4bf !important;
+  -webkit-text-fill-color: #2dd4bf !important;
 }
 

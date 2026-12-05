@@ -48,7 +48,7 @@ export const ExecutiveDashboard: React.FC = () => {
   return (
     <div className="p-3.5 space-y-4 pb-20 animate-in fade-in duration-300">
       {/* 1. Welcome & Executive Greeting Card */}
-      <div className={`p-4 rounded-2xl border relative overflow-hidden shadow-sm ${
+      <div className={`exec-hero-card p-4 rounded-2xl border relative overflow-hidden shadow-sm ${
         isDark 
           ? 'bg-gradient-to-br from-[#0c1322] via-[#090e1a] to-[#0d1627] border-amber-500/20 text-white' 
           : 'bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 border-slate-700 text-white'
@@ -323,9 +323,13 @@ export const ExecutiveDashboard: React.FC = () => {
 
           <button
             onClick={() => navigate('/executive-app/branches')}
-            className="p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-300 hover:bg-teal-500/20 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
+            className={`exec-teal-action-btn p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              isDark
+                ? 'bg-teal-500/10 border-teal-500/20 text-teal-300 hover:bg-teal-500/20'
+                : 'bg-teal-600 border-teal-700 text-white hover:bg-teal-700 shadow-xs'
+            }`}
           >
-            <Building2 className="w-4 h-4 text-teal-400 shrink-0" />
+            <Building2 className={`w-4 h-4 shrink-0 ${isDark ? 'text-teal-400' : 'text-white'}`} />
             <span className="truncate">{t('خريطة أداء الفروع', 'Branch Matrix')}</span>
           </button>
         </div>

@@ -172,24 +172,26 @@ export const ExecutiveBranches: React.FC = () => {
               )}
 
               {/* Metrics Grid */}
-              <div className="grid grid-cols-3 gap-2 mt-2.5 p-2 rounded-xl bg-slate-800/40 text-center text-xs">
+              <div className={`grid grid-cols-3 gap-2 mt-2.5 p-2.5 rounded-xl text-center text-xs border ${
+                isDark ? 'bg-slate-800/40 border-slate-700/50' : 'bg-slate-100 border-slate-200'
+              }`}>
                 <div>
-                  <div className="text-[10px] text-slate-400">{t('الكادر', 'Staff')}</div>
-                  <div className="font-bold text-slate-200 dark:text-slate-200 light:text-slate-800" style={{ color: isDark ? '#e2e8f0' : '#1e293b' }}>
+                  <div className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>{t('الكادر', 'Staff')}</div>
+                  <div className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
                     {branch.headcount}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-[10px] text-slate-400">{t('الحضور اليوم', 'Attendance')}</div>
-                  <div className="font-bold text-emerald-400">
+                  <div className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>{t('الحضور اليوم', 'Attendance')}</div>
+                  <div className={`font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                     {branch.attendanceRate}%
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-[10px] text-slate-400">{t('الرواتب / شهر', 'Payroll')}</div>
-                  <div className="font-bold text-amber-400 font-mono text-[11px]">
+                  <div className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>{t('الرواتب / شهر', 'Payroll')}</div>
+                  <div className={`font-bold font-mono text-[11px] ${isDark ? 'text-amber-400' : 'text-amber-800'}`}>
                     {(branch.monthlyPayrollIqd / 1000000).toFixed(1)}M
                   </div>
                 </div>

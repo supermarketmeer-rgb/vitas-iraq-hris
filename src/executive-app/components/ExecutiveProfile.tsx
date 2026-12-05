@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExecutiveContext } from '../context/ExecutiveContext';
 import { 
@@ -15,7 +15,10 @@ import {
   Laptop, 
   Smartphone, 
   CheckCircle2,
-  FileCheck
+  FileCheck,
+  Camera,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import vitasLogo from '../../../assets/VitasLogo.jpeg';
 
@@ -23,6 +26,7 @@ export const ExecutiveProfile: React.FC = () => {
   const navigate = useNavigate();
   const { 
     executiveUser, 
+    setExecutiveUser,
     theme, 
     toggleTheme, 
     language, 
@@ -40,6 +44,89 @@ export const ExecutiveProfile: React.FC = () => {
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
   const [alertTitle, setAlertTitle] = useState('حالة طوارئ تشغيلية / تنبيه أمني عاجل');
   const [alertMessage, setAlertMessage] = useState('بناءً على توجيهات المدير العام، يرجى الالتزام بالبروتوكول الأمني في كافة الفروع وتعليق المعاملات الميدانية مؤقتاً.');
+
+  // Self-service GM photo upload (same secure flow as EmployeeProfile)
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoLoadError, setPhotoLoadError] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const gmPhoto = executiveUser?.avatar || executiveUser?.photoUrl || executiveUser?.photo_url || executiveUser?.photo || null;
+
+  const reencodeImageToJpeg = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error(t('فشل قراءة ملف الصورة', 'Failed to read image file')));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error(t('ملف الصورة غير صالح أو تالف', 'Invalid or corrupted image file')));
+        img.onload = () => {
+          const maxDim = 600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
+            else { width = Math.round((width * maxDim) / height); height = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return reject(new Error('Canvas error'));
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoStatus(null);
+
+    const allowed = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+    if (!allowed.has((file.type || '').toLowerCase())) {
+      setPhotoStatus({ type: 'error', text: t('يُسمح فقط بصور JPG أو PNG أو WEBP.', 'Only JPG, PNG, or WEBP images are allowed.') });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoStatus({ type: 'error', text: t('يجب أن يكون حجم الصورة أقل من 5 ميجابايت.', 'Image must be smaller than 5MB.') });
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const cleanDataUrl = await reencodeImageToJpeg(file);
+      const res = await fetch('/api/employee/self-photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: executiveUser?.id,
+          employeeId: executiveUser?.employeeId || executiveUser?.id,
+          badgeNo: executiveUser?.badgeNo,
+          photoDataUrl: cleanDataUrl
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || t('فشل تحديث الصورة الشخصية', 'Failed to upload photo'));
+      }
+      const finalPhoto = data.photoUrl || cleanDataUrl;
+      const updated = { ...executiveUser, avatar: finalPhoto, photoUrl: finalPhoto, photo_url: finalPhoto };
+      setExecutiveUser(updated);
+      setPhotoLoadError(false);
+      try { localStorage.setItem('vitas_exec_user', JSON.stringify(updated)); } catch {}
+      setPhotoStatus({ type: 'success', text: t('تم تحديث الصورة الشخصية بنجاح!', 'Profile photo updated successfully!') });
+      setTimeout(() => setPhotoStatus(null), 3500);
+    } catch (err: any) {
+      setPhotoStatus({ type: 'error', text: err?.message || t('تعذر تحديث الصورة الشخصية', 'Could not update profile photo') });
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
   const handleBroadcastAlert = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,10 +153,46 @@ export const ExecutiveProfile: React.FC = () => {
           : 'bg-white border-slate-200 text-slate-900 shadow-md'
       }`}>
         <div className="flex items-center gap-3.5">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-teal-400 p-0.5 shadow-md shrink-0">
-            <div className="w-full h-full rounded-2xl bg-slate-950 flex items-center justify-center text-white font-bold text-lg">
-              {executiveUser.fullNameAr?.charAt(0) || 'ش'}
+          <div className="relative shrink-0">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handlePhotoSelect}
+            />
+            <div
+              onClick={() => !isUploadingPhoto && fileInputRef.current?.click()}
+              title={t('تغيير الصورة الشخصية', 'Change profile photo')}
+              className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-teal-400 p-0.5 shadow-md cursor-pointer overflow-hidden"
+            >
+              {gmPhoto && !photoLoadError ? (
+                <img
+                  key={gmPhoto}
+                  src={gmPhoto}
+                  alt={isAr ? executiveUser.fullNameAr : executiveUser.fullNameEn}
+                  onError={() => setPhotoLoadError(true)}
+                  className="w-full h-full rounded-[14px] object-cover bg-white"
+                />
+              ) : (
+                <div className={`w-full h-full rounded-[14px] flex items-center justify-center font-bold text-xl ${
+                  isDark ? 'bg-slate-950 text-white' : 'bg-slate-800 text-white'
+                }`}>
+                  {executiveUser.fullNameAr?.charAt(0) || 'م'}
+                </div>
+              )}
             </div>
+            <button
+              type="button"
+              disabled={isUploadingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+              title={t('تحديث الصورة الشخصية', 'Update Profile Photo')}
+              className={`absolute -bottom-1.5 -end-1.5 w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 transition-all active:scale-95 cursor-pointer bg-teal-600 hover:bg-teal-700 text-white ${
+                isDark ? 'border-[#0c1322]' : 'border-white'
+              }`}
+            >
+              {isUploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+            </button>
           </div>
 
           <div className="min-w-0">
@@ -90,6 +213,17 @@ export const ExecutiveProfile: React.FC = () => {
             </p>
           </div>
         </div>
+
+        {photoStatus && (
+          <div className={`mt-3 p-2 rounded-xl text-[11px] font-bold flex items-center gap-1.5 border ${
+            photoStatus.type === 'success'
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+              : 'bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400'
+          }`}>
+            {photoStatus.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+            <span>{photoStatus.text}</span>
+          </div>
+        )}
 
         {/* Credentials Details Strip */}
         <div className="mt-4 pt-3 border-t border-slate-800 space-y-1.5 text-xs text-slate-300">
