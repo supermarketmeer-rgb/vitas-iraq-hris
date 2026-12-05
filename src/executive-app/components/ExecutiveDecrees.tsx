@@ -206,7 +206,7 @@ export const ExecutiveDecrees: React.FC = () => {
 
             <form onSubmit={handleCreateDecree} className="space-y-3 text-xs">
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                   {t('عنوان الأمر الإداري بالعربية *', 'Decree Title (Arabic) *')}
                 </label>
                 <input
@@ -215,19 +215,23 @@ export const ExecutiveDecrees: React.FC = () => {
                   placeholder="مثال: تشكيل لجنة تدقيق المحافظ الائتمانية"
                   value={newTitleAr}
                   onChange={e => setNewTitleAr(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-amber-500"
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                  }`}
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                     {t('التصنيف المؤسسي', 'Category')}
                   </label>
                   <select
                     value={newCategory}
                     onChange={e => setNewCategory(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-amber-500"
+                    className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
+                      isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
                   >
                     <option value="organizational">{t('تنظيمي وهيكلي', 'Organizational')}</option>
                     <option value="financial">{t('مالي ورواتب', 'Financial & Payroll')}</option>
@@ -238,13 +242,15 @@ export const ExecutiveDecrees: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                     {t('مستوى الأولوية', 'Priority')}
                   </label>
                   <select
                     value={newPriority}
                     onChange={e => setNewPriority(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-amber-500"
+                    className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
+                      isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
                   >
                     <option value="urgent">{t('عاجل وفوري', 'Urgent')}</option>
                     <option value="normal">{t('اعتيادي', 'Normal')}</option>
@@ -254,19 +260,21 @@ export const ExecutiveDecrees: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                   {t('الجهة الموجه إليها التعميم', 'Target Audience')}
                 </label>
                 <input
                   type="text"
                   value={newTargetAr}
                   onChange={e => setNewTargetAr(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-amber-500"
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                   {t('نص القرار / الأمر الإداري *', 'Decree Text & Directives *')}
                 </label>
                 <textarea
@@ -275,7 +283,9 @@ export const ExecutiveDecrees: React.FC = () => {
                   placeholder="بناءً على مقتضيات المصلحة العامة والصلاحيات المخولة لسيادتكم، تقرر ما يلي..."
                   value={newContentAr}
                   onChange={e => setNewContentAr(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-amber-500 resize-none"
+                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-amber-500 resize-none ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
+                  }`}
                 />
               </div>
 

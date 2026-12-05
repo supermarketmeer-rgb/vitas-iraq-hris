@@ -323,7 +323,7 @@ export const ExecutiveProfile: React.FC = () => {
 
             <form onSubmit={handleBroadcastAlert} className="space-y-3 text-xs">
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                   {t('عنوان التنبيه الأمني:', 'Alert Title:')}
                 </label>
                 <input
@@ -331,12 +331,14 @@ export const ExecutiveProfile: React.FC = () => {
                   required
                   value={alertTitle}
                   onChange={e => setAlertTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-rose-500"
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-rose-500 ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
                   {t('نص التعليمات الأمنية والتشغيلية:', 'Operational Instructions:')}
                 </label>
                 <textarea
@@ -344,7 +346,9 @@ export const ExecutiveProfile: React.FC = () => {
                   required
                   value={alertMessage}
                   onChange={e => setAlertMessage(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-rose-500 resize-none"
+                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-rose-500 resize-none ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  }`}
                 />
               </div>
 

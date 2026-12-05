@@ -3492,3 +3492,17 @@ html:not(.dark) .executive-app-root .exec-hero-card .text-teal-400 {
   -webkit-text-fill-color: #2dd4bf !important;
 }
 
+/* Guarantee crisp dark text on all form fields (input/select/textarea/option) in Executive App Light Mode */
+html.light .executive-app-root input,
+html.light .executive-app-root select,
+html.light .executive-app-root textarea,
+html.light .executive-app-root option,
+html:not(.dark) .executive-app-root input,
+html:not(.dark) .executive-app-root select,
+html:not(.dark) .executive-app-root textarea,
+html:not(.dark) .executive-app-root option {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  background-color: #ffffff !important;
+}
+
