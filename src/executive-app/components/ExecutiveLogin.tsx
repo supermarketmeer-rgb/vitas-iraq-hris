@@ -121,10 +121,10 @@ export const ExecutiveLogin: React.FC = () => {
         )}
 
         {/* Traditional Credentials Form */}
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="text-[11px] font-bold text-slate-300 block mb-1">
-              {t('البريد التنفيذي أو المعرف القيادي', 'Executive Email / Badge ID')}
+            <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
+              {t('البريد التنفيذي أو رقم البادج', 'Executive Email / Badge ID')}
             </label>
             <div className="relative">
               <User className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -132,14 +132,19 @@ export const ExecutiveLogin: React.FC = () => {
                 type="text"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-amber-500 text-xs"
+                placeholder={t('مثال: V25 أو البريد الرسمي', 'e.g. V25 or official email')}
+                className={`w-full ps-9 pe-3 py-2.5 rounded-xl border outline-none text-xs font-semibold ${
+                  isDark
+                    ? 'bg-slate-900 border-slate-700 text-white focus:border-amber-500'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600'
+                }`}
               />
             </div>
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-slate-300 block mb-1">
-              {t('كلمة المرور المشفرة', 'Password')}
+            <label className={`text-[11px] font-bold block mb-1 ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
+              {t('كلمة المرور', 'Password')}
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -147,7 +152,12 @@ export const ExecutiveLogin: React.FC = () => {
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-amber-500 text-xs"
+                placeholder="••••••••"
+                className={`w-full ps-9 pe-3 py-2.5 rounded-xl border outline-none text-xs font-semibold ${
+                  isDark
+                    ? 'bg-slate-900 border-slate-700 text-white focus:border-amber-500'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-teal-600'
+                }`}
               />
             </div>
           </div>
@@ -155,9 +165,10 @@ export const ExecutiveLogin: React.FC = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white font-bold text-xs shadow-lg shadow-teal-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            <span>{isLoading ? t('جاري التحقق والتشفير...', 'Authenticating...') : t('تسجيل الدخول الرسمي', 'Official Sign In')}</span>
+            <ShieldCheck className="w-4 h-4" />
+            <span>{isLoading ? t('جاري التحقق...', 'Authenticating...') : t('تسجيل الدخول', 'Sign In')}</span>
           </button>
         </form>
       </div>
