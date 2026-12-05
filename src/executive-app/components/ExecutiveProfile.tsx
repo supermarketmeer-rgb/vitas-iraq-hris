@@ -308,45 +308,6 @@ export const ExecutiveProfile: React.FC = () => {
         )}
       </div>
 
-      {/* System Switcher Hub */}
-      <div className={`p-4 rounded-2xl border space-y-2.5 ${
-        isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
-      }`}>
-        <h3 className="text-xs font-bold text-white dark:text-white light:text-slate-900" style={{ color: isDark ? '#ffffff' : '#0f172a' }}>
-          {t('الانتقال لمنظومات النظام الأخرى', 'Cross-System Navigation')}
-        </h3>
-
-        <div className="space-y-2">
-          {/* Switch to Desktop HRMS */}
-          <button
-            onClick={() => {
-              window.location.href = '/';
-            }}
-            className="w-full p-2.5 rounded-xl border border-slate-700 hover:border-amber-500/40 text-slate-200 hover:text-white text-xs font-bold flex items-center justify-between transition-all cursor-pointer bg-slate-800/40"
-          >
-            <div className="flex items-center gap-2">
-              <Laptop className="w-4 h-4 text-amber-400" />
-              <span>{t('بوابة الموارد البشرية لسطح المكتب (HRMS Portal)', 'Desktop HRMS Portal')}</span>
-            </div>
-            <span className="text-[10px] text-slate-400">←</span>
-          </button>
-
-          {/* Switch to Employee Mobile App */}
-          <button
-            onClick={() => {
-              navigate('/employee-app');
-            }}
-            className="w-full p-2.5 rounded-xl border border-slate-700 hover:border-teal-500/40 text-slate-200 hover:text-white text-xs font-bold flex items-center justify-between transition-all cursor-pointer bg-slate-800/40"
-          >
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-teal-400" />
-              <span>{t('تطبيق الموظفين (Employee Mobile App)', 'Employee Mobile App')}</span>
-            </div>
-            <span className="text-[10px] text-slate-400">←</span>
-          </button>
-        </div>
-      </div>
-
       {/* Logout Action */}
       <button
         onClick={logout}

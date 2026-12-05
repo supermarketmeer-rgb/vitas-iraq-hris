@@ -6,7 +6,8 @@ import {
   Sun, 
   Moon, 
   Bell, 
-  AlertTriangle 
+  AlertTriangle,
+  LogOut
 } from 'lucide-react';
 import vitasLogo from '../../../assets/VitasLogo.jpeg';
 
@@ -23,7 +24,8 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
     language, 
     toggleLanguage, 
     t, 
-    emergencyAlert 
+    emergencyAlert,
+    logout
   } = useExecutiveContext();
 
   const isDark = theme === 'dark';
@@ -106,13 +108,28 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}
-            className={`p-1.5 rounded-lg border transition-all ${
+            className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
               isDark 
                 ? 'bg-slate-800/80 border-slate-700 text-amber-400 hover:bg-slate-700' 
                 : 'bg-slate-100 border-slate-200 text-amber-600 hover:bg-slate-200'
             }`}
+            title={isDark ? t('الوضع النهاري', 'Light Mode') : t('الوضع الليلي', 'Dark Mode')}
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          {/* Logout Icon Button */}
+          <button
+            onClick={logout}
+            className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+              isDark
+                ? 'bg-rose-500/15 border-rose-500/30 text-rose-400 hover:bg-rose-500/25'
+                : 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100'
+            }`}
+            title={t('تسجيل الخروج من التطبيق', 'Sign Out')}
+            aria-label={t('تسجيل الخروج من التطبيق', 'Sign Out')}
+          >
+            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>
