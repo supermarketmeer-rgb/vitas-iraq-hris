@@ -42,8 +42,8 @@ export const ExecutiveProfile: React.FC = () => {
   const isAr = language === 'ar';
 
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
-  const [alertTitle, setAlertTitle] = useState('حالة طوارئ تشغيلية / تنبيه أمني عاجل');
-  const [alertMessage, setAlertMessage] = useState('بناءً على توجيهات المدير العام، يرجى الالتزام بالبروتوكول الأمني في كافة الفروع وتعليق المعاملات الميدانية مؤقتاً.');
+  const [alertTitle, setAlertTitle] = useState('');
+  const [alertMessage, setAlertMessage] = useState('');
 
   // Self-service GM photo upload (same secure flow as EmployeeProfile)
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -329,10 +329,11 @@ export const ExecutiveProfile: React.FC = () => {
                 <input
                   type="text"
                   required
+                  placeholder={t('حالة طوارئ تشغيلية / تنبيه أمني عاجل', 'Operational emergency / urgent security alert')}
                   value={alertTitle}
                   onChange={e => setAlertTitle(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-rose-500 ${
-                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-rose-500 focus:placeholder-transparent ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
                   }`}
                 />
               </div>
@@ -344,10 +345,11 @@ export const ExecutiveProfile: React.FC = () => {
                 <textarea
                   rows={3}
                   required
+                  placeholder={t('بناءً على توجيهات المدير العام، يرجى الالتزام بالبروتوكول الأمني في كافة الفروع وتعليق المعاملات الميدانية مؤقتاً.', 'Enter emergency instructions for all branches...')}
                   value={alertMessage}
                   onChange={e => setAlertMessage(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-rose-500 resize-none ${
-                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-rose-500 focus:placeholder-transparent resize-none ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
                   }`}
                 />
               </div>

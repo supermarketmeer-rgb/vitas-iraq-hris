@@ -28,7 +28,7 @@ export const ExecutiveDecrees: React.FC = () => {
   const [newTitleEn, setNewTitleEn] = useState('');
   const [newCategory, setNewCategory] = useState<ExecutiveDecree['category']>('organizational');
   const [newPriority, setNewPriority] = useState<ExecutiveDecree['priority']>('urgent');
-  const [newTargetAr, setNewTargetAr] = useState('كافة الفروع والإدارات والأقسام في عموم العراق');
+  const [newTargetAr, setNewTargetAr] = useState('');
   const [newContentAr, setNewContentAr] = useState('');
 
   const filteredDecrees = decrees.filter(d => {
@@ -55,7 +55,7 @@ export const ExecutiveDecrees: React.FC = () => {
       priority: newPriority,
       date: new Date().toISOString().split('T')[0],
       issuedBy: `${executiveUser?.fullNameAr || 'المدير العام'} - ${executiveUser?.titleAr || 'الإدارة العامة'}`,
-      targetAudienceAr: newTargetAr,
+      targetAudienceAr: newTargetAr.trim() || 'كافة الفروع والإدارات والأقسام في عموم العراق',
       targetAudienceEn: 'All Operational Branches & Departments',
       contentAr: newContentAr.trim(),
       contentEn: newContentAr.trim()
@@ -212,10 +212,10 @@ export const ExecutiveDecrees: React.FC = () => {
                 <input
                   type="text"
                   required
-                  placeholder="مثال: تشكيل لجنة تدقيق المحافظ الائتمانية"
+                  placeholder={t('مثال: تشكيل لجنة تدقيق المحافظ الائتمانية', 'e.g. Credit Portfolio Audit Committee')}
                   value={newTitleAr}
                   onChange={e => setNewTitleAr(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 focus:placeholder-transparent ${
                     isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
                   }`}
                 />
@@ -265,10 +265,11 @@ export const ExecutiveDecrees: React.FC = () => {
                 </label>
                 <input
                   type="text"
+                  placeholder={t('كافة الفروع والإدارات والأقسام في عموم العراق', 'All Operational Branches & Departments')}
                   value={newTargetAr}
                   onChange={e => setNewTargetAr(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 ${
-                    isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                  className={`w-full px-3 py-2 rounded-xl border outline-none focus:border-amber-500 focus:placeholder-transparent ${
+                    isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
                   }`}
                 />
               </div>
@@ -280,10 +281,10 @@ export const ExecutiveDecrees: React.FC = () => {
                 <textarea
                   rows={4}
                   required
-                  placeholder="بناءً على مقتضيات المصلحة العامة والصلاحيات المخولة لسيادتكم، تقرر ما يلي..."
+                  placeholder={t('بناءً على مقتضيات المصلحة العامة والصلاحيات المخولة لسيادتكم، تقرر ما يلي...', 'Write decree text and operational directives...')}
                   value={newContentAr}
                   onChange={e => setNewContentAr(e.target.value)}
-                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-amber-500 resize-none ${
+                  className={`w-full p-2.5 rounded-xl border outline-none focus:border-amber-500 focus:placeholder-transparent resize-none ${
                     isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400'
                   }`}
                 />
