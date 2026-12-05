@@ -113,12 +113,12 @@ export const ExecutiveApprovals: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px]">
         {[
           { id: 'all', label: t('كافة الأنواع', 'All Types') },
-          { id: 'leave', label: t('إجازات المدراء', 'Leaves') },
-          { id: 'hire', label: t('التعيينات الحساسة', 'Hiring') },
+          { id: 'leave', label: t('إجازات الإشراف المباشر', 'Direct Leaves') },
+          { id: 'complaint', label: t('الشكاوى', 'Complaints') },
+          { id: 'suggestion', label: t('المقترحات', 'Suggestions') },
+          { id: 'hire', label: t('التعيينات', 'Hiring') },
           { id: 'bonus', label: t('المكافآت', 'Bonuses') },
-          { id: 'contract', label: t('العقود', 'Contracts') },
-          { id: 'overtime', label: t('العمل الإضافي', 'Overtime') },
-          { id: 'budget', label: t('الموازنات', 'Budgets') }
+          { id: 'contract', label: t('العقود', 'Contracts') }
         ].map(cat => (
           <button
             key={cat.id}
@@ -180,7 +180,9 @@ export const ExecutiveApprovals: React.FC = () => {
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[10px] font-bold">
-                      {decision.type === 'leave' && t('إجازة قيادية', 'Leadership Leave')}
+                      {decision.type === 'leave' && t('إجازة (إشراف مباشر)', 'Direct Leave')}
+                      {decision.type === 'complaint' && t('شكوى موظف', 'Employee Complaint')}
+                      {decision.type === 'suggestion' && t('مقترح موظف', 'Employee Suggestion')}
                       {decision.type === 'hire' && t('تعيين قيادي', 'Key Hire')}
                       {decision.type === 'bonus' && t('مكافأة تميز', 'Bonus')}
                       {decision.type === 'contract' && t('تجديد عقود', 'Contract')}

@@ -2,7 +2,9 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 
 export interface ExecutiveDecision {
   id: string;
-  type: 'leave' | 'hire' | 'bonus' | 'contract' | 'overtime' | 'termination' | 'budget';
+  source?: 'leave' | 'ticket';
+  sourceId?: string;
+  type: 'leave' | 'complaint' | 'suggestion' | 'hire' | 'bonus' | 'contract' | 'overtime' | 'termination' | 'budget';
   titleAr: string;
   titleEn: string;
   requesterName: string;
@@ -168,6 +170,30 @@ const normalizeLeaveStatus = (raw: string): ExecutiveDecision['status'] => {
   return 'pending';
 };
 
+const normalizeTicketStatus = (raw: string): ExecutiveDecision['status'] => {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'resolved' || s === 'closed' || s.includes('مغلق') || s.includes('تم الحل') || s.includes('مكتمل')) return 'approved';
+  if (s === 'rejected' || s.includes('مرفوض')) return 'rejected';
+  if (s === 'in progress' || s.includes('قيد المراجعة') || s.includes('قيد المعالجة')) return 'revision';
+  return 'pending';
+};
+
+const isDirectReportOfGM = (emp: any, gm: any): boolean => {
+  if (!emp || !gm) return false;
+  const sup1 = String(emp.supervisor_name || emp.supervisorName || '').trim().toLowerCase();
+  const sup2 = String(emp.admin_supervisor_name || emp.adminSupervisorName || '').trim().toLowerCase();
+  const gmEn = String(gm.fullNameEn || gm.full_name_en || '').trim().toLowerCase();
+  const gmAr = String(gm.fullNameAr || gm.full_name_ar || '').trim().toLowerCase();
+  const gmBadge = String(gm.badgeNo || gm.badge_no || '').trim().toLowerCase();
+  const matches = (s: string) =>
+    !!s && (
+      (gmEn && (s === gmEn || s.includes(gmEn) || gmEn.includes(s))) ||
+      (gmAr && (s === gmAr || s.includes(gmAr) || gmAr.includes(s))) ||
+      (gmBadge && s === gmBadge)
+    );
+  return matches(sup1) || matches(sup2);
+};
+
 const isActiveEmployee = (emp: any): boolean => {
   const st = String(emp?.status || 'active').trim().toLowerCase();
   return !st.includes('terminat') && !st.includes('resign') && !st.includes('inactive') && !st.includes('مستقيل') && !st.includes('مفصول') && !st.includes('منتهي');
@@ -304,12 +330,13 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
     try {
       const today = new Date().toISOString().split('T')[0];
 
-      const [empRes, settingsRes, leavesRes, attRes, newsRes] = await Promise.all([
+      const [empRes, settingsRes, leavesRes, attRes, newsRes, ticketsRes] = await Promise.all([
         fetch('/api/employees').catch(() => null),
         fetch('/api/settings/app').catch(() => null),
         fetch('/api/leave-requests').catch(() => null),
         fetch(`/api/attendance?start_date=${today}&end_date=${today}`).catch(() => null),
-        fetch('/api/news').catch(() => null)
+        fetch('/api/news').catch(() => null),
+        fetch('/api/support-tickets').catch(() => null)
       ]);
 
       const rawEmployees: any[] = empRes && empRes.ok ? await empRes.json() : [];
@@ -317,6 +344,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       const rawLeaves: any[] = leavesRes && leavesRes.ok ? await leavesRes.json() : [];
       const rawAttendance: any[] = attRes && attRes.ok ? await attRes.json() : [];
       const rawNews: any[] = newsRes && newsRes.ok ? await newsRes.json() : [];
+      const rawTickets: any[] = ticketsRes && ticketsRes.ok ? await ticketsRes.json() : [];
 
       const usdToIqd = Number(settings.usd_to_iqd_rate || 1310);
 
@@ -340,10 +368,12 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       setGeneralManagers(gms.map(mapEmployeeToExecUser));
 
       // Populate/refresh executiveUser with real GM record from DB (including latest photo)
+      let activeGmUser = executiveUser;
       if (gms.length > 0) {
         const currentBadge = String(executiveUser?.badgeNo || '').toUpperCase();
         const matched = gms.find((g: any) => String(g.badge_no || g.badgeNo || '').toUpperCase() === currentBadge) || gms[0];
         const freshGm = mapEmployeeToExecUser(matched);
+        activeGmUser = freshGm;
         setExecutiveUser(freshGm);
         try { localStorage.setItem('vitas_exec_user', JSON.stringify(freshGm)); } catch {}
       }
@@ -453,22 +483,25 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         }));
       setDepartments(liveDepts);
 
-      // Build live executive/leadership team (HODs, Directors, Department Managers)
-      const leaders: LeadershipMember[] = activeEmps
-        .filter((e: any) => {
-          const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
-          return (
-            p.includes('head of') ||
-            p.includes('director') ||
-            p.includes('chief') ||
-            p.includes('general manager') ||
-            p.includes('مدير ادارة') ||
-            p.includes('مدير إدارة') ||
-            p.includes('رئيس قسم') ||
-            p.includes('المدير العام')
-          );
-        })
-        .slice(0, 12)
+      // Build live executive/leadership team: prioritize direct reports of the logged-in GM per Org Chart
+      const directReports = activeEmps.filter((e: any) => isDirectReportOfGM(e, activeGmUser));
+      const leadersPool = directReports.length > 0
+        ? directReports
+        : activeEmps.filter((e: any) => {
+            const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
+            return (
+              p.includes('head of') ||
+              p.includes('director') ||
+              p.includes('chief') ||
+              p.includes('general manager') ||
+              p.includes('مدير ادارة') ||
+              p.includes('مدير إدارة') ||
+              p.includes('رئيس قسم') ||
+              p.includes('المدير العام')
+            );
+          });
+      const leaders: LeadershipMember[] = leadersPool
+        .slice(0, 20)
         .map((e: any) => ({
           id: String(e.id),
           nameAr: e.full_name_ar || e.full_name_en || '—',
@@ -488,45 +521,101 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         permanentPct: totalStaff > 0 ? Math.round((permanentCount / totalStaff) * 1000) / 10 : 0
       });
 
-      // Map live leave_requests to ExecutiveDecision
+      // Map live leave_requests (STRICTLY filtered to direct reports of the logged-in GM per Org Chart)
       const empById = new Map<string, any>();
       allEmps.forEach((e: any) => {
         if (e.id) empById.set(String(e.id), e);
         if (e.badge_no) empById.set(String(e.badge_no).toUpperCase(), e);
       });
 
-      const liveDecisions: ExecutiveDecision[] = (Array.isArray(rawLeaves) ? rawLeaves : []).map((lr: any) => {
-        const empKey = String(lr.employee_id || lr.employeeId || '');
-        const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
-        const requesterName = emp ? (emp.full_name_ar || emp.full_name_en || empKey) : (empKey || 'موظف');
-        const requesterRole = emp ? (emp.position || emp.job_title || 'موظف') : 'موظف';
-        const dept = emp ? (emp.department || 'عام') : 'عام';
-        const branch = emp ? (emp.branch || emp.location || 'المقر العام') : 'المقر العام';
-        const leaveType = lr.leave_type || lr.leaveType || 'إجازة سنوية';
-        const days = Number(lr.total_days || lr.totalDays || 1);
-        const startDate = String(lr.start_date || lr.startDate || '').slice(0, 10);
-        const endDate = String(lr.end_date || lr.endDate || '').slice(0, 10);
+      const directLeaveDecisions: ExecutiveDecision[] = (Array.isArray(rawLeaves) ? rawLeaves : [])
+        .filter((lr: any) => {
+          const empKey = String(lr.employee_id || lr.employeeId || '');
+          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
+          return isDirectReportOfGM(emp, activeGmUser);
+        })
+        .map((lr: any) => {
+          const empKey = String(lr.employee_id || lr.employeeId || '');
+          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
+          const requesterName = emp ? (emp.full_name_ar || emp.full_name_en || empKey) : (empKey || 'موظف');
+          const requesterRole = emp ? (emp.position || emp.job_title || 'موظف') : 'موظف';
+          const dept = emp ? (emp.department || 'عام') : 'عام';
+          const branch = emp ? (emp.branch || emp.location || 'المقر العام') : 'المقر العام';
+          const leaveType = lr.leave_type || lr.leaveType || 'إجازة سنوية';
+          const days = Number(lr.total_days || lr.totalDays || 1);
+          const startDate = String(lr.start_date || lr.startDate || '').slice(0, 10);
+          const endDate = String(lr.end_date || lr.endDate || '').slice(0, 10);
 
-        return {
-          id: String(lr.id),
-          type: 'leave',
-          titleAr: `طلب ${leaveType} - ${requesterName}`,
-          titleEn: `${leaveType} Request - ${emp?.full_name_en || requesterName}`,
-          requesterName,
-          requesterRole,
-          department: dept,
-          branch,
-          date: String(lr.applied_date || lr.appliedDate || startDate).slice(0, 10),
-          priority: days >= 5 ? 'urgent' : 'normal',
-          detailsAr: lr.reason || `طلب إجازة من ${startDate} إلى ${endDate} (${days} أيام).`,
-          detailsEn: lr.reason || `Leave request from ${startDate} to ${endDate} (${days} days).`,
-          amountOrDuration: `${days} أيام (${startDate} → ${endDate})`,
-          status: normalizeLeaveStatus(lr.status),
-          policyCompliance: 'compliant',
-          impactSummaryAr: `القسم: ${dept} • الفرع: ${branch}`,
-          impactSummaryEn: `Dept: ${dept} • Branch: ${branch}`
-        };
-      });
+          return {
+            id: `leave-${lr.id}`,
+            source: 'leave' as const,
+            sourceId: String(lr.id),
+            type: 'leave' as const,
+            titleAr: `طلب ${leaveType} - ${requesterName}`,
+            titleEn: `${leaveType} Request - ${emp?.full_name_en || requesterName}`,
+            requesterName,
+            requesterRole,
+            department: dept,
+            branch,
+            date: String(lr.applied_date || lr.appliedDate || startDate).slice(0, 10),
+            priority: days >= 5 ? 'urgent' : 'normal',
+            detailsAr: lr.reason || `طلب إجازة من ${startDate} إلى ${endDate} (${days} أيام).`,
+            detailsEn: lr.reason || `Leave request from ${startDate} to ${endDate} (${days} days).`,
+            amountOrDuration: `${days} أيام (${startDate} → ${endDate})`,
+            status: normalizeLeaveStatus(lr.status),
+            policyCompliance: 'compliant',
+            impactSummaryAr: `إشراف مباشر • القسم: ${dept} • الفرع: ${branch}`,
+            impactSummaryEn: `Direct Report • Dept: ${dept} • Branch: ${branch}`
+          };
+        });
+
+      // Complaints & Suggestions from ANY employee across the organization ALWAYS reach the General Managers
+      const complaintSuggestionDecisions: ExecutiveDecision[] = (Array.isArray(rawTickets) ? rawTickets : [])
+        .filter((tk: any) => {
+          const text = `${tk.ticket_type || ''} ${tk.category || ''} ${tk.subject || ''}`.toLowerCase();
+          return (
+            text.includes('شكوى') ||
+            text.includes('شكاو') ||
+            text.includes('مقترح') ||
+            text.includes('اقتراح') ||
+            text.includes('complaint') ||
+            text.includes('suggestion') ||
+            text.includes('feedback') ||
+            text.includes('grievance')
+          );
+        })
+        .map((tk: any) => {
+          const text = `${tk.ticket_type || ''} ${tk.category || ''}`.toLowerCase();
+          const isSuggestion = text.includes('مقترح') || text.includes('اقتراح') || text.includes('suggestion');
+          const requesterName = tk.full_name_ar || tk.full_name_en || tk.emp_code || 'موظف';
+          const dept = tk.department || 'عام';
+          const branch = tk.branch || 'المقر العام';
+          return {
+            id: `ticket-${tk.id}`,
+            source: 'ticket' as const,
+            sourceId: String(tk.id),
+            type: isSuggestion ? ('suggestion' as const) : ('complaint' as const),
+            titleAr: tk.subject || (isSuggestion ? 'مقترح موظف' : 'شكوى موظف'),
+            titleEn: tk.subject || (isSuggestion ? 'Employee Suggestion' : 'Employee Complaint'),
+            requesterName,
+            requesterRole: tk.position || 'موظف',
+            department: dept,
+            branch,
+            date: String(tk.created_at || today).slice(0, 10),
+            priority: isSuggestion ? 'normal' : 'urgent',
+            detailsAr: tk.description || tk.subject || '',
+            detailsEn: tk.description || tk.subject || '',
+            amountOrDuration: isSuggestion ? 'مقترح' : 'شكوى',
+            status: normalizeTicketStatus(tk.status),
+            decisionNote: tk.hr_response || undefined,
+            policyCompliance: 'compliant',
+            impactSummaryAr: `توجيه مباشر للمدراء العامين • ${dept} • ${branch}`,
+            impactSummaryEn: `Direct to General Managers • ${dept} • ${branch}`
+          };
+        });
+
+      const liveDecisions: ExecutiveDecision[] = [...complaintSuggestionDecisions, ...directLeaveDecisions]
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       setDecisions(liveDecisions);
 
       // Map live company_news to ExecutiveDecree
@@ -577,7 +666,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
 
   useEffect(() => {
     refreshData();
-  }, []);
+  }, [executiveUser?.badgeNo]);
 
   useEffect(() => {
     const pendingCount = decisions.filter(d => d.status === 'pending').length;
@@ -611,29 +700,48 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
     try { localStorage.removeItem('vitas_exec_auth'); } catch {}
   };
 
-  const persistDecisionStatus = async (id: string, dbStatus: string) => {
+  const persistDecisionStatus = async (id: string, dbStatus: string, note?: string) => {
+    const target = decisions.find(d => d.id === id);
+    const actor = executiveUser?.fullNameAr || executiveUser?.fullNameEn || 'المدير العام';
     try {
-      await fetch(`/api/leave-requests/${encodeURIComponent(id)}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: dbStatus,
-          approvedBy: executiveUser?.fullNameAr || executiveUser?.fullNameEn || 'المدير العام'
-        })
-      });
+      if (target?.source === 'ticket' && target.sourceId) {
+        const ticketStatus =
+          dbStatus === 'موافق عليه' ? 'Resolved' :
+          dbStatus === 'مرفوض' ? 'Closed' : 'In Progress';
+        await fetch(`/api/support-tickets/${encodeURIComponent(target.sourceId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: ticketStatus,
+            hr_response: note || dbStatus,
+            resolved_by: actor
+          })
+        });
+      } else {
+        const leaveId = target?.sourceId || id;
+        await fetch(`/api/leave-requests/${encodeURIComponent(leaveId)}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: dbStatus,
+            approvedBy: actor
+          })
+        });
+      }
     } catch (err) {
       console.error('Failed to persist executive decision:', err);
     }
   };
 
   const approveDecision = (id: string, note?: string) => {
-    persistDecisionStatus(id, 'موافق عليه');
+    const finalNote = note || 'تمت المصادقة والاعتماد بموجب الصلاحيات المخولة للمدير العام.';
+    persistDecisionStatus(id, 'موافق عليه', finalNote);
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
           ...d,
           status: 'approved',
-          decisionNote: note || 'تمت المصادقة والاعتماد بموجب الصلاحيات المخولة للمدير العام.',
+          decisionNote: finalNote,
           decisionDate: new Date().toISOString()
         };
       }
@@ -642,13 +750,14 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   };
 
   const rejectDecision = (id: string, reason: string) => {
-    persistDecisionStatus(id, 'مرفوض');
+    const finalReason = reason || 'مرفوض لعدم استيفاء المبررات التشغيلية أو المالية.';
+    persistDecisionStatus(id, 'مرفوض', finalReason);
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
           ...d,
           status: 'rejected',
-          decisionNote: reason || 'مرفوض لعدم استيفاء المبررات التشغيلية أو المالية.',
+          decisionNote: finalReason,
           decisionDate: new Date().toISOString()
         };
       }
@@ -657,13 +766,14 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   };
 
   const requestRevision = (id: string, comment: string) => {
-    persistDecisionStatus(id, 'قيد المراجعة');
+    const finalComment = comment || 'يرجى استيفاء البيانات وتقديم دراسة جدوى مفصلة.';
+    persistDecisionStatus(id, 'قيد المراجعة', finalComment);
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
           ...d,
           status: 'revision',
-          decisionNote: comment || 'يرجى استيفاء البيانات وتقديم دراسة جدوى مفصلة.',
+          decisionNote: finalComment,
           decisionDate: new Date().toISOString()
         };
       }

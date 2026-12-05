@@ -252,7 +252,9 @@ export const ExecutiveDashboard: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-1.5 mb-1">
                     <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[9px] font-bold">
-                      {decision.type === 'leave' && t('إجازة قيادية', 'Leadership Leave')}
+                      {decision.type === 'leave' && t('إجازة (إشراف مباشر)', 'Direct Leave')}
+                      {decision.type === 'complaint' && t('شكوى موظف', 'Complaint')}
+                      {decision.type === 'suggestion' && t('مقترح موظف', 'Suggestion')}
                       {decision.type === 'hire' && t('تعيين قيادي', 'Leadership Hire')}
                       {decision.type === 'bonus' && t('مكافأة تميز', 'Bonus Request')}
                       {decision.type === 'contract' && t('تجديد عقود', 'Contract Renewal')}
