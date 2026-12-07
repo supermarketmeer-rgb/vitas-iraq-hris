@@ -477,7 +477,12 @@ export const Sidebar: React.FC = () => {
               >
                 {/* Category Header Bar */}
                 <button
-                  onClick={() => toggleCategory(cat.id)}
+                  onClick={() => {
+                    toggleCategory(cat.id);
+                    if (cat.id === 'cat-5-payroll' && cat.modules.some(m => m.id === 'pay-dashboard')) {
+                      handleSelectModule('pay-dashboard');
+                    }
+                  }}
                   className={`w-full px-3.5 py-2.5 flex items-center justify-between text-start transition-colors group cursor-pointer ${isDark ? "hover:bg-white/5 text-white" : "hover:bg-[#e2e8f0] text-slate-900"}`}
                 >
                   <div className="flex items-center gap-2.5">

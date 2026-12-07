@@ -259,6 +259,13 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     icon: 'payments',
     modules: [
       {
+        id: 'pay-dashboard',
+        title: 'لوحة مؤشرات البيرول',
+        titleEn: 'Payroll Dashboard',
+        icon: 'dashboard',
+        description: 'الملخص المالي الحي للرواتب والضرائب والضمان والحوافز والدفعات وفحص الجاهزية'
+      },
+      {
         id: 'payroll-mgmt',
         title: 'إدارة الرواتب والمسيرات',
         titleEn: 'Payroll Dashboard & Management',

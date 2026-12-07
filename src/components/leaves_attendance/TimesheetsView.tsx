@@ -75,20 +75,92 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   onPeriodChange,
   lang = 'ar',
 }) => {
-  const { theme, appSettings } = useApp();
+  const { theme, appSettings, leaveRequests } = useApp();
   const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const printableSheetRef = useRef<HTMLDivElement>(null);
 
+  const cycleStartDay = useMemo(() => {
+    const raw = Number(appSettings?.timesheet_cycle_start_day || 21);
+    return Number.isFinite(raw) && raw >= 1 && raw <= 28 ? Math.floor(raw) : 21;
+  }, [appSettings]);
+
+  const cycleEndDay = useMemo(() => {
+    const raw = Number(appSettings?.timesheet_cycle_end_day || 20);
+    return Number.isFinite(raw) && raw >= 1 && raw <= 31 ? Math.floor(raw) : 20;
+  }, [appSettings]);
+
+  const computeDefaultCycleMonth = (startDay: number, endDay: number) => {
+    const now = new Date();
+    let y = now.getFullYear();
+    let m = now.getMonth() + 1;
+    if (startDay > endDay && now.getDate() >= startDay) {
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+    return `${y}-${String(m).padStart(2, '0')}`;
+  };
+
+  const [selectedCycleMonth, setSelectedCycleMonth] = useState<string>(() =>
+    computeDefaultCycleMonth(21, 20)
+  );
   const [viewMode, setViewMode] = useState<'form' | 'directory'>('form');
-  const [employees, setEmployees] = useState<EmployeeTimesheetData[]>([]);
+  const [rawEmployees, setRawEmployees] = useState<EmployeeTimesheetData[]>([]);
   const [selectedEmpCode, setSelectedEmpCode] = useState<string>('');
   const [selectedBranch, setSelectedBranch] = useState<string>('All');
   const [filterText, setFilterText] = useState<string>('');
-  const [cyclePeriod, setCyclePeriod] = useState<string>('21-09-2026 To 20-10-2026');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [attendanceExceptions, setAttendanceExceptions] = useState<any[]>([]);
+
+  // Active cycle exact start/end Date bounds (e.g. 2026-12 -> 21-11-2026 To 20-12-2026)
+  const activeCycleBounds = useMemo(() => {
+    const [yStr, mStr] = (selectedCycleMonth || computeDefaultCycleMonth(cycleStartDay, cycleEndDay)).split('-');
+    const endYear = Number(yStr) || new Date().getFullYear();
+    const endMonth = Number(mStr) || (new Date().getMonth() + 1); // 1..12
+
+    const startDateObj =
+      cycleStartDay > cycleEndDay
+        ? new Date(endYear, endMonth - 2, cycleStartDay)
+        : new Date(endYear, endMonth - 1, cycleStartDay);
+
+    const lastDayOfEndMonth = new Date(endYear, endMonth, 0).getDate();
+    const clampedEndDay = Math.min(cycleEndDay, lastDayOfEndMonth);
+    const endDateObj = new Date(endYear, endMonth - 1, clampedEndDay);
+
+    const fmtDMY = (d: Date) =>
+      `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+    const fmtISO = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const ARABIC_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const days: Array<{ date: string; isoDate: string; dayName: string }> = [];
+    const cursor = new Date(startDateObj.getTime());
+    while (cursor <= endDateObj) {
+      days.push({
+        date: fmtDMY(cursor),
+        isoDate: fmtISO(cursor),
+        dayName: ARABIC_DAYS[cursor.getDay()],
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    const startStr = fmtDMY(startDateObj);
+    const endStr = fmtDMY(endDateObj);
+    return {
+      startStr,
+      endStr,
+      startIso: fmtISO(startDateObj),
+      endIso: fmtISO(endDateObj),
+      label: `${startStr} To ${endStr}`,
+      days,
+    };
+  }, [selectedCycleMonth, cycleStartDay, cycleEndDay]);
+
+  const cyclePeriod = activeCycleBounds.label;
 
   // Load attendance exceptions from API
   useEffect(() => {
@@ -207,11 +279,21 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         actMins = 0;
         lunchMins = 0;
       } else {
-        // No punch & no approved full leave -> true absence
-        dayType = 'يوم غياب';
-        actMins = 0;
-        lunchMins = 0;
-        absenceHours = reqHours;
+        const now = new Date();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (rec.isoDate && rec.isoDate > todayIso) {
+          // Future working day in the current cycle — do not count as absence yet
+          dayType = 'يوم عمل';
+          actMins = 0;
+          lunchMins = 0;
+          absenceHours = 0;
+        } else {
+          // No punch & no approved full leave -> true absence
+          dayType = 'يوم غياب';
+          actMins = 0;
+          lunchMins = 0;
+          absenceHours = reqHours;
+        }
       }
 
       const actHNum = Math.round((actMins / 60) * 100) / 100;
@@ -269,28 +351,16 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         }
         const data = await res.json();
         if (isMounted && data.employees && data.employees.length > 0) {
-          const processedEmployees = data.employees
-            .filter((e: any) => !isLebanonEmployee({ ...e, branch: e.location, employeeCode: e.code }))
-            .map(normalizeAndRecalculateEmployee);
-          setEmployees(processedEmployees);
-          let activeCycle = data.cycle || '21-09-2026 To 20-10-2026';
-          try {
-            const rawSettings = localStorage.getItem('vitas_app_settings');
-            if (rawSettings) {
-              const parsed = JSON.parse(rawSettings);
-              if (parsed.timesheet_start_date && parsed.timesheet_end_date) {
-                activeCycle = `${parsed.timesheet_start_date} To ${parsed.timesheet_end_date}`;
-              } else if (parsed.timesheet_cycle_start_day && parsed.timesheet_cycle_end_day) {
-                activeCycle = `Day ${parsed.timesheet_cycle_start_day} To Day ${parsed.timesheet_cycle_end_day} (Next Month)`;
-              }
-            }
-          } catch (e) {}
-          setCyclePeriod(activeCycle);
+          const filtered = data.employees.filter(
+            (e: any) => !isLebanonEmployee({ ...e, branch: e.location, employeeCode: e.code })
+          );
+          setRawEmployees(filtered);
           // Prefer Basra DCC employee (Adel Abdul Ameer Farhood) matching the official sample
-          const target = data.employees.find((e: EmployeeTimesheetData) => e.code.toLowerCase().includes('v152')) || 
-                         data.employees.find((e: EmployeeTimesheetData) => e.code.toLowerCase().includes('v144')) || 
-                         data.employees[0];
-          setSelectedEmpCode(target.code);
+          const target =
+            filtered.find((e: EmployeeTimesheetData) => e.code.toLowerCase().includes('v152')) ||
+            filtered.find((e: EmployeeTimesheetData) => e.code.toLowerCase().includes('v144')) ||
+            filtered[0];
+          if (target) setSelectedEmpCode(target.code);
         }
       } catch (err) {
         console.warn('Falling back to local data:', err);
@@ -302,6 +372,104 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     loadDefaultDataset();
     return () => { isMounted = false; };
   }, []);
+
+  // Build employees' timesheets strictly for the active cycle (e.g. 21-11-2026 To 20-12-2026)
+  const employees = useMemo<EmployeeTimesheetData[]>(() => {
+    if (!rawEmployees.length) return [];
+
+    const approvedLeaves = (leaveRequests || []).filter((lr: any) => {
+      const st = String(lr.status || '').toLowerCase();
+      return st === 'approved' || st === 'مقبولة' || st === 'موافق عليها';
+    });
+
+    return rawEmployees.map((emp) => {
+      const existingByIso = new Map<string, TimesheetRecord>();
+      (emp.records || []).forEach((r) => {
+        if (r.isoDate) existingByIso.set(r.isoDate, r);
+      });
+
+      const empCodeLow = String(emp.code || '').toLowerCase().trim();
+      const empNameLow = String(emp.name || '').toLowerCase().trim();
+
+      const empLeaves = approvedLeaves.filter((lr: any) => {
+        const lrCode = String(lr.employeeId || lr.employee_id || lr.employeeCode || '').toLowerCase().trim();
+        const lrName = String(lr.employeeName || lr.employee_name || '').toLowerCase().trim();
+        return (
+          (lrCode && empCodeLow && (empCodeLow === lrCode || empCodeLow.includes(lrCode) || lrCode.includes(empCodeLow))) ||
+          (lrName && empNameLow && (empNameLow === lrName || empNameLow.includes(lrName)))
+        );
+      });
+
+      const cycleRecords: TimesheetRecord[] = activeCycleBounds.days.map((d) => {
+        const matched = existingByIso.get(d.isoDate);
+        if (matched) {
+          return {
+            ...matched,
+            dayName: d.dayName,
+            date: d.date,
+            isoDate: d.isoDate,
+          };
+        }
+
+        const isThursday = d.dayName === 'الخميس';
+        const reqNum = isThursday ? 7 : 8;
+        let annualLeaveNum = 0;
+        let sickLeaveNum = 0;
+        let otherLeaveNum = 0;
+        let otherLeaveType = '';
+
+        const matchedLeave = empLeaves.find((lr: any) => {
+          const s = String(lr.startDate || lr.start_date || '').slice(0, 10);
+          const e = String(lr.endDate || lr.end_date || s).slice(0, 10);
+          return s && d.isoDate >= s && d.isoDate <= e;
+        });
+
+        if (matchedLeave) {
+          const lType = String(matchedLeave.type || matchedLeave.leave_type || '').toLowerCase();
+          if (lType.includes('annual') || lType.includes('سنو')) {
+            annualLeaveNum = reqNum;
+          } else if (lType.includes('sick') || lType.includes('مرض')) {
+            sickLeaveNum = reqNum;
+          } else {
+            otherLeaveNum = reqNum;
+            otherLeaveType = String(matchedLeave.type || matchedLeave.leave_type || 'إجازة');
+          }
+        }
+
+        return {
+          dayName: d.dayName,
+          date: d.date,
+          isoDate: d.isoDate,
+          dayType: 'يوم عمل',
+          requiredHours: formatHHMM(reqNum),
+          requiredHoursNum: reqNum,
+          firstIn: '',
+          lastOut: '',
+          lunchBreak: '00:00',
+          lunchBreakNum: 0,
+          annualLeave: annualLeaveNum > 0 ? formatHHMM(annualLeaveNum) : '',
+          annualLeaveNum,
+          sickLeave: sickLeaveNum > 0 ? formatHHMM(sickLeaveNum) : '',
+          sickLeaveNum,
+          otherLeave: otherLeaveNum > 0 ? formatHHMM(otherLeaveNum) : '',
+          otherLeaveNum,
+          otherLeaveType,
+          outsideOffice: '',
+          outsideOfficeNum: 0,
+          actualHours: '00:00',
+          actualHoursNum: 0,
+          remarks: '',
+        };
+      });
+
+      return normalizeAndRecalculateEmployee({
+        ...emp,
+        startDate: activeCycleBounds.startStr,
+        endDate: activeCycleBounds.endStr,
+        records: cycleRecords,
+      });
+    });
+  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests]);
 
   // Filtered branches list
   const branches = useMemo(() => {
@@ -987,6 +1155,21 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
 
         {/* Filter Controls Bar */}
         <div className="mt-5 pt-5 border-t border-slate-200 dark:border-white/10 flex flex-col md:flex-row items-center gap-3">
+          {/* Cycle Month Selector (defaults to current month cycle, e.g. 21/11 -> 20/12) */}
+          <div className="w-full md:w-52">
+            <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
+              دورة التايمشيت ({activeCycleBounds.startStr} → {activeCycleBounds.endStr})
+            </label>
+            <input
+              type="month"
+              value={selectedCycleMonth}
+              onChange={(e) => {
+                if (e.target.value) setSelectedCycleMonth(e.target.value);
+              }}
+              className="w-full px-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#111827] border border-slate-300 dark:border-white/15 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-teal-500 font-mono"
+            />
+          </div>
+
           {/* Branch filter */}
           <div className="w-full md:w-48">
             <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">

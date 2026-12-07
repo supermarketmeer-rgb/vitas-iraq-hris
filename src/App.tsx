@@ -27,6 +27,7 @@ import { Category2DashboardView } from './views/Category2DashboardView';
 import { Category3EmployeeView } from './views/Category3EmployeeView';
 import { Category4LeaveView } from './views/Category4LeaveView';
 import { Category5PayrollView } from './views/Category5PayrollView';
+import { PayrollDashboardView } from './views/PayrollDashboardView';
 import { Category6RecruitmentView } from './views/Category6RecruitmentView';
 import { Category7PerformanceView } from './views/Category7PerformanceView';
 import { Category8AssetsDocumentsView } from './views/Category8AssetsDocumentsView';
@@ -106,6 +107,31 @@ function AppContent() {
     } catch {}
     return <Navigate to="/employee-app" replace />;
   }
+
+  // Auto-open Payroll Dashboard upon login for Payroll Officer (مسؤول الرواتب)
+  const payrollLandingUserRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentUser) {
+      payrollLandingUserRef.current = null;
+      return;
+    }
+    const roleStr = String(currentUser.role || '').toLowerCase();
+    const usernameStr = String((currentUser as any).username || currentUser.name || '').toLowerCase();
+    const empIdStr = String(currentUser.employeeId || '').toLowerCase();
+    const isAdminUser = roleStr.includes('super admin') || roleStr === 'admin';
+    const isPayrollOfficer = !isAdminUser && (
+      usernameStr === 'payroll' ||
+      empIdStr === 'vts-payroll' ||
+      roleStr.includes('مسؤول الرواتب') ||
+      roleStr.includes('مسؤول البيرول') ||
+      roleStr.includes('payroll')
+    );
+    const userKey = `${currentUser.id || ''}:${usernameStr}:${roleStr}`;
+    if (isPayrollOfficer && payrollLandingUserRef.current !== userKey) {
+      payrollLandingUserRef.current = userKey;
+      setActiveModuleId('pay-dashboard');
+    }
+  }, [currentUser, setActiveModuleId]);
 
   // Developer access backdoor: Hotkey Ctrl+Alt+S, ?dev=settings URL query param, or window.openDevSettings()
   useEffect(() => {
@@ -226,11 +252,12 @@ function AppContent() {
         return <IncentivesCalculatorView initialTab="settings" />;
 
       // Category 5: Payroll & Compensation
+      case 'pay-dashboard':
+        return <PayrollDashboardView />;
       case 'payroll-mgmt':
       case 'payroll-payslip':
       case 'payroll-approvals':
       case 'payroll-claims':
-      case 'pay-dashboard':
       case 'pay-salary':
       case 'pay-slip':
       case 'pay-bonus':
