@@ -63,8 +63,8 @@ export async function captureDiagramImage(
       contentEl.style.transition = 'none';
       contentEl.style.transform = 'translate(0px, 0px) scale(1)';
 
-      const totalW = Math.max(Math.ceil(options.treeWidth + 30), 600);
-      const totalH = Math.max(Math.ceil(options.treeHeight + 30), 400);
+      const totalW = Math.max(Math.ceil(options.treeWidth + 8), 600);
+      const totalH = Math.max(Math.ceil(options.treeHeight + 8), 400);
 
       // Cap rendered canvas size to avoid browser OOM / white-screen crash while staying >=300 DPI for A4 Landscape
       const MAX_DIM = 4500;
@@ -205,18 +205,20 @@ export async function downloadAsPdf(
   const imgHeight = img.naturalHeight || img.height;
 
   if (options?.pageFormat === 'a4' || options?.pageFormat === 'a4_landscape') {
-    // Standard A4 Landscape document (297mm × 210mm)
+    // Auto-select A4 Portrait vs A4 Landscape to maximize card size and fill the entire A4 sheet
+    const imgAspect = imgWidth / imgHeight;
+    const usePortrait = imgAspect < 0.98;
     const pdf = new jsPDF({
-      orientation: 'landscape',
+      orientation: usePortrait ? 'portrait' : 'landscape',
       unit: 'mm',
       format: 'a4'
     });
 
-    const pageWidth = pdf.internal.pageSize.getWidth(); // 297 mm
-    const pageHeight = pdf.internal.pageSize.getHeight(); // 210 mm
-    const margin = 5; // Exactly 0.5 cm (5 mm) margin on all sides as requested
+    const pageWidth = pdf.internal.pageSize.getWidth();   // 297mm (landscape) or 210mm (portrait)
+    const pageHeight = pdf.internal.pageSize.getHeight(); // 210mm (landscape) or 297mm (portrait)
+    const margin = 10; // Exactly 1 cm (10 mm) margin on all 4 sides
 
-    // Slim, high-efficiency top header (6 mm) to maximize card dimensions
+    // Slim top title bar (6 mm) to maximize diagram & card dimensions
     const headerHeight = 6;
     pdf.setFillColor(248, 250, 252); // slate-50
     pdf.rect(margin, margin, pageWidth - margin * 2, headerHeight, 'F');
@@ -226,9 +228,9 @@ export async function downloadAsPdf(
 
     // Title
     pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8);
+    pdf.setFontSize(8.5);
     pdf.setTextColor(15, 23, 42); // slate-900
-    pdf.text(options.title || 'VITAS Iraq · Organization Diagram (الهيكل التنظيمي)', margin + 3, margin + 4.2);
+    pdf.text(options.title || 'Organization Diagram - VITAS Iraq', margin + 3, margin + 4.2);
 
     if (options.subtitle) {
       pdf.setFont('helvetica', 'normal');
@@ -237,12 +239,11 @@ export async function downloadAsPdf(
       pdf.text(options.subtitle, margin + 90, margin + 4.2);
     }
 
-    // Compact Phosphorescent Legend on the right side of header
+    // Compact Legend on the right side of header
     if (options.legend) {
-      const legendStartX = pageWidth - margin - 85;
+      const legendStartX = pageWidth - margin - 82;
       const legY = margin + 3.8;
 
-      // In-Country swatch
       pdf.setFillColor(options.legend.inCountryColor || '#10B981');
       pdf.roundedRect(legendStartX, legY - 1.8, 3.2, 2.4, 0.4, 0.4, 'F');
       pdf.setFont('helvetica', 'bold');
@@ -250,26 +251,23 @@ export async function downloadAsPdf(
       pdf.setTextColor(15, 23, 42);
       pdf.text(options.legend.inCountryLabel || 'In-Country', legendStartX + 4.5, legY);
 
-      // Abroad swatch
-      const abroadX = legendStartX + 35;
+      const abroadX = legendStartX + 34;
       pdf.setFillColor(options.legend.abroadColor || '#F97316');
       pdf.roundedRect(abroadX, legY - 1.8, 3.2, 2.4, 0.4, 0.4, 'F');
       pdf.text(options.legend.abroadLabel || 'Abroad', abroadX + 4.5, legY);
 
-      // Top Management swatch
       if (options.legend.topManagementColor) {
-        const topX = abroadX + 32;
+        const topX = abroadX + 30;
         pdf.setFillColor(options.legend.topManagementColor);
         pdf.roundedRect(topX, legY - 1.8, 3.2, 2.4, 0.4, 0.4, 'F');
         pdf.text(options.legend.topManagementLabel || 'Root', topX + 4.5, legY);
       }
     }
 
-    // Available drawing area maximized for A4 Landscape with 0.5 cm margins:
-    const availableWidth = pageWidth - margin * 2; // 287 mm
-    const availableHeight = pageHeight - margin * 2 - headerHeight - 1; // 193 mm
+    // Available drawing area with exact 1 cm (10 mm) margins on all 4 sides
+    const availableWidth = pageWidth - margin * 2;
+    const availableHeight = pageHeight - margin * 2 - headerHeight - 1.5;
 
-    const imgAspect = imgWidth / imgHeight;
     const pageAspect = availableWidth / availableHeight;
 
     let finalW = availableWidth;
@@ -283,9 +281,9 @@ export async function downloadAsPdf(
       finalW = availableHeight * imgAspect;
     }
 
-    // Centered in available space with 0.5 cm minimum margins
+    // Centered horizontally & top-aligned right below header with 1 cm margins
     const xPos = margin + (availableWidth - finalW) / 2;
-    const yPos = margin + headerHeight + 0.5 + (availableHeight - finalH) / 2;
+    const yPos = margin + headerHeight + 1 + (availableHeight - finalH) / 2;
 
     pdf.addImage(dataUrl, 'PNG', xPos, yPos, finalW, finalH, undefined, 'FAST');
 

@@ -62,10 +62,10 @@ interface GMConnectorData {
 
 const CARD_WIDTH = 280;
 const CARD_HEIGHT = 145;
-const HORIZONTAL_GAP = 32;
-const VERTICAL_GAP = 70;
-const VERTICAL_STACK_GAP = 28;
-const SPINE_OFFSET = 24;
+const HORIZONTAL_GAP = 22;
+const VERTICAL_GAP = 48;
+const VERTICAL_STACK_GAP = 16;
+const SPINE_OFFSET = 22;
 
 export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   rootNode,
