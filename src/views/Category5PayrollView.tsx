@@ -2460,6 +2460,28 @@ interface SalaryHoldRecord {
                 <span>{t('إرسال للحسابات للتدقيق', 'Notify Accounting')}</span>
               </button>
 
+              {/* Hidden file input for importing Payroll / Payments Excel */}
+              <input
+                ref={payrollFileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleSelectPayrollImportFile}
+                className="hidden"
+              />
+
+              {/* Button: Import Payroll / Payments Excel */}
+              <button
+                onClick={handleTriggerPayrollImport}
+                disabled={isImportingExcel}
+                title={t('رفع واستيراد جدول الدفعات والبدلات والحوافز والسلف من ملف إكسل', 'Import payroll allowances, incentives & payments table from Excel')}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap active:scale-95"
+              >
+                <span className="material-symbols-outlined text-sm">
+                  {isImportingExcel ? 'progress_activity' : 'upload_file'}
+                </span>
+                <span>{isImportingExcel ? t('جارِ الاستيراد...', 'Importing...') : t('استيراد جدول الدفعات (Import)', 'Import Excel')}</span>
+              </button>
+
               {/* Button: Export Payroll to Excel (Formerly Excel Template) */}
               <button
                 onClick={handleExportPayrollTemplate}
