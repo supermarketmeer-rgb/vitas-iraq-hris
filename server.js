@@ -10566,6 +10566,136 @@ app.get('/api/reports/live-dataset', async (req, res) => {
   }
 });
 
+// ─── Real Monthly Period Comparison Snapshots (Baseline = Go-Live Month) ───
+app.get('/api/reports/period-snapshots', async (req, res) => {
+  try {
+    await query(`
+      CREATE TABLE IF NOT EXISTS hr_monthly_period_snapshots (
+        period_month VARCHAR(7) PRIMARY KEY,
+        active_workforce INT NOT NULL DEFAULT 0,
+        total_monthly_payroll DECIMAL(18,2) NOT NULL DEFAULT 0,
+        performance_incentives DECIMAL(18,2) NOT NULL DEFAULT 0,
+        overtime_compensation DECIMAL(18,2) NOT NULL DEFAULT 0,
+        annual_turnover_rate DECIMAL(6,2) NOT NULL DEFAULT 0,
+        is_baseline TINYINT(1) NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    // Pull live Iraq employees from master employees table
+    const allEmps = await query('SELECT * FROM employees').catch(() => []);
+    const isLebanon = (e) => {
+      const b = String(e.branch_en || e.branch || e.location || e.nationality || '').toLowerCase();
+      return b.includes('lebanon') || b.includes('لبنان') || b.includes('beirut') || b.includes('بيروت');
+    };
+    const iraqEmps = (allEmps || []).filter((e) => !isLebanon(e));
+    const isTerminated = (e) => {
+      const st = String(e.status || 'Active').toLowerCase().trim();
+      return st.includes('terminat') || st.includes('resign') || st.includes('inactive') || st.includes('مفصول') || st.includes('مستقيل') || st.includes('منهي');
+    };
+    const activeEmps = iraqEmps.filter((e) => !isTerminated(e));
+    const exitedEmps = iraqEmps.filter((e) => isTerminated(e));
+
+    const activeWorkforce = activeEmps.length;
+
+    // Real annual turnover rate: exits in the last 12 months / average headcount
+    const twelveMonthsAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+    const recentExits = exitedEmps.filter((e) => {
+      const dRaw = e.termination_date || e.exit_date || e.updated_at;
+      if (!dRaw) return false;
+      const d = new Date(dRaw);
+      return !isNaN(d.getTime()) && d >= twelveMonthsAgo;
+    }).length;
+    const annualTurnoverRate =
+      activeWorkforce > 0
+        ? Math.round((recentExits / activeWorkforce) * 1000) / 10
+        : 0;
+
+    // Prefer finalized payroll rows for currentMonth if available; otherwise compute live from active Iraq employees
+    let totalMonthlyPayroll = 0;
+    let performanceIncentives = 0;
+    let overtimeCompensation = 0;
+
+    const finalizedRows = await query(
+      `SELECT * FROM payroll_finalized_rows WHERE payroll_month = ? OR month = ?`,
+      [currentMonth, currentMonth]
+    ).catch(() => []);
+
+    if (Array.isArray(finalizedRows) && finalizedRows.length > 0) {
+      for (const r of finalizedRows) {
+        totalMonthlyPayroll += Number(r.gross_salary || r.total_gross || r.basic_salary || 0);
+        performanceIncentives += Number(r.incentives || r.performance_incentives || 0);
+        overtimeCompensation += Number(r.overtime_amount || r.overtime || 0);
+      }
+    } else {
+      for (const e of activeEmps) {
+        const basic = Number(e.basic_salary || 0);
+        const housing = Number(e.housing_allowance || 0);
+        const transport = Number(e.transport_allowance || e.transportation_allowance || 0);
+        const phone = Number(e.phone_allowance || 0);
+        const cert = Number(e.cert_allowance || e.certificate_allowance || 0);
+        const inc = Number(e.incentives || 0);
+        const bonus = Number(e.bonus || 0);
+        const ot = Number(e.overtime_amount || e.overtime || 0);
+        totalMonthlyPayroll += basic + housing + transport + phone + cert + inc + bonus + ot;
+        performanceIncentives += inc;
+        overtimeCompensation += ot;
+      }
+    }
+
+    const existingSnapshots = await query(
+      'SELECT period_month FROM hr_monthly_period_snapshots ORDER BY period_month ASC'
+    ).catch(() => []);
+    const isBaseline = !existingSnapshots || existingSnapshots.length === 0 ? 1 : 0;
+
+    await query(
+      `INSERT INTO hr_monthly_period_snapshots
+        (period_month, active_workforce, total_monthly_payroll, performance_incentives, overtime_compensation, annual_turnover_rate, is_baseline)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+        active_workforce = VALUES(active_workforce),
+        total_monthly_payroll = VALUES(total_monthly_payroll),
+        performance_incentives = VALUES(performance_incentives),
+        overtime_compensation = VALUES(overtime_compensation),
+        annual_turnover_rate = VALUES(annual_turnover_rate)`,
+      [
+        currentMonth,
+        activeWorkforce,
+        Math.round(totalMonthlyPayroll),
+        Math.round(performanceIncentives),
+        Math.round(overtimeCompensation),
+        annualTurnoverRate,
+        isBaseline,
+      ]
+    );
+
+    const snapshots = await query(
+      'SELECT * FROM hr_monthly_period_snapshots ORDER BY period_month DESC'
+    );
+
+    res.json({
+      success: true,
+      currentMonth,
+      snapshots: (snapshots || []).map((s) => ({
+        periodMonth: s.period_month,
+        activeWorkforce: Number(s.active_workforce || 0),
+        totalMonthlyPayroll: Number(s.total_monthly_payroll || 0),
+        performanceIncentives: Number(s.performance_incentives || 0),
+        overtimeCompensation: Number(s.overtime_compensation || 0),
+        annualTurnoverRate: Number(s.annual_turnover_rate || 0),
+        isBaseline: Boolean(s.is_baseline),
+        updatedAt: s.updated_at,
+      })),
+    });
+  } catch (err) {
+    console.error('Error in GET /api/reports/period-snapshots:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ─── Automated Backup & Disaster Recovery Endpoints ─────────────────────
 app.get('/api/backup/list', async (req, res) => {
   try {
