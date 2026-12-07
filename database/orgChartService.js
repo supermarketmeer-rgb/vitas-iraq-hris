@@ -251,58 +251,90 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
     };
   });
 
+  // Track GM badge numbers so Co-GMs are never matched as regular Department HODs
+  const gmBadgesSet = new Set(
+    parsedMgs.map(m => String(m.badge_no || '').trim().toLowerCase()).filter(Boolean)
+  );
+
+  // Track used HOD rows so each official HOD in `department_heads` maps cleanly 1-to-1 to their own department
+  const usedHodKeys = new Set();
+
   // Helper: Find official HOD from `department_heads` table for a given department
   const findOfficialHodForDept = (dept, deptEmps) => {
     if (!departmentHeads || departmentHeads.length === 0) return null;
     const deptAliases = getDeptAliases(dept);
 
-    const isGmPosition = (pos) => {
-      const p = normDeptToken(pos);
-      return p === 'مدير عام' || p === 'general manager' || p === 'co general manager';
+    const isGmHod = (hod) => {
+      const b = String(hod.badge_no || '').trim().toLowerCase();
+      if (b && gmBadgesSet.has(b)) return true;
+      const p = normDeptToken(hod.hod_position);
+      return (
+        p === 'مدير عام' ||
+        p === 'المدير العام' ||
+        p.includes('general manager') ||
+        p.includes('general mangar') ||
+        p === 'ceo'
+      );
     };
 
-    // Match helper against a department_heads row
-    const matchHod = (hod) => {
+    const resolveEmpForHod = (hod) => {
       const hBadge = String(hod.badge_no || '').trim().toLowerCase();
-      const hPos = normDeptToken(hod.hod_position);
       const isHodOfficeLebanon = Boolean(
-        hod.office_name && (hod.office_name.includes('لبنان') || hod.office_name.includes('بيروت') || hod.office_name.toLowerCase().includes('lebanon'))
+        hod.office_name && (hod.office_name.includes('لبنان') || hod.office_name.includes('بيروت') || hod.office_name.toLowerCase().includes('lebanon') || hod.office_name.toLowerCase().includes('beirut'))
       );
       const searchPool = isHodOfficeLebanon ? [...lebanonEmployees, ...iraqEmployees] : employees;
-      const empRec = searchPool.find(e =>
+      return searchPool.find(e =>
         (hBadge && String(e.badge_no || '').trim().toLowerCase() === hBadge) ||
         (hBadge && String(e.employee_id || '').trim().toLowerCase() === hBadge)
       ) || (isHodOfficeLebanon ? lebanonEmployees.find(e => String(e.id || '').trim().toLowerCase() === hBadge) : null);
-
-      // 1. Direct employee department match (non-GM)
-      if (empRec && !isGmPosition(hod.hod_position)) {
-        if (deptEmps.some(e => String(e.id) === String(empRec.id))) return { hod, empRec };
-        const empDeptTokens = [empRec.department, empRec.department_en].map(normDeptToken).filter(Boolean);
-        if (empDeptTokens.some(t => deptAliases.has(t))) return { hod, empRec };
-      }
-
-      // 2. Position keyword match (handles Lebanon HODs like HR Manager or Chief Accountant, Authorized Manager, etc.)
-      if (!isGmPosition(hod.hod_position)) {
-        if ((hPos.includes('موارد بشريه') || hPos.includes('hr')) && (deptAliases.has('hr') || deptAliases.has('human resources'))) return { hod, empRec };
-        if ((hPos.includes('مشتريات') || hPos.includes('procurement')) && deptAliases.has('procurement and facilities')) return { hod, empRec };
-        if ((hPos.includes('امن') || hPos.includes('security')) && deptAliases.has('security')) return { hod, empRec };
-        if ((hPos.includes('تدقيق') || hPos.includes('audit')) && deptAliases.has('internal audit')) return { hod, empRec };
-        if ((hPos.includes('ائتمان') || hPos.includes('credit')) && deptAliases.has('credit')) return { hod, empRec };
-        if ((hPos.includes('خزينه') || hPos.includes('treasury')) && deptAliases.has('treasury')) return { hod, empRec };
-        if ((hPos.includes('علاقات عامه') || hPos.includes('pr')) && deptAliases.has('pr')) return { hod, empRec };
-        if ((hPos.includes('حسابات') || hPos.includes('accountant') || hPos.includes('accounting')) && deptAliases.has('accounting')) return { hod, empRec };
-        if ((hPos.includes('مفوض') || hPos.includes('authorized') || hPos.includes('compliance') || hPos.includes('امتثال')) && (deptAliases.has('regulatory compliance') || deptAliases.has('compliance') || deptAliases.has('legal and regulatory'))) return { hod, empRec };
-        if ((hPos.includes('تسويق') || hPos.includes('marketing')) && deptAliases.has('marketing')) return { hod, empRec };
-        if ((hPos.includes('مخاطر') || hPos.includes('risk')) && deptAliases.has('risk management')) return { hod, empRec };
-        if ((hPos.includes('شراكات') || hPos.includes('partnership')) && deptAliases.has('partnership')) return { hod, empRec };
-        if ((hPos.includes('معلومات') || hPos.includes('mis') || hPos.includes('it')) && (deptAliases.has('mis and it') || deptAliases.has('mis'))) return { hod, empRec };
-      }
-      return null;
     };
 
-    for (const hod of departmentHeads) {
-      const m = matchHod(hod);
-      if (m) return m;
+    const nonGmHods = departmentHeads.filter(h => {
+      if (isGmHod(h)) return false;
+      const key = String(h.badge_no || h.id || '').trim().toLowerCase();
+      return !usedHodKeys.has(key);
+    });
+
+    // Pass 1: Direct employee department match (strictly matches HOD's own department in `employees`)
+    for (const hod of nonGmHods) {
+      const empRec = resolveEmpForHod(hod);
+      if (empRec) {
+        if (deptEmps.some(e => String(e.id) === String(empRec.id))) {
+          usedHodKeys.add(String(hod.badge_no || hod.id || '').trim().toLowerCase());
+          return { hod, empRec };
+        }
+        const empDeptTokens = [empRec.department, empRec.department_en].map(normDeptToken).filter(Boolean);
+        if (empDeptTokens.some(t => deptAliases.has(t))) {
+          usedHodKeys.add(String(hod.badge_no || hod.id || '').trim().toLowerCase());
+          return { hod, empRec };
+        }
+      }
+    }
+
+    // Pass 2: Word-boundary position keyword match (handles Lebanon HODs like HR Manager not in Iraq employees)
+    for (const hod of nonGmHods) {
+      const empRec = resolveEmpForHod(hod);
+      const hPos = normDeptToken(hod.hod_position);
+      const hasWord = (w) => new RegExp(`(^|\\s)${w}(\\s|$)`, 'i').test(hPos);
+      let matched = false;
+      if ((hPos.includes('موارد بشريه') || hasWord('hr') || hPos.includes('human resources')) && (deptAliases.has('hr') || deptAliases.has('human resources'))) matched = true;
+      else if ((hPos.includes('مشتريات') || hPos.includes('procurement')) && deptAliases.has('procurement and facilities')) matched = true;
+      else if ((hPos.includes('امن') || hPos.includes('security')) && deptAliases.has('security')) matched = true;
+      else if ((hPos.includes('تدقيق') || hPos.includes('audit')) && deptAliases.has('internal audit')) matched = true;
+      else if ((hPos.includes('ائتمان') || hPos.includes('credit')) && deptAliases.has('credit')) matched = true;
+      else if ((hPos.includes('خزينه') || hPos.includes('treasury')) && deptAliases.has('treasury')) matched = true;
+      else if ((hPos.includes('علاقات عامه') || hasWord('pr') || hPos.includes('public relations')) && deptAliases.has('pr')) matched = true;
+      else if ((hPos.includes('حسابات') || hPos.includes('accountant') || hPos.includes('accounting')) && deptAliases.has('accounting')) matched = true;
+      else if ((hPos.includes('مفوض') || hPos.includes('authorized') || hPos.includes('compliance') || hPos.includes('امتثال')) && (deptAliases.has('compliance') || deptAliases.has('regulatory compliance'))) matched = true;
+      else if ((hPos.includes('تسويق') || hPos.includes('marketing')) && deptAliases.has('marketing')) matched = true;
+      else if ((hPos.includes('مخاطر') || hPos.includes('risk')) && deptAliases.has('risk management')) matched = true;
+      else if ((hPos.includes('شراكات') || hPos.includes('partnership')) && deptAliases.has('partnership')) matched = true;
+      else if ((hPos.includes('معلومات') || hasWord('mis') || hasWord('it') || hPos.includes('information technology')) && (deptAliases.has('mis and it') || deptAliases.has('mis') || deptAliases.has('it'))) matched = true;
+
+      if (matched) {
+        usedHodKeys.add(String(hod.badge_no || hod.id || '').trim().toLowerCase());
+        return { hod, empRec };
+      }
     }
     return null;
   };
@@ -343,8 +375,11 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
 
     const isCredit = isCreditDept(dept);
 
-    // Identify HOD: prioritize official `department_heads` table (including Lebanon HODs), fallback to employee lookup
+    // Identify HOD: strictly align Org Chart departments with official `department_heads` table when populated
     const officialHodMatch = findOfficialHodForDept(dept, deptEmps);
+    if (departmentHeads && departmentHeads.length > 0 && !officialHodMatch) {
+      continue;
+    }
     const hodEmp = officialHodMatch?.empRec || deptEmps.find(e => {
       const pos = String(e.position_ar || '').toLowerCase();
       return pos.includes('مدير') && (pos.includes(dept.name_ar) || pos.includes('الموارد') || pos.includes('الامتثال') || pos.includes('الائتمان') || pos.includes('الحسابات') || pos.includes('الخزينة'));
@@ -352,7 +387,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
 
     const isHodAbroad = Boolean(
       officialHodMatch?.hod?.office_name &&
-      (officialHodMatch.hod.office_name.includes('لبنان') || officialHodMatch.hod.office_name.includes('بيروت') || officialHodMatch.hod.office_name.toLowerCase().includes('lebanon'))
+      (officialHodMatch.hod.office_name.includes('لبنان') || officialHodMatch.hod.office_name.includes('بيروت') || officialHodMatch.hod.office_name.toLowerCase().includes('lebanon') || officialHodMatch.hod.office_name.toLowerCase().includes('beirut'))
     ) || Boolean(hodEmp?.is_lebanon);
     const mgrLocation = isHodAbroad ? 'abroad' : deptManagerLocation;
 
