@@ -24,29 +24,32 @@ export async function captureDiagramImage(
   options: ExportOptions
 ): Promise<string> {
   const bgColor = options.includeBackground !== false ? '#f8fafc' : '#ffffff';
-  const requestedRatio = options.pixelRatio || 2;
+  const requestedRatio = options.pixelRatio || 1.5;
+
+  // Let any modal/toast finish painting before starting heavy canvas capture
+  await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve, 40)));
 
   const safeToPng = async (el: HTMLElement, toPngOptions: Parameters<typeof toPng>[1]): Promise<string> => {
     try {
-      return await toPng(el, toPngOptions);
-    } catch (firstErr) {
-      console.warn('toPng with embedded fonts failed, retrying with skipFonts:', firstErr);
+      // skipFonts avoids cross-origin Google Fonts / PWA stylesheet stalls that cause blank exports
       return await toPng(el, { ...toPngOptions, skipFonts: true });
+    } catch (firstErr) {
+      console.warn('toPng first pass failed, retrying with minimal options:', firstErr);
+      return await toPng(el, { ...toPngOptions, skipFonts: true, cacheBust: false, pixelRatio: 1 });
     }
   };
 
   if (options.scope === 'current_view') {
     const viewW = Math.max(containerEl.clientWidth || 1200, 300);
     const viewH = Math.max(containerEl.clientHeight || 800, 300);
-    const safeRatio = Math.min(requestedRatio, 2, 4200 / viewW, 3000 / viewH);
+    const safeRatio = Math.min(requestedRatio, 1.5, 3200 / viewW, 2400 / viewH);
     // Capture the exact visible canvas viewport preserving current zoom and pan
     return await safeToPng(containerEl, {
-      quality: 0.98,
+      quality: 0.96,
       pixelRatio: Math.max(1, safeRatio),
       backgroundColor: bgColor,
-      cacheBust: true,
+      cacheBust: false,
       filter: (node: HTMLElement) => {
-        // Exclude floating toolbars or drawers if nested
         if (node.classList && (node.classList.contains('export-exclude') || node.classList.contains('pointer-events-auto'))) {
           return false;
         }
@@ -54,41 +57,34 @@ export async function captureDiagramImage(
       }
     });
   } else {
-    // Full Diagram: Capture the entire hierarchy tree at native 100% scale
-    const originalTransform = contentEl.style.transform;
-    const originalTransition = contentEl.style.transition;
+    // Full Diagram: Apply scale(1) ONLY on html-to-image's off-screen clone via `style`
+    // so the live viewport NEVER jumps or flashes blank during export!
+    const totalW = Math.max(Math.ceil(options.treeWidth + 8), 600);
+    const totalH = Math.max(Math.ceil(options.treeHeight + 8), 400);
 
-    try {
-      // Temporarily render full content at native 100% scale (scale(1)) with zero offset
-      contentEl.style.transition = 'none';
-      contentEl.style.transform = 'translate(0px, 0px) scale(1)';
+    // Safe GPU-memory caps (prevents Chromium/Edge PWA canvas context loss & blank PDFs)
+    const MAX_DIM = 3200;
+    const MAX_PIXELS = 9_000_000;
+    const maxRatioByDim = Math.min(MAX_DIM / totalW, MAX_DIM / totalH);
+    const maxRatioByArea = Math.sqrt(MAX_PIXELS / (totalW * totalH));
+    const safePixelRatio = Math.max(0.75, Math.min(requestedRatio, 1.5, maxRatioByDim, maxRatioByArea));
 
-      const totalW = Math.max(Math.ceil(options.treeWidth + 8), 600);
-      const totalH = Math.max(Math.ceil(options.treeHeight + 8), 400);
+    const dataUrl = await safeToPng(contentEl, {
+      quality: 0.95,
+      pixelRatio: safePixelRatio,
+      backgroundColor: bgColor,
+      width: totalW,
+      height: totalH,
+      cacheBust: false,
+      skipAutoScale: true,
+      style: {
+        transform: 'translate(0px, 0px) scale(1)',
+        transformOrigin: 'top left',
+        transition: 'none'
+      }
+    });
 
-      // Cap rendered canvas size to avoid browser OOM / white-screen crash while staying >=300 DPI for A4 Landscape
-      const MAX_DIM = 4500;
-      const MAX_PIXELS = 16_000_000;
-      const maxRatioByDim = Math.min(MAX_DIM / totalW, MAX_DIM / totalH);
-      const maxRatioByArea = Math.sqrt(MAX_PIXELS / (totalW * totalH));
-      const safePixelRatio = Math.max(0.75, Math.min(requestedRatio, 2, maxRatioByDim, maxRatioByArea));
-
-      const dataUrl = await safeToPng(contentEl, {
-        quality: 0.96,
-        pixelRatio: safePixelRatio,
-        backgroundColor: bgColor,
-        width: totalW,
-        height: totalH,
-        cacheBust: true,
-        skipAutoScale: true
-      });
-
-      return dataUrl;
-    } finally {
-      // Restore original transform and transition immediately
-      contentEl.style.transform = originalTransform;
-      contentEl.style.transition = originalTransition;
-    }
+    return dataUrl;
   }
 }
 
