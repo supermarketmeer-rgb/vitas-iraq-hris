@@ -2495,6 +2495,16 @@ interface SalaryHoldRecord {
                 <span>{isExportingTemplate ? t('جارِ التصدير...', 'Exporting...') : 'Export Payroll to Excel'}</span>
               </button>
 
+              {/* Button: Send Payroll & Related Items (Placeholder — Under Development) */}
+              <button
+                onClick={() => alert('قيد التطوير')}
+                title="ارسال الرواتب ومتعلقاتها"
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-bold text-xs shadow-md hover:shadow-lg transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
+              >
+                <span className="material-symbols-outlined text-sm">send</span>
+                <span>ارسال الرواتب ومتعلقاتها</span>
+              </button>
+
               {/* Button: Policies & Rates */}
               <button
                 onClick={() => setShowPoliciesModal(true)}
