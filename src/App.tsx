@@ -40,6 +40,7 @@ import { TaxSecurityModuleView } from './views/TaxSecurityModuleView';
 import { ArchiveModuleView } from './views/ArchiveModuleView';
 import { DriversModuleView } from './views/DriversModuleView';
 import { IncentivesModuleView } from './incentives_module/IncentivesModuleView';
+import { IncentivesCalculatorView } from './incentives_calculator/IncentivesCalculatorView';
 import { LebanonRegionalView } from './regional_module/LebanonRegionalView';
 import { DynamicReportBuilder } from './components/DynamicReportBuilder';
 import { MonthlyReportsView } from './monthly_reports/MonthlyReportsView';
@@ -212,7 +213,17 @@ function AppContent() {
       case 'payroll-incentives-module':
       case 'payroll-incentives':
       case 'pay-incentives':
-        return <IncentivesModuleView />;
+        return <IncentivesCalculatorView initialTab="upload" />;
+      case 'payroll-incentives-table':
+        return <IncentivesCalculatorView initialTab="table" />;
+      case 'payroll-incentives-report':
+        return <IncentivesCalculatorView initialTab="report" />;
+      case 'payroll-incentives-payments':
+        return <IncentivesCalculatorView initialTab="payments" />;
+      case 'payroll-incentives-directory':
+        return <IncentivesCalculatorView initialTab="directory" />;
+      case 'payroll-incentives-settings':
+        return <IncentivesCalculatorView initialTab="settings" />;
 
       // Category 5: Payroll & Compensation
       case 'payroll-mgmt':

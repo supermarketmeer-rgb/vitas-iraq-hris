@@ -300,7 +300,28 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
         title: 'نظام ومحرك احتساب الحوافز (Incentives)',
         titleEn: 'Incentives & Commission Engine',
         icon: 'military_tech',
-        description: 'إدارة واحتساب حوافز مسؤولي القروض ومسؤولي الفرق، محرك المعادلات واستيراد الإكسل'
+        description: 'رفع ملفات Final Incentive، جدول الحوافز الرئيسي، وتقرير الحوافز'
+      },
+      {
+        id: 'payroll-incentives-payments',
+        title: 'جدول الدفعات (Loan Payments)',
+        titleEn: 'Loan Payments',
+        icon: 'payments',
+        description: 'استيراد وإدارة وتصدير جدول الدفعات والاستقطاعات (Excel / PDF)'
+      },
+      {
+        id: 'payroll-incentives-directory',
+        title: 'سجل الأسماء والبادجات (Names & Badges)',
+        titleEn: 'Names & Badges Directory',
+        icon: 'badge',
+        description: 'جدول مستقل للأسماء وأرقام البادج الثابتة لشيتات الحوافز والدفعات (لا يؤثر على جدول الموظفين الرئيسي)'
+      },
+      {
+        id: 'payroll-incentives-settings',
+        title: 'إعدادات معادلات الحوافز (Settings)',
+        titleEn: 'Settings',
+        icon: 'tune',
+        description: 'تخصيص سعر الصرف وقواعد الاحتساب ومعادلات المكافآت'
       }
     ]
   },

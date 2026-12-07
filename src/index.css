@@ -3506,3 +3506,142 @@ html:not(.dark) .executive-app-root option {
   background-color: #ffffff !important;
 }
 
+/* Tabular numeric styling for Incentives & Loan Payments Calculator tables */
+.font-mono-num {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================================================================
+   INCENTIVES & LOAN PAYMENTS CALCULATOR — LIGHT MODE CONTRAST FIXES
+   ================================================================ */
+/* 1. Inline-editable table cells (<td button>) in Master Table & Loan Payments */
+html.light .incentives-calc-root table tbody td,
+html.light .incentives-calc-root table tbody td button:not([class*="bg-teal-6"]):not([class*="bg-teal-7"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-blue-6"]):not([class*="bg-indigo-6"]):not([class*="bg-[#1F3864]"]):not([class*="bg-[#217346]"]),
+html.light .incentives-calc-root table tbody td button:not([class*="bg-teal-6"]):not([class*="bg-teal-7"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-blue-6"]):not([class*="bg-indigo-6"]):not([class*="bg-[#1F3864]"]):not([class*="bg-[#217346]"]) *,
+html:not(.dark) .incentives-calc-root table tbody td,
+html:not(.dark) .incentives-calc-root table tbody td button:not([class*="bg-teal-6"]):not([class*="bg-teal-7"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-blue-6"]):not([class*="bg-indigo-6"]):not([class*="bg-[#1F3864]"]):not([class*="bg-[#217346]"]),
+html:not(.dark) .incentives-calc-root table tbody td button:not([class*="bg-teal-6"]):not([class*="bg-teal-7"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-blue-6"]):not([class*="bg-indigo-6"]):not([class*="bg-[#1F3864]"]):not([class*="bg-[#217346]"]) * {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+
+/* 2. Soft amber buttons (Add Badge / Add & Save Badges) in Light Mode */
+html.light .incentives-calc-root button[class*="bg-amber-50"],
+html.light .incentives-calc-root button[class*="bg-amber-50"] *,
+html.light .incentives-calc-root button[class*="bg-amber-100"],
+html.light .incentives-calc-root button[class*="bg-amber-100"] *,
+html:not(.dark) .incentives-calc-root button[class*="bg-amber-50"],
+html:not(.dark) .incentives-calc-root button[class*="bg-amber-50"] *,
+html:not(.dark) .incentives-calc-root button[class*="bg-amber-100"],
+html:not(.dark) .incentives-calc-root button[class*="bg-amber-100"] * {
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+/* 3. Dark colored section headers & grand-total rows in Incentive Report & Loan Payments -> Pure White Text */
+html.light .incentives-calc-root [class*="bg-[#1F3864]"],
+html.light .incentives-calc-root [class*="bg-[#1F3864]"] *,
+html.light .incentives-calc-root [class*="bg-[#2F5597]"],
+html.light .incentives-calc-root [class*="bg-[#2F5597]"] *,
+html.light .incentives-calc-root [class*="bg-[#217346]"],
+html.light .incentives-calc-root [class*="bg-[#217346]"] *,
+html.light .incentives-calc-root [class*="bg-[#C65911]"],
+html.light .incentives-calc-root [class*="bg-[#C65911]"] *,
+html.light .incentives-calc-root [class*="bg-[#305496]"],
+html.light .incentives-calc-root [class*="bg-[#305496]"] *,
+html.light .incentives-calc-root [class*="bg-[#115E59]"],
+html.light .incentives-calc-root [class*="bg-[#115E59]"] *,
+html.light .incentives-calc-root [class*="bg-[#334155]"],
+html.light .incentives-calc-root [class*="bg-[#334155]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#1F3864]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#1F3864]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#2F5597]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#2F5597]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#217346]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#217346]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#C65911]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#C65911]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#305496]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#305496]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#115E59]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#115E59]"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-[#334155]"],
+html:not(.dark) .incentives-calc-root [class*="bg-[#334155]"] * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 4. Light table headers & footers in Master Table, Incentive Report & Loan Payments -> Crisp Dark Text */
+html.light .incentives-calc-root table thead th,
+html.light .incentives-calc-root table thead th *,
+html.light .incentives-calc-root table tfoot td,
+html.light .incentives-calc-root table tfoot td *,
+html:not(.dark) .incentives-calc-root table thead th,
+html:not(.dark) .incentives-calc-root table thead th *,
+html:not(.dark) .incentives-calc-root table tfoot td,
+html:not(.dark) .incentives-calc-root table tfoot td * {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+
+/* Keep white text on dark navy summary rows inside tfoot (e.g. bg-[#1F3864]) */
+html.light .incentives-calc-root table tfoot tr[class*="bg-[#1F3864]"] td,
+html.light .incentives-calc-root table tfoot tr[class*="bg-[#1F3864]"] td *,
+html:not(.dark) .incentives-calc-root table tfoot tr[class*="bg-[#1F3864]"] td,
+html:not(.dark) .incentives-calc-root table tfoot tr[class*="bg-[#1F3864]"] td * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 5. Soft alert banners (Error red/rose, Warning amber, Success emerald/teal, Info blue) in Light Mode */
+html.light .incentives-calc-root [class*="bg-red-50"],
+html.light .incentives-calc-root [class*="bg-red-50"] *,
+html.light .incentives-calc-root [class*="bg-rose-50"],
+html.light .incentives-calc-root [class*="bg-rose-50"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-red-50"],
+html:not(.dark) .incentives-calc-root [class*="bg-red-50"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-rose-50"],
+html:not(.dark) .incentives-calc-root [class*="bg-rose-50"] * {
+  color: #b91c1c !important;
+  -webkit-text-fill-color: #b91c1c !important;
+}
+
+html.light .incentives-calc-root [class*="bg-amber-50"]:not(button),
+html.light .incentives-calc-root [class*="bg-amber-50"] span,
+html.light .incentives-calc-root [class*="bg-amber-50"] p,
+html:not(.dark) .incentives-calc-root [class*="bg-amber-50"]:not(button),
+html:not(.dark) .incentives-calc-root [class*="bg-amber-50"] span,
+html:not(.dark) .incentives-calc-root [class*="bg-amber-50"] p {
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+html.light .incentives-calc-root [class*="bg-amber-50"] button[class*="bg-amber-600"],
+html.light .incentives-calc-root [class*="bg-amber-50"] button[class*="bg-amber-600"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-amber-50"] button[class*="bg-amber-600"],
+html:not(.dark) .incentives-calc-root [class*="bg-amber-50"] button[class*="bg-amber-600"] * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+html.light .incentives-calc-root [class*="bg-emerald-50"],
+html.light .incentives-calc-root [class*="bg-emerald-50"] *,
+html.light .incentives-calc-root [class*="bg-teal-50"],
+html.light .incentives-calc-root [class*="bg-teal-50"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"],
+html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-teal-50"],
+html:not(.dark) .incentives-calc-root [class*="bg-teal-50"] * {
+  color: #065f46 !important;
+  -webkit-text-fill-color: #065f46 !important;
+}
+
+html.light .incentives-calc-root [class*="bg-blue-50"],
+html.light .incentives-calc-root [class*="bg-blue-50"] *,
+html:not(.dark) .incentives-calc-root [class*="bg-blue-50"],
+html:not(.dark) .incentives-calc-root [class*="bg-blue-50"] * {
+  color: #1e40af !important;
+  -webkit-text-fill-color: #1e40af !important;
+}
+

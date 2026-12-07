@@ -10159,6 +10159,185 @@ app.delete(['/api/department-heads/:id', '/api/hods/:id'], async (req, res) => {
   }
 });
 
+// 3B. Isolated Incentives & Loan Payments Names/Badges Directory (NEVER touches main `employees` table)
+let incentivesDirTableReady = false;
+async function ensureIncentivesBadgeDirectoryTable() {
+  if (incentivesDirTableReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS incentives_badge_directory (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      sheet_type ENUM('incentives', 'payments', 'both') NOT NULL DEFAULT 'both',
+      badge_no VARCHAR(64) NOT NULL,
+      canonical_name VARCHAR(255) NOT NULL,
+      aliases_json TEXT,
+      branch VARCHAR(150) DEFAULT '',
+      role VARCHAR(50) DEFAULT 'LO',
+      notes VARCHAR(255) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_incentives_sheet_badge (sheet_type, badge_no)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  incentivesDirTableReady = true;
+}
+
+app.get('/api/incentives-directory', async (req, res) => {
+  try {
+    await ensureIncentivesBadgeDirectoryTable();
+    const sheetType = String(req.query.sheet_type || '').trim();
+    let sql = 'SELECT * FROM incentives_badge_directory';
+    const params = [];
+    if (sheetType === 'incentives' || sheetType === 'payments') {
+      sql += " WHERE sheet_type = ? OR sheet_type = 'both'";
+      params.push(sheetType);
+    }
+    sql += ' ORDER BY badge_no ASC, canonical_name ASC';
+    const rows = await query(sql, params);
+    const parsed = (Array.isArray(rows) ? rows : []).map((r) => {
+      let aliases = [];
+      try { aliases = r.aliases_json ? JSON.parse(r.aliases_json) : []; } catch {}
+      return { ...r, aliases: Array.isArray(aliases) ? aliases : [] };
+    });
+    res.json(parsed);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/incentives-directory', async (req, res) => {
+  try {
+    await ensureIncentivesBadgeDirectoryTable();
+    const {
+      sheet_type = 'both',
+      badge_no,
+      canonical_name,
+      aliases = [],
+      branch = '',
+      role = 'LO',
+      notes = ''
+    } = req.body || {};
+    const cleanBadge = String(badge_no || '').trim();
+    const cleanName = String(canonical_name || '').trim();
+    const validType = ['incentives', 'payments', 'both'].includes(sheet_type) ? sheet_type : 'both';
+    if (!cleanBadge || !cleanName) {
+      return res.status(400).json({ error: 'Badge No and Name are required' });
+    }
+    const aliasList = Array.from(new Set([cleanName, ...(Array.isArray(aliases) ? aliases : [])].map((s) => String(s || '').trim()).filter(Boolean)));
+    const result = await query(
+      `INSERT INTO incentives_badge_directory (sheet_type, badge_no, canonical_name, aliases_json, branch, role, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         canonical_name = VALUES(canonical_name),
+         aliases_json = VALUES(aliases_json),
+         branch = VALUES(branch),
+         role = VALUES(role),
+         notes = VALUES(notes)`,
+      [validType, cleanBadge, cleanName, JSON.stringify(aliasList), String(branch || '').trim(), String(role || 'LO').trim(), String(notes || '').trim()]
+    );
+    triggerRealtimeSync(db, 'incentives_badge_directory');
+    res.status(201).json({ success: true, id: result.insertId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/incentives-directory/bulk-upsert', async (req, res) => {
+  try {
+    await ensureIncentivesBadgeDirectoryTable();
+    const { entries = [], forceManualUpdate = false } = req.body || {};
+    if (!Array.isArray(entries) || entries.length === 0) {
+      return res.json({ success: true, upserted: 0 });
+    }
+    let upserted = 0;
+    for (const item of entries) {
+      const cleanBadge = String(item.badge_no || item.badgeNo || '').trim();
+      const cleanName = String(item.canonical_name || item.name || '').trim();
+      const validType = ['incentives', 'payments', 'both'].includes(item.sheet_type) ? item.sheet_type : 'both';
+      if (!cleanBadge || !cleanName) continue;
+
+      const existingRows = await query(
+        `SELECT * FROM incentives_badge_directory WHERE sheet_type = ? AND UPPER(TRIM(badge_no)) = UPPER(?) LIMIT 1`,
+        [validType, cleanBadge]
+      );
+      const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
+      const incomingAliases = Array.isArray(item.aliases) ? item.aliases : [];
+
+      if (existing) {
+        let prevAliases = [];
+        try { prevAliases = existing.aliases_json ? JSON.parse(existing.aliases_json) : []; } catch {}
+        const mergedAliases = Array.from(
+          new Set([existing.canonical_name, cleanName, ...prevAliases, ...incomingAliases].map((s) => String(s || '').trim()).filter(Boolean))
+        );
+        // Only overwrite canonical_name/badge_no when user manually edited; otherwise lock existing name & badge and only append alias
+        if (forceManualUpdate) {
+          await query(
+            `UPDATE incentives_badge_directory SET badge_no = ?, canonical_name = ?, aliases_json = ?, branch = COALESCE(NULLIF(?, ''), branch), role = COALESCE(NULLIF(?, ''), role) WHERE id = ?`,
+            [cleanBadge, cleanName, JSON.stringify(mergedAliases), String(item.branch || '').trim(), String(item.role || '').trim(), existing.id]
+          );
+        } else {
+          await query(
+            `UPDATE incentives_badge_directory SET aliases_json = ? WHERE id = ?`,
+            [JSON.stringify(mergedAliases), existing.id]
+          );
+        }
+      } else {
+        const mergedAliases = Array.from(new Set([cleanName, ...incomingAliases].map((s) => String(s || '').trim()).filter(Boolean)));
+        await query(
+          `INSERT INTO incentives_badge_directory (sheet_type, badge_no, canonical_name, aliases_json, branch, role, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [validType, cleanBadge, cleanName, JSON.stringify(mergedAliases), String(item.branch || '').trim(), String(item.role || 'LO').trim(), String(item.notes || '').trim()]
+        );
+      }
+      upserted++;
+    }
+    triggerRealtimeSync(db, 'incentives_badge_directory');
+    res.json({ success: true, upserted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/incentives-directory/:id', async (req, res) => {
+  try {
+    await ensureIncentivesBadgeDirectoryTable();
+    const { sheet_type, badge_no, canonical_name, aliases, branch, role, notes } = req.body || {};
+    const existingRows = await query('SELECT * FROM incentives_badge_directory WHERE id = ? LIMIT 1', [req.params.id]);
+    const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
+    if (!existing) return res.status(404).json({ error: 'Record not found' });
+
+    const cleanBadge = String(badge_no ?? existing.badge_no).trim();
+    const cleanName = String(canonical_name ?? existing.canonical_name).trim();
+    const validType = ['incentives', 'payments', 'both'].includes(sheet_type) ? sheet_type : existing.sheet_type;
+    let prevAliases = [];
+    try { prevAliases = existing.aliases_json ? JSON.parse(existing.aliases_json) : []; } catch {}
+    const mergedAliases = Array.from(
+      new Set([cleanName, existing.canonical_name, ...prevAliases, ...(Array.isArray(aliases) ? aliases : [])].map((s) => String(s || '').trim()).filter(Boolean))
+    );
+
+    await query(
+      `UPDATE incentives_badge_directory
+       SET sheet_type = ?, badge_no = ?, canonical_name = ?, aliases_json = ?, branch = ?, role = ?, notes = ?
+       WHERE id = ?`,
+      [validType, cleanBadge, cleanName, JSON.stringify(mergedAliases), String(branch ?? existing.branch ?? '').trim(), String(role ?? existing.role ?? 'LO').trim(), String(notes ?? existing.notes ?? '').trim(), req.params.id]
+    );
+    triggerRealtimeSync(db, 'incentives_badge_directory');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/incentives-directory/:id', async (req, res) => {
+  try {
+    await ensureIncentivesBadgeDirectoryTable();
+    await query('DELETE FROM incentives_badge_directory WHERE id = ?', [req.params.id]);
+    triggerRealtimeSync(db, 'incentives_badge_directory');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 4. General Managers (MGs) & Smooth Department Rotation
 let mgsTableReady = false;
 async function ensureGeneralManagersTable() {
