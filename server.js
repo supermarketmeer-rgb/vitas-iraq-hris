@@ -10100,7 +10100,18 @@ app.delete('/api/attendance-exceptions/:id', async (req, res) => {
 // 3. Department Heads (HODs)
 app.get(['/api/department-heads', '/api/hods'], async (req, res) => {
   try {
-    const rows = await query('SELECT * FROM department_heads ORDER BY hod_name ASC');
+    const rows = await query(`
+      SELECT h.id,
+             h.badge_no,
+             COALESCE(NULLIF(TRIM(e.branch_en), ''), h.office_name) AS office_name,
+             COALESCE(NULLIF(TRIM(e.full_name_en), ''), h.hod_name) AS hod_name,
+             COALESCE(NULLIF(TRIM(e.position_en), ''), h.hod_position) AS hod_position,
+             h.created_at,
+             h.updated_at
+      FROM department_heads h
+      LEFT JOIN employees e ON UPPER(TRIM(h.badge_no)) COLLATE utf8mb4_unicode_ci = UPPER(TRIM(e.badge_no)) COLLATE utf8mb4_unicode_ci
+      ORDER BY COALESCE(NULLIF(TRIM(e.full_name_en), ''), h.hod_name) ASC
+    `);
     res.json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10117,6 +10128,7 @@ app.post(['/api/department-heads', '/api/hods'], async (req, res) => {
       'INSERT INTO department_heads (badge_no, office_name, hod_name, hod_position) VALUES (?, ?, ?, ?)',
       [badge_no.trim(), (office_name || '').trim(), hod_name.trim(), (hod_position || '').trim()]
     );
+    triggerRealtimeSync(db, 'department_heads');
     res.status(201).json({ success: true, id: result.insertId, message: 'Department head added successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10130,6 +10142,7 @@ app.put(['/api/department-heads/:id', '/api/hods/:id'], async (req, res) => {
       'UPDATE department_heads SET badge_no = ?, office_name = ?, hod_name = ?, hod_position = ? WHERE id = ?',
       [badge_no?.trim(), (office_name || '').trim(), hod_name?.trim(), (hod_position || '').trim(), req.params.id]
     );
+    triggerRealtimeSync(db, 'department_heads');
     res.json({ success: true, message: 'Department head updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10139,6 +10152,7 @@ app.put(['/api/department-heads/:id', '/api/hods/:id'], async (req, res) => {
 app.delete(['/api/department-heads/:id', '/api/hods/:id'], async (req, res) => {
   try {
     await query('DELETE FROM department_heads WHERE id = ?', [req.params.id]);
+    triggerRealtimeSync(db, 'department_heads');
     res.json({ success: true, message: 'Department head deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

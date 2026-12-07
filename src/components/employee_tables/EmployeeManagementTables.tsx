@@ -368,11 +368,11 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     if (emp) {
       setHodForm({
         badge_no: emp.badgeNo || emp.badge_no || emp.employeeId || emp.employee_id || val,
-        office_name: emp.branch || emp.branch_en || emp.location || emp.location_ar || '',
-        hod_name: emp.full_name_ar || emp.name || emp.full_name_en || '',
-        hod_position: emp.jobTitle || emp.job_title || emp.position_ar || emp.position || ''
+        office_name: emp.branch_en || emp.branchEn || emp.branch || emp.location_en || emp.location || '',
+        hod_name: emp.full_name_en || emp.fullNameEn || emp.name || emp.full_name_ar || '',
+        hod_position: emp.position_en || emp.positionEn || emp.jobTitle || emp.job_title || emp.position || ''
       });
-      showToast(t(`تم ملء بيانات رئيس القسم تلقائياً: ${emp.name || emp.full_name_ar}`, 'Auto-filled HOD details successfully!'));
+      showToast(t(`تم ملء بيانات رئيس القسم تلقائياً: ${emp.full_name_en || emp.name || emp.full_name_ar}`, 'Auto-filled HOD details successfully!'));
     } else {
       setHodForm(prev => ({ ...prev, badge_no: val }));
     }
