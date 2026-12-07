@@ -39,6 +39,7 @@ interface TimesheetRecord {
 
 interface EmployeeTimesheetData {
   code: string;
+  badgeNo?: string;
   name: string;
   position: string;
   dept: string;
@@ -75,7 +76,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   onPeriodChange,
   lang = 'ar',
 }) => {
-  const { theme, appSettings, leaveRequests } = useApp();
+  const { theme, appSettings, leaveRequests, employees: masterEmployees } = useApp();
   const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const printableSheetRef = useRef<HTMLDivElement>(null);
@@ -377,6 +378,43 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   const employees = useMemo<EmployeeTimesheetData[]>(() => {
     if (!rawEmployees.length) return [];
 
+    // Helper to resolve official Badge No from the main `employees` table
+    const normName = (s?: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
+        .trim();
+
+    const extractCodeBadge = (code?: string) => {
+      const m = String(code || '').trim().match(/(?:^|[-_\s])(v\d+)(?:$)/i);
+      return m ? m[1].toUpperCase() : '';
+    };
+
+    const resolveMasterBadge = (emp: EmployeeTimesheetData): string => {
+      const targetName = normName(emp.name);
+      const codeToken = extractCodeBadge(emp.code);
+      const rawCodeLow = String(emp.code || '').trim().toLowerCase();
+
+      const matched = (masterEmployees || []).find((m: any) => {
+        const mBadge = String(m.badgeNo || m.badge_no || '').trim();
+        const mEmpId = String(m.employeeId || m.employee_id || '').trim();
+        const mNames = [m.fullNameEn, m.fullName, m.fullNameAr, m.full_name_en, m.full_name_ar, m.name]
+          .filter(Boolean)
+          .map(normName);
+
+        if (targetName && mNames.includes(targetName)) return true;
+        if (codeToken && (mBadge.toUpperCase() === codeToken || mEmpId.toUpperCase() === codeToken)) return true;
+        if (rawCodeLow && (mBadge.toLowerCase() === rawCodeLow || mEmpId.toLowerCase() === rawCodeLow)) return true;
+        return false;
+      });
+
+      if (matched) {
+        const officialBadge = String((matched as any).badgeNo || (matched as any).badge_no || (matched as any).employeeId || (matched as any).employee_id || '').trim();
+        if (officialBadge) return officialBadge;
+      }
+      return codeToken || emp.code;
+    };
+
     const approvedLeaves = (leaveRequests || []).filter((lr: any) => {
       const st = String(lr.status || '').toLowerCase();
       return st === 'approved' || st === 'مقبولة' || st === 'موافق عليها';
@@ -464,12 +502,13 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
 
       return normalizeAndRecalculateEmployee({
         ...emp,
+        badgeNo: resolveMasterBadge(emp),
         startDate: activeCycleBounds.startStr,
         endDate: activeCycleBounds.endStr,
         records: cycleRecords,
       });
     });
-  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests]);
+  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees]);
 
   // Filtered branches list
   const branches = useMemo(() => {
@@ -490,6 +529,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       return (
         e.name.toLowerCase().includes(q) ||
         e.code.toLowerCase().includes(q) ||
+        (e.badgeNo || '').toLowerCase().includes(q) ||
         e.dept.toLowerCase().includes(q) ||
         e.position.toLowerCase().includes(q)
       );
@@ -752,7 +792,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         </tr>
         <tr>
           <td class="label">رقم الهوية المعرف بالنظام</td>
-          <td class="val" style="font-family: monospace;">${emp.code}</td>
+          <td class="val" style="font-family: monospace;">${emp.badgeNo || emp.code}</td>
           <td class="kpi-label">مجموع ساعات الاجازة السنوية</td>
           <td class="kpi-val">${formatHHMM(emp.totals.annualLeaveHours)}</td>
         </tr>
@@ -937,7 +977,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           ['اسم الموظف', currentEmployee.name, '', '', 'مجموع عدد ساعات العمل المطلوبة', formatHHMM(currentEmployee.totals.requiredHours)],
           ['العنوان الوظيفي', currentEmployee.position, '', '', 'مجموع عدد ساعات العمل الفعلية', formatHHMM(currentEmployee.totals.actualHours)],
           ['مكان العمل', currentEmployee.location, '', '', 'مجموع ساعات استراحة الغداء', formatHHMM(currentEmployee.totals.lunchBreakHours)],
-          ['رقم الهوية المعرف بالنظام', currentEmployee.code, '', '', 'مجموع ساعات الاجازة السنوية', formatHHMM(currentEmployee.totals.annualLeaveHours)],
+          ['رقم الهوية المعرف بالنظام', currentEmployee.badgeNo || currentEmployee.code, '', '', 'مجموع ساعات الاجازة السنوية', formatHHMM(currentEmployee.totals.annualLeaveHours)],
           ['تاريخ بداية الفترة', currentEmployee.startDate, '', '', 'مجموع ساعات الاجازة المرضية', formatHHMM(currentEmployee.totals.sickLeaveHours)],
           ['تاريخ نهاية الفترة', currentEmployee.endDate, '', '', 'مجموع ساعات الاجازة الاخرى', formatHHMM(currentEmployee.totals.otherLeaveHours)],
           ['', '', '', '', 'مجموع ساعات الغياب', formatHHMM(currentEmployee.totals.absenceHours)],
@@ -1212,7 +1252,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
               >
                 {filteredEmployees.map(emp => (
                   <option key={emp.code} value={emp.code}>
-                    {emp.name} — ({emp.code}) [{emp.location}]
+                    {emp.name} — ({emp.badgeNo || emp.code}) [{emp.location}]
                   </option>
                 ))}
               </select>
@@ -1300,7 +1340,10 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
             </div>
 
             {/* 2. Header Bar: Dark Charcoal */}
-            <div className="bg-[#374151] text-white text-center py-1.5 font-bold text-xs tracking-wider mb-1">
+            <div
+              className="timesheet-dark-header bg-[#374151] !text-white text-center py-2 font-extrabold text-sm tracking-wider mb-1 rounded-xs"
+              style={{ backgroundColor: '#374151', color: '#ffffff' }}
+            >
               استمارة أوقات العمل الشهرية
             </div>
 
@@ -1357,7 +1400,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
                     رقم الهوية المعرف بالنظام
                   </td>
                   <td className="border-r border-slate-400 py-1 px-2 text-center font-mono font-bold text-black">
-                    {currentEmployee.code}
+                    {currentEmployee.badgeNo || currentEmployee.code}
                   </td>
                   <td className="border-r border-slate-400 py-1 px-2 text-center font-bold bg-white text-black">
                     مجموع ساعات الاجازة السنوية

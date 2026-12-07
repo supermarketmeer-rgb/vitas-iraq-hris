@@ -3645,3 +3645,10 @@ html:not(.dark) .incentives-calc-root [class*="bg-blue-50"] * {
   -webkit-text-fill-color: #1e40af !important;
 }
 
+
+/* Timesheet dark header bar must always remain high-contrast white on dark charcoal in both Light & Dark modes */
+.timesheet-dark-header,
+.timesheet-dark-header * {
+  background-color: #374151 !important;
+  color: #ffffff !important;
+}
