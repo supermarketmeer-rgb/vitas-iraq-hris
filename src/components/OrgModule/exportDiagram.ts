@@ -281,9 +281,9 @@ export async function downloadAsPdf(
       finalW = availableHeight * imgAspect;
     }
 
-    // Centered horizontally & top-aligned right below header with 1 cm margins
+    // Centered horizontally and top-aligned directly under header (zero wasted top gap)
     const xPos = margin + (availableWidth - finalW) / 2;
-    const yPos = margin + headerHeight + 1 + (availableHeight - finalH) / 2;
+    const yPos = margin + headerHeight + 2;
 
     pdf.addImage(dataUrl, 'PNG', xPos, yPos, finalW, finalH, undefined, 'FAST');
 
