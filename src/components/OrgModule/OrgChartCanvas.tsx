@@ -241,62 +241,6 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
 
       // Root level (General Managers) places departments horizontally on the same line.
       // Office node places its 2 wings (Branch Manager & Credit Coordinator) horizontally side by side.
-      // Branch Manager (Office staff cards ONLY) distributes its cards across 2 balanced horizontal rows for A4 Landscape!
-      const isOfficeTwoRowGrid = node.id === 'pos-branch-manager' && visibleChildren.length > 2;
-      if (isOfficeTwoRowGrid) {
-        const layoutChildren = visibleChildren.map(computeLayout);
-        const row1Count = Math.ceil(layoutChildren.length / 2);
-        const row1 = layoutChildren.slice(0, row1Count);
-        const row2 = layoutChildren.slice(row1Count);
-
-        const row1W = row1.reduce((acc, c) => acc + c.width, 0) + Math.max(0, row1.length - 1) * HORIZONTAL_GAP;
-        const row2W = row2.reduce((acc, c) => acc + c.width, 0) + Math.max(0, row2.length - 1) * HORIZONTAL_GAP;
-        const myWidth = Math.max(CARD_WIDTH, row1W, row2W);
-        const myCardX = (myWidth - CARD_WIDTH) / 2;
-
-        const row1Y = CARD_HEIGHT + 40;
-        const row1MaxH = row1.reduce((m, c) => Math.max(m, c.height), 0);
-        const ROW_GAP = 42;
-        const row2Y = row1Y + row1MaxH + ROW_GAP;
-        const row2MaxH = row2.reduce((m, c) => Math.max(m, c.height), 0);
-
-        const childrenWithOffsets: LayoutChild[] = [];
-
-        let rx1 = (myWidth - row1W) / 2;
-        for (const c of row1) {
-          childrenWithOffsets.push({
-            layout: c,
-            relX: rx1,
-            relY: row1Y,
-            isVerticalChild: false,
-            isDirectChain: false
-          });
-          rx1 += c.width + HORIZONTAL_GAP;
-        }
-
-        let rx2 = (myWidth - row2W) / 2;
-        for (const c of row2) {
-          childrenWithOffsets.push({
-            layout: c,
-            relX: rx2,
-            relY: row2Y,
-            isVerticalChild: false,
-            isDirectChain: false
-          });
-          rx2 += c.width + HORIZONTAL_GAP;
-        }
-
-        const myHeight = row2.length > 0 ? (row2Y + row2MaxH) : (row1Y + row1MaxH);
-        return {
-          node,
-          width: myWidth,
-          height: myHeight,
-          cardX: myCardX,
-          cardY: 0,
-          children: childrenWithOffsets
-        };
-      }
-
       const isHorizontal =
         node.type === 'top_management' ||
         (node.type === 'offices' && visibleChildren.length > 1);
@@ -1002,16 +946,12 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                 const busY = isSecondRow ? (item.absY - 26) : (item.parentAbsY + CARD_HEIGHT + VERTICAL_GAP / 2);
                 pathD = `M ${startX} ${startY} L ${startX} ${busY} L ${endX} ${busY} L ${endX} ${endY}`;
               } else {
-                // Standard horizontal stepped connector (Office -> Wings & Office 2-row grid)
+                // Standard horizontal stepped connector (Office -> Wings)
                 const startX = item.parentAbsX + CARD_WIDTH / 2;
                 const startY = item.parentAbsY + CARD_HEIGHT - 44;
                 const endX = item.absX + CARD_WIDTH / 2;
                 const endY = item.absY + 6;
-                const verticalDist = item.absY - (item.parentAbsY + CARD_HEIGHT);
-                const isSecondRowChild = verticalDist > 80;
-                const midY = isSecondRowChild
-                  ? (item.absY - 20)
-                  : ((item.parentAbsY + CARD_HEIGHT) + verticalDist / 2);
+                const midY = (item.parentAbsY + CARD_HEIGHT) + (item.absY - (item.parentAbsY + CARD_HEIGHT)) / 2;
                 pathD = `M ${startX} ${startY} L ${startX} ${midY} L ${endX} ${midY} L ${endX} ${endY}`;
               }
 

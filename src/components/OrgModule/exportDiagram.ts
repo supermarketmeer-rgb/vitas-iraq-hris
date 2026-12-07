@@ -205,16 +205,17 @@ export async function downloadAsPdf(
   const imgHeight = img.naturalHeight || img.height;
 
   if (options?.pageFormat === 'a4' || options?.pageFormat === 'a4_landscape') {
-    // Always A4 Landscape (297mm × 210mm) with exact 1 cm (10 mm) margins on all 4 sides
+    // Auto-select A4 Portrait vs A4 Landscape to maximize card size and fill the entire A4 sheet
     const imgAspect = imgWidth / imgHeight;
+    const usePortrait = imgAspect < 0.98;
     const pdf = new jsPDF({
-      orientation: 'landscape',
+      orientation: usePortrait ? 'portrait' : 'landscape',
       unit: 'mm',
       format: 'a4'
     });
 
-    const pageWidth = pdf.internal.pageSize.getWidth();   // 297 mm
-    const pageHeight = pdf.internal.pageSize.getHeight(); // 210 mm
+    const pageWidth = pdf.internal.pageSize.getWidth();   // 297mm (landscape) or 210mm (portrait)
+    const pageHeight = pdf.internal.pageSize.getHeight(); // 210mm (landscape) or 297mm (portrait)
     const margin = 10; // Exactly 1 cm (10 mm) margin on all 4 sides
 
     // Slim top title bar (6 mm) to maximize diagram & card dimensions
