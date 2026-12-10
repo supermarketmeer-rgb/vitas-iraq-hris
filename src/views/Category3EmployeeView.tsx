@@ -6839,14 +6839,14 @@ export const Category3EmployeeView: React.FC = () => {
 
               <div>
                 <label className="block text-black font-medium mb-1.5 text-xs">
-                  {t('رابط الشعار', 'Logo URL')}
+                  {t('رابط الشعار (اختياري)', 'Logo URL (Optional)')}
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   value={companyProfileFormData.logo_url}
                   onChange={(e) => setCompanyProfileFormData({ ...companyProfileFormData, logo_url: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl bg-[#0a0c10] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/20 transition-all text-sm"
-                  placeholder={t('https://example.com/logo.png', 'https://example.com/logo.png')}
+                  placeholder={t('/assets/VitasLogo.jpeg أو https://example.com/logo.png', '/assets/VitasLogo.jpeg or https://example.com/logo.png')}
                 />
               </div>
 
