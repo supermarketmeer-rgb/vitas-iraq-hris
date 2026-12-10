@@ -9,6 +9,7 @@ import { EmployeeAttendance } from './components/EmployeeAttendance';
 import { EmployeeProfile } from './components/EmployeeProfile';
 import { EmployeeNews } from './components/EmployeeNews';
 import { EmployeePayroll } from './components/EmployeePayroll';
+import { EmployeeLoans } from './components/EmployeeLoans';
 import { EmployeeEvaluation } from './components/EmployeeEvaluation';
 import { EmployeeSupport } from './components/EmployeeSupport';
 import { EmployeeTopTabBar } from './components/EmployeeTopTabBar';
@@ -149,6 +150,12 @@ function EmployeeAppMain() {
               } />
               <Route path="/payroll" element={
                 <EmployeePayroll 
+                  employee={currentEmployee} 
+                  onLogout={handleLogout}
+                />
+              } />
+              <Route path="/loans" element={
+                <EmployeeLoans 
                   employee={currentEmployee} 
                   onLogout={handleLogout}
                 />

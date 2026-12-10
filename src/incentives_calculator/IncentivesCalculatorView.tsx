@@ -723,6 +723,29 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
 
     try {
       localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(currentAdj));
+      localStorage.setItem('vitas_loan_payments_rows', JSON.stringify(loanPayments));
+      const syncItems = loanPayments
+        .filter((p) => Boolean(normalizeBadgeKey(p.badgeNo)))
+        .map((p) => ({
+          badgeNo: p.badgeNo,
+          loanNumber: p.loanNumber,
+          installmentNumber: p.installmentNumber,
+          dueDate: p.dueDate,
+          paymentDate: p.paymentDate,
+          amount: p.allocatedPayment,
+          principal: p.principal,
+          interest: p.interest,
+          status: 'paid',
+          receiptNumber: p.receiptNumber,
+          transactionId: p.transactionId,
+        }));
+      if (syncItems.length > 0) {
+        void fetch('/api/employee-loans/sync-installments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: syncItems }),
+        }).catch(() => {});
+      }
       window.dispatchEvent(new Event('vitas_payroll_adjustments_updated'));
     } catch {}
 

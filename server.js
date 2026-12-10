@@ -10696,6 +10696,189 @@ app.get('/api/reports/period-snapshots', async (req, res) => {
   }
 });
 
+// ─── Employee Loans & Installment Schedule Endpoints (ESS / Payroll) ─────
+async function ensureEmployeeLoanTables() {
+  await query(`
+    CREATE TABLE IF NOT EXISTS employee_loans (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      badge_no VARCHAR(64) NOT NULL,
+      employee_id VARCHAR(64) DEFAULT NULL,
+      employee_name VARCHAR(255) DEFAULT NULL,
+      loan_number VARCHAR(64) DEFAULT NULL,
+      loan_type VARCHAR(120) DEFAULT 'سلفة / قرض موظف',
+      principal_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+      total_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+      monthly_installment DECIMAL(18,2) NOT NULL DEFAULT 0,
+      total_installments INT NOT NULL DEFAULT 0,
+      start_date VARCHAR(32) DEFAULT NULL,
+      currency VARCHAR(16) DEFAULT 'IQD',
+      status VARCHAR(32) DEFAULT 'active',
+      notes TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_emp_loans_badge (badge_no),
+      INDEX idx_emp_loans_empid (employee_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS employee_loan_installments (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      loan_id INT DEFAULT NULL,
+      badge_no VARCHAR(64) NOT NULL,
+      loan_number VARCHAR(64) DEFAULT NULL,
+      installment_number INT NOT NULL DEFAULT 1,
+      due_date VARCHAR(32) DEFAULT NULL,
+      payment_date VARCHAR(32) DEFAULT NULL,
+      amount DECIMAL(18,2) NOT NULL DEFAULT 0,
+      principal DECIMAL(18,2) DEFAULT 0,
+      interest DECIMAL(18,2) DEFAULT 0,
+      remaining_balance DECIMAL(18,2) DEFAULT NULL,
+      status VARCHAR(32) DEFAULT 'paid',
+      receipt_number VARCHAR(64) DEFAULT NULL,
+      transaction_id VARCHAR(64) DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uniq_loan_inst (badge_no, loan_number, installment_number),
+      INDEX idx_inst_badge (badge_no),
+      INDEX idx_inst_loan_id (loan_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+}
+
+app.get('/api/employee-loans', async (req, res) => {
+  try {
+    await ensureEmployeeLoanTables();
+    const badgeNo = String(req.query.badgeNo || req.query.badge_no || '').trim();
+    const employeeId = String(req.query.employeeId || req.query.employee_id || '').trim();
+
+    if (!badgeNo && !employeeId) {
+      return res.json({ success: true, loans: [], installments: [], payrollDeductions: [] });
+    }
+
+    const loans = await query(
+      `SELECT * FROM employee_loans
+       WHERE (? <> '' AND UPPER(TRIM(badge_no)) = UPPER(?))
+          OR (? <> '' AND UPPER(TRIM(employee_id)) = UPPER(?))
+       ORDER BY status ASC, id DESC`,
+      [badgeNo, badgeNo, employeeId, employeeId]
+    ).catch(() => []);
+
+    const installments = await query(
+      `SELECT * FROM employee_loan_installments
+       WHERE (? <> '' AND UPPER(TRIM(badge_no)) = UPPER(?))
+          OR (loan_id IN (SELECT id FROM employee_loans WHERE (? <> '' AND UPPER(TRIM(employee_id)) = UPPER(?))))
+       ORDER BY installment_number ASC, due_date ASC`,
+      [badgeNo, badgeNo, employeeId, employeeId]
+    ).catch(() => []);
+
+    // Also pull historical payroll loan deductions if any exist in payroll_finalized_rows
+    const payrollDeductions = await query(
+      `SELECT id, payroll_month, month, badge_no, employee_id,
+              COALESCE(loan_payment, loans, 0) AS deducted_amount,
+              created_at
+       FROM payroll_finalized_rows
+       WHERE ((? <> '' AND UPPER(TRIM(badge_no)) = UPPER(?))
+          OR (? <> '' AND UPPER(TRIM(employee_id)) = UPPER(?)))
+         AND COALESCE(loan_payment, loans, 0) > 0
+       ORDER BY COALESCE(payroll_month, month, created_at) ASC`,
+      [badgeNo, badgeNo, employeeId, employeeId]
+    ).catch(() => []);
+
+    res.json({
+      success: true,
+      loans: (loans || []).map((l) => ({
+        id: l.id,
+        badgeNo: l.badge_no,
+        employeeId: l.employee_id,
+        employeeName: l.employee_name,
+        loanNumber: l.loan_number || `LN-${l.id}`,
+        loanType: l.loan_type || 'سلفة / قرض موظف',
+        principalAmount: Number(l.principal_amount || 0),
+        totalAmount: Number(l.total_amount || l.principal_amount || 0),
+        monthlyInstallment: Number(l.monthly_installment || 0),
+        totalInstallments: Number(l.total_installments || 0),
+        startDate: l.start_date || '',
+        currency: l.currency || 'IQD',
+        status: l.status || 'active',
+        notes: l.notes || '',
+      })),
+      installments: (installments || []).map((r) => ({
+        id: r.id,
+        loanId: r.loan_id,
+        badgeNo: r.badge_no,
+        loanNumber: r.loan_number || (r.loan_id ? `LN-${r.loan_id}` : ''),
+        installmentNumber: Number(r.installment_number || 1),
+        dueDate: r.due_date || '',
+        paymentDate: r.payment_date || '',
+        amount: Number(r.amount || 0),
+        principal: Number(r.principal || 0),
+        interest: Number(r.interest || 0),
+        remainingBalance: r.remaining_balance !== null && r.remaining_balance !== undefined ? Number(r.remaining_balance) : null,
+        status: r.status || 'paid',
+        receiptNumber: r.receipt_number || '',
+        transactionId: r.transaction_id || '',
+      })),
+      payrollDeductions: (payrollDeductions || []).map((p) => ({
+        id: p.id,
+        month: p.payroll_month || p.month || '',
+        amount: Number(p.deducted_amount || 0),
+        date: p.created_at || '',
+      })),
+    });
+  } catch (err) {
+    console.error('Error in GET /api/employee-loans:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/employee-loans/sync-installments', async (req, res) => {
+  try {
+    await ensureEmployeeLoanTables();
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    let upserted = 0;
+    for (const item of items) {
+      const badgeNo = String(item.badgeNo || item.badge_no || '').trim();
+      if (!badgeNo) continue;
+      const loanNumber = String(item.loanNumber || item.loan_number || 'LOAN').trim();
+      const instNo = Number(item.installmentNumber || item.installment_number || 1);
+      await query(
+        `INSERT INTO employee_loan_installments
+          (badge_no, loan_number, installment_number, due_date, payment_date, amount, principal, interest, remaining_balance, status, receipt_number, transaction_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+          due_date = VALUES(due_date),
+          payment_date = VALUES(payment_date),
+          amount = VALUES(amount),
+          principal = VALUES(principal),
+          interest = VALUES(interest),
+          remaining_balance = COALESCE(VALUES(remaining_balance), remaining_balance),
+          status = VALUES(status),
+          receipt_number = VALUES(receipt_number),
+          transaction_id = VALUES(transaction_id)`,
+        [
+          badgeNo,
+          loanNumber,
+          instNo,
+          item.dueDate || item.due_date || '',
+          item.paymentDate || item.payment_date || '',
+          Number(item.amount || item.allocatedPayment || 0),
+          Number(item.principal || 0),
+          Number(item.interest || 0),
+          item.remainingBalance !== undefined && item.remainingBalance !== null ? Number(item.remainingBalance) : null,
+          item.status || 'paid',
+          item.receiptNumber || item.receipt_number || '',
+          item.transactionId || item.transaction_id || '',
+        ]
+      );
+      upserted++;
+    }
+    res.json({ success: true, upserted });
+  } catch (err) {
+    console.error('Error in POST /api/employee-loans/sync-installments:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ─── Automated Backup & Disaster Recovery Endpoints ─────────────────────
 app.get('/api/backup/list', async (req, res) => {
   try {
