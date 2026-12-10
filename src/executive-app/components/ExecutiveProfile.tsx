@@ -134,19 +134,16 @@ export const ExecutiveProfile: React.FC = () => {
     setIsAlertModalOpen(false);
   };
 
+  const todayDate = new Date().toLocaleDateString(language === 'ar' ? 'ar-IQ' : 'en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+
   return (
     <div className="p-3.5 space-y-4 pb-20 animate-in fade-in duration-300">
-      {/* Title */}
-      <div>
-        <h2 className="text-base font-bold text-white dark:text-white light:text-slate-900" style={{ color: isDark ? '#ffffff' : '#0f172a' }}>
-          {t('الملف التنفيذي وإدارة المنظومة', 'Executive Profile & Command Hub')}
-        </h2>
-        <p className="text-xs text-slate-400">
-          {t('إدارة حساب المدير العام، بروتوكولات الأمان وغرفة الطوارئ', 'Managing Director account, security protocols & emergency command')}
-        </p>
-      </div>
-
-      {/* Profile Card */}
+      {/* Unified Executive Profile Card (includes date + identity + credentials in one container) */}
       <div className={`p-4 rounded-2xl border relative overflow-hidden shadow-sm ${
         isDark 
           ? 'bg-gradient-to-br from-[#0c1322] via-[#090e1a] to-[#0d1627] border-amber-500/30 text-white' 
@@ -195,14 +192,19 @@ export const ExecutiveProfile: React.FC = () => {
             </button>
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-mono text-[9px] font-bold">
-                {executiveUser.badgeNo}
-              </span>
-              <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-0.5">
-                <ShieldCheck className="w-3 h-3" />
-                {t('صلاحيات قيادية مطلقة', 'Super Executive Access')}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-mono text-[9px] font-bold">
+                  {executiveUser.badgeNo}
+                </span>
+                <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-0.5">
+                  <ShieldCheck className="w-3 h-3" />
+                  {t('صلاحيات قيادية مطلقة', 'Super Executive Access')}
+                </span>
+              </div>
+              <span className={`text-[10px] font-mono font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                {todayDate}
               </span>
             </div>
             <h3 className="text-sm font-bold text-white dark:text-white light:text-slate-900 mt-1 truncate" style={{ color: isDark ? '#ffffff' : '#0f172a' }}>

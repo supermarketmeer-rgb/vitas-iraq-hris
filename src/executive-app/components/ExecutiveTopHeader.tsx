@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useExecutiveContext } from '../context/ExecutiveContext';
 import { 
   ShieldCheck, 
@@ -33,6 +34,8 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
   } = useExecutiveContext();
 
   const isDark = theme === 'dark';
+  const location = useLocation();
+  const isProfilePage = location.pathname.includes('/profile');
   const [showPwdModal, setShowPwdModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -203,34 +206,36 @@ export const ExecutiveTopHeader: React.FC<ExecutiveTopHeaderProps> = ({ onOpenEm
         </div>
       </div>
 
-      {/* Secondary User Strip: GM Profile & Today's Date */}
-      <div className={`flex items-center justify-between mt-2 pt-2 border-t text-[11px] ${
-        isDark ? 'border-slate-800/60' : 'border-slate-200'
-      }`}>
-        <div className="flex items-center gap-2">
-          {executiveUser?.avatar ? (
-            <img
-              src={executiveUser.avatar}
-              alt={executiveUser.fullNameEn || 'GM'}
-              className="w-6 h-6 rounded-full object-cover object-top border border-amber-500/50 shadow-2xs shrink-0 bg-white"
-            />
-          ) : (
-            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs shrink-0">
-              {executiveUser.fullNameAr?.charAt(0) || 'م'}
-            </div>
-          )}
-          <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-            {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}
-          </span>
-          <span className={`text-[10px] hidden sm:inline font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-            ({language === 'ar' ? (executiveUser?.titleAr || 'المدير العام') : (executiveUser?.titleEn || 'Managing Director')})
-          </span>
-        </div>
+      {/* Secondary User Strip: GM Profile & Today's Date (merged into Profile Card on /profile) */}
+      {!isProfilePage && (
+        <div className={`flex items-center justify-between mt-2 pt-2 border-t text-[11px] ${
+          isDark ? 'border-slate-800/60' : 'border-slate-200'
+        }`}>
+          <div className="flex items-center gap-2">
+            {executiveUser?.avatar ? (
+              <img
+                src={executiveUser.avatar}
+                alt={executiveUser.fullNameEn || 'GM'}
+                className="w-6 h-6 rounded-full object-cover object-top border border-amber-500/50 shadow-2xs shrink-0 bg-white"
+              />
+            ) : (
+              <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-600 to-teal-500 flex items-center justify-center text-[10px] font-bold text-white shadow-2xs shrink-0">
+                {executiveUser.fullNameAr?.charAt(0) || 'م'}
+              </div>
+            )}
+            <span className={`font-bold ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              {language === 'ar' ? executiveUser.fullNameAr : executiveUser.fullNameEn}
+            </span>
+            <span className={`text-[10px] hidden sm:inline font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              ({language === 'ar' ? (executiveUser?.titleAr || 'المدير العام') : (executiveUser?.titleEn || 'Managing Director')})
+            </span>
+          </div>
 
-        <div className={`text-[10px] font-mono font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-          {todayDate}
+          <div className={`text-[10px] font-mono font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            {todayDate}
+          </div>
         </div>
-      </div>
+      )}
     </header>
 
     {/* Change Password Modal (outside <header> for clean light/dark input styling) */}
