@@ -14,6 +14,7 @@ import { TrainingTable } from '../components/TrainingTable';
 import { WarningTable } from '../components/WarningTable';
 import { Microsoft365Settings } from '../components/m365/Microsoft365Settings';
 import { PWASettingsView } from '../components/pwa/PWASettingsView';
+import { AttendancePruneCard } from '../components/settings/AttendancePruneCard';
 import { numberToArabicWords } from '../utils/numberToArabicWords';
 import { PerformanceAppraisalExcelSheet } from '../components/performance_appraisal/PerformanceAppraisalExcelSheet';
 import { ExitProcedureChecklistTemplate } from '../components/templates/ExitProcedureChecklistTemplate';
@@ -2909,7 +2910,9 @@ export const SettingsSecurityView: React.FC = () => {
           </div>
         )}
         {activeTab === 'maintenance' && (
-          <div className="text-center py-12 bg-rose-500/5 rounded-2xl border border-rose-500/20 max-w-2xl mx-auto p-8 my-4">
+          <div className="py-4">
+            <AttendancePruneCard language={language} isDark={theme === 'dark'} />
+            <div className="text-center py-12 bg-rose-500/5 rounded-2xl border border-rose-500/20 max-w-2xl mx-auto p-8 my-4">
             <span className="material-symbols-outlined text-6xl text-rose-500 mb-4 animate-pulse">warning</span>
             <h3 className="text-2xl font-bold text-rose-400 mb-2">
               {t('منطقة الصيانة - تفريغ البيانات التشغيلية', 'Maintenance - Clear Operational Data')}
@@ -2927,6 +2930,7 @@ export const SettingsSecurityView: React.FC = () => {
               <span className="material-symbols-outlined text-xl">delete_sweep</span>
               {t('مسح البيانات التشغيلية', 'Clear Operational Data')}
             </button>
+          </div>
           </div>
         )}
       </div>

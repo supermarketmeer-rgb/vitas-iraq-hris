@@ -6431,6 +6431,84 @@ app.get('/api/attendance', async (req, res) => {
   }
 });
 
+// ─── Safe Attendance Pruning / Archival Maintenance Endpoints ────────────
+app.get('/api/attendance/prune-preview', async (req, res) => {
+  try {
+    const beforeDate = String(req.query.beforeDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+      return res.status(400).json({ success: false, error: 'يرجى تحديد تاريخ صحيح بصيغة YYYY-MM-DD' });
+    }
+    const [stats] = await query(
+      `SELECT
+         COUNT(*) AS total_rows,
+         SUM(CASE WHEN attendance_date < ? THEN 1 ELSE 0 END) AS matching_rows,
+         DATE_FORMAT(MIN(attendance_date), '%Y-%m-%d') AS oldest_date,
+         DATE_FORMAT(MAX(attendance_date), '%Y-%m-%d') AS newest_date
+       FROM attendance`,
+      [beforeDate]
+    );
+    res.json({
+      success: true,
+      beforeDate,
+      totalRows: Number(stats?.total_rows || 0),
+      matchingRows: Number(stats?.matching_rows || 0),
+      oldestDate: stats?.oldest_date || null,
+      newestDate: stats?.newest_date || null,
+    });
+  } catch (err) {
+    console.error('Error in GET /api/attendance/prune-preview:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/attendance/prune', async (req, res) => {
+  try {
+    const beforeDate = String(req.body?.beforeDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+      return res.status(400).json({ success: false, error: 'تاريخ غير صالح (YYYY-MM-DD)' });
+    }
+
+    // Safety guard: forbid deleting records within the last 30 days (protects active payroll/timesheet cycle)
+    const minSafeDate = new Date();
+    minSafeDate.setDate(minSafeDate.getDate() - 30);
+    const minSafeStr = `${minSafeDate.getFullYear()}-${String(minSafeDate.getMonth() + 1).padStart(2, '0')}-${String(minSafeDate.getDate()).padStart(2, '0')}`;
+    if (beforeDate > minSafeStr) {
+      return res.status(400).json({
+        success: false,
+        error: `للحماية، لا يمكن حذف سجلات أحدث من ${minSafeStr} (يجب أن تكون أقدم من 30 يوماً على الأقل).`
+      });
+    }
+
+    const delResult = await query('DELETE FROM attendance WHERE attendance_date < ?', [beforeDate]);
+    const deletedCount = Number(delResult?.affectedRows || 0);
+
+    // Reclaim table space safely (ignore if engine/privileges restrict OPTIMIZE)
+    await query('OPTIMIZE TABLE attendance').catch(() => {});
+
+    const [rem] = await query('SELECT COUNT(*) AS cnt FROM attendance').catch(() => [{ cnt: 0 }]);
+    const remainingCount = Number(rem?.cnt || 0);
+
+    if (deletedCount > 0 && typeof broadcastRealtimeEvent === 'function') {
+      broadcastRealtimeEvent({
+        type: 'DATA_CHANGED',
+        table: 'attendance',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    res.json({
+      success: true,
+      beforeDate,
+      deletedCount,
+      remainingCount,
+      message: `تم حذف ${deletedCount.toLocaleString('en-US')} سجل حضور أقدم من ${beforeDate} بنجاح.`
+    });
+  } catch (err) {
+    console.error('Error in POST /api/attendance/prune:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Cloud Attendance Sync Endpoint for Desktop AttendanceSync client
 const handleCloudAttendanceSync = async (req, res) => {
   try {
