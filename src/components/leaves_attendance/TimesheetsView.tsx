@@ -116,6 +116,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [attendanceExceptions, setAttendanceExceptions] = useState<any[]>([]);
+  const [liveAttendance, setLiveAttendance] = useState<any[]>([]);
 
   // Active cycle exact start/end Date bounds (e.g. 2026-12 -> 21-11-2026 To 20-12-2026)
   const activeCycleBounds = useMemo(() => {
@@ -340,6 +341,31 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     };
   };
 
+  // Load live biometric attendance records from MySQL (/api/attendance) for the active 21->20 cycle
+  useEffect(() => {
+    let isMounted = true;
+    const fetchLiveAttendance = async () => {
+      try {
+        const url = `/api/attendance?start_date=${encodeURIComponent(activeCycleBounds.startIso)}&end_date=${encodeURIComponent(activeCycleBounds.endIso)}&limit=25000`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+        if (isMounted) setLiveAttendance(rows);
+      } catch (err) {
+        console.warn('Could not load live biometric attendance for timesheet:', err);
+      }
+    };
+
+    void fetchLiveAttendance();
+    const onRefresh = () => { void fetchLiveAttendance(); };
+    window.addEventListener('hris:attendance-updated', onRefresh);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('hris:attendance-updated', onRefresh);
+    };
+  }, [activeCycleBounds.startIso, activeCycleBounds.endIso]);
+
   // Load bundled official timesheet dataset
   useEffect(() => {
     let isMounted = true;
@@ -375,44 +401,78 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   }, []);
 
   // Build employees' timesheets strictly for the active cycle (e.g. 21-11-2026 To 20-12-2026)
+  // merged live with biometric punches from /api/attendance + official Badge No from master employees
   const employees = useMemo<EmployeeTimesheetData[]>(() => {
     if (!rawEmployees.length) return [];
 
-    // Helper to resolve official Badge No from the main `employees` table
+    // Helper to normalize names for reliable cross-matching between ZKTeco, master DB & timesheet
     const normName = (s?: string) =>
       String(s || '')
         .toLowerCase()
+        .replace(/^zkteco:\s*/i, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
         .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
         .trim();
+
+    const trimHHMM = (t?: string | null) => {
+      const s = String(t || '').trim();
+      if (!s) return '';
+      const m = s.match(/(\d{1,2}):(\d{2})/);
+      return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+    };
 
     const extractCodeBadge = (code?: string) => {
       const m = String(code || '').trim().match(/(?:^|[-_\s])(v\d+)(?:$)/i);
       return m ? m[1].toUpperCase() : '';
     };
 
-    const resolveMasterBadge = (emp: EmployeeTimesheetData): string => {
+    // Index live biometric attendance rows by employee_id|date and normalizedName|date
+    const attByEmpIdDate = new Map<string, any>();
+    const attByNameDate = new Map<string, any>();
+    for (const row of liveAttendance || []) {
+      const rowDate = String(row.date || row.attendance_date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rowDate)) continue;
+      const eid = String(row.employee_id || row.employee_number || '').trim();
+      if (eid) {
+        attByEmpIdDate.set(`${eid}|${rowDate}`, row);
+      }
+      const candidateNames = [
+        row.employee_name_en,
+        row.employee_name_ar,
+        row.full_name_en,
+        row.full_name_ar,
+        row.notes,
+      ]
+        .filter(Boolean)
+        .map(normName);
+      for (const cn of candidateNames) {
+        if (cn && !attByNameDate.has(`${cn}|${rowDate}`)) {
+          attByNameDate.set(`${cn}|${rowDate}`, row);
+        }
+      }
+    }
+
+    const findMasterEmployee = (emp: EmployeeTimesheetData): any | null => {
       const targetName = normName(emp.name);
       const codeToken = extractCodeBadge(emp.code);
       const rawCodeLow = String(emp.code || '').trim().toLowerCase();
 
-      const matched = (masterEmployees || []).find((m: any) => {
-        const mBadge = String(m.badgeNo || m.badge_no || '').trim();
-        const mEmpId = String(m.employeeId || m.employee_id || '').trim();
-        const mNames = [m.fullNameEn, m.fullName, m.fullNameAr, m.full_name_en, m.full_name_ar, m.name]
-          .filter(Boolean)
-          .map(normName);
+      return (
+        (masterEmployees || []).find((m: any) => {
+          const mBadge = String(m.badgeNo || m.badge_no || '').trim();
+          const mEmpId = String(m.employeeId || m.employee_id || '').trim();
+          const mNames = [m.fullNameEn, m.fullName, m.fullNameAr, m.full_name_en, m.full_name_ar, m.name]
+            .filter(Boolean)
+            .map(normName);
 
-        if (targetName && mNames.includes(targetName)) return true;
-        if (codeToken && (mBadge.toUpperCase() === codeToken || mEmpId.toUpperCase() === codeToken)) return true;
-        if (rawCodeLow && (mBadge.toLowerCase() === rawCodeLow || mEmpId.toLowerCase() === rawCodeLow)) return true;
-        return false;
-      });
-
-      if (matched) {
-        const officialBadge = String((matched as any).badgeNo || (matched as any).badge_no || (matched as any).employeeId || (matched as any).employee_id || '').trim();
-        if (officialBadge) return officialBadge;
-      }
-      return codeToken || emp.code;
+          if (targetName && mNames.includes(targetName)) return true;
+          if (codeToken && (mBadge.toUpperCase() === codeToken || mEmpId.toUpperCase() === codeToken)) return true;
+          if (rawCodeLow && (mBadge.toLowerCase() === rawCodeLow || mEmpId.toLowerCase() === rawCodeLow)) return true;
+          return false;
+        }) || null
+      );
     };
 
     const approvedLeaves = (leaveRequests || []).filter((lr: any) => {
@@ -421,6 +481,40 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     });
 
     return rawEmployees.map((emp) => {
+      const matchedMaster = findMasterEmployee(emp);
+      const codeToken = extractCodeBadge(emp.code);
+      const officialBadge = matchedMaster
+        ? String(matchedMaster.badgeNo || matchedMaster.badge_no || matchedMaster.employeeId || matchedMaster.employee_id || '').trim() || codeToken || emp.code
+        : codeToken || emp.code;
+
+      const masterEmpIds = Array.from(
+        new Set(
+          [
+            matchedMaster?.employeeId,
+            matchedMaster?.employee_id,
+            matchedMaster?.biometricId,
+            matchedMaster?.biometric_id,
+          ]
+            .map((v) => String(v || '').trim())
+            .filter(Boolean)
+        )
+      );
+
+      const masterNames = Array.from(
+        new Set(
+          [
+            emp.name,
+            matchedMaster?.fullNameEn,
+            matchedMaster?.fullName,
+            matchedMaster?.fullNameAr,
+            matchedMaster?.full_name_en,
+            matchedMaster?.full_name_ar,
+          ]
+            .map(normName)
+            .filter(Boolean)
+        )
+      );
+
       const existingByIso = new Map<string, TimesheetRecord>();
       (emp.records || []).forEach((r) => {
         if (r.isoDate) existingByIso.set(r.isoDate, r);
@@ -439,8 +533,24 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       });
 
       const cycleRecords: TimesheetRecord[] = activeCycleBounds.days.map((d) => {
+        // 1. Look up live biometric punch from /api/attendance first
+        let liveRow: any = null;
+        for (const eid of masterEmpIds) {
+          const hit = attByEmpIdDate.get(`${eid}|${d.isoDate}`);
+          if (hit) { liveRow = hit; break; }
+        }
+        if (!liveRow) {
+          for (const mn of masterNames) {
+            const hit = attByNameDate.get(`${mn}|${d.isoDate}`);
+            if (hit) { liveRow = hit; break; }
+          }
+        }
+
+        const liveIn = liveRow ? trimHHMM(liveRow.check_in || liveRow.first_punch) : '';
+        const liveOut = liveRow ? trimHHMM(liveRow.check_out || liveRow.last_punch) : '';
+
         const matched = existingByIso.get(d.isoDate);
-        if (matched) {
+        if (matched && !liveIn && !liveOut) {
           return {
             ...matched,
             dayName: d.dayName,
@@ -451,10 +561,10 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
 
         const isThursday = d.dayName === 'الخميس';
         const reqNum = isThursday ? 7 : 8;
-        let annualLeaveNum = 0;
-        let sickLeaveNum = 0;
-        let otherLeaveNum = 0;
-        let otherLeaveType = '';
+        let annualLeaveNum = matched?.annualLeaveNum || 0;
+        let sickLeaveNum = matched?.sickLeaveNum || 0;
+        let otherLeaveNum = matched?.otherLeaveNum || 0;
+        let otherLeaveType = matched?.otherLeaveType || '';
 
         const matchedLeave = empLeaves.find((lr: any) => {
           const s = String(lr.startDate || lr.start_date || '').slice(0, 10);
@@ -481,8 +591,8 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           dayType: 'يوم عمل',
           requiredHours: formatHHMM(reqNum),
           requiredHoursNum: reqNum,
-          firstIn: '',
-          lastOut: '',
+          firstIn: liveIn || matched?.firstIn || '',
+          lastOut: liveOut || matched?.lastOut || '',
           lunchBreak: '00:00',
           lunchBreakNum: 0,
           annualLeave: annualLeaveNum > 0 ? formatHHMM(annualLeaveNum) : '',
@@ -492,23 +602,23 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           otherLeave: otherLeaveNum > 0 ? formatHHMM(otherLeaveNum) : '',
           otherLeaveNum,
           otherLeaveType,
-          outsideOffice: '',
-          outsideOfficeNum: 0,
+          outsideOffice: matched?.outsideOffice || '',
+          outsideOfficeNum: matched?.outsideOfficeNum || 0,
           actualHours: '00:00',
           actualHoursNum: 0,
-          remarks: '',
+          remarks: liveIn && !liveOut ? 'بصمة خروج ناقصة' : (matched?.remarks || ''),
         };
       });
 
       return normalizeAndRecalculateEmployee({
         ...emp,
-        badgeNo: resolveMasterBadge(emp),
+        badgeNo: officialBadge,
         startDate: activeCycleBounds.startStr,
         endDate: activeCycleBounds.endStr,
         records: cycleRecords,
       });
     });
-  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees]);
+  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees, liveAttendance]);
 
   // Filtered branches list
   const branches = useMemo(() => {
