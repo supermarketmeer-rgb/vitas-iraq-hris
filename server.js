@@ -9925,7 +9925,7 @@ app.get('/api/direct-supervisors', async (req, res) => {
     const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const isInvalidSup = (s) => {
       const v = norm(s);
-      return !v || v === 'n/a' || v === 'na' || v === '-' || v === 'none' || v === 'غير محدد' || v === 'لا يوجد' || v === 'null';
+      return !v || v.length < 2 || /^\d+$/.test(v) || v === '0' || v === 'n/a' || v === 'na' || v === '-' || v === '—' || v === 'none' || v === 'غير محدد' || v === 'لا يوجد' || v === 'null';
     };
 
     // Build employee lookup by AR name, EN name, badge_no, employee_id
