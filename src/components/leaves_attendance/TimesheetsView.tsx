@@ -193,11 +193,17 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     return h * 60 + m;
   };
 
-  // Automatic calculation & normalization engine based on synced biometric punches and leaves
-  const normalizeAndRecalculateEmployee = (emp: EmployeeTimesheetData): EmployeeTimesheetData => {
+  // Automatic calculation & normalization engine based on synced biometric punches, leaves & attendance_exceptions
+  const normalizeAndRecalculateEmployee = (emp: EmployeeTimesheetData, empException?: any | null): EmployeeTimesheetData => {
     let totReq = 0, totAct = 0, totLunch = 0, totAnn = 0, totSick = 0, totOth = 0, totOut = 0, totAbs = 0;
     const isEligibleForOt = isCleanerOrSupervisor(emp);
     let holidayOtDaysCount = 0;
+    const isActiveExc = Boolean(empException && empException.is_active !== 0 && empException.is_active !== false);
+    const excType = String(empException?.exception_type || '').toLowerCase();
+    const isPermanentExc = isActiveExc && (excType === 'permanent' || excType === 'full' || excType === 'دائم');
+    const isPartialExc = isActiveExc && !isPermanentExc;
+    const excArrivalMins = isPartialExc ? parseTimeToMins(empException?.arrival_time) : null;
+    const excLabel = String(empException?.timesheet_rule || empException?.reason || '').trim();
 
     const newRecords = (emp.records || []).map(rec => {
       const isWeekendFromPolicy = (dayName: string): boolean => {
@@ -277,6 +283,15 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         const maxDailyHours = isThursday ? 7 : 8;
         const maxDailyMins = maxDailyHours * 60;
         actMins = Math.min(maxDailyMins, Math.max(0, rawDuration - lunchMins));
+
+        // Partial Attendance Exception: if employee arrived on/before approved arrival_time, credit full working day
+        if (isPartialExc && excArrivalMins !== null && inM <= excArrivalMins) {
+          actMins = Math.max(actMins, reqHours * 60);
+          if (!remarks) remarks = excLabel || `استثناء جزئي (${empException.arrival_time})`;
+        } else if (isPermanentExc && actMins < reqHours * 60) {
+          actMins = reqHours * 60;
+          if (!remarks) remarks = excLabel || 'استثناء دائم من البصمة';
+        }
       } else if (leaveHours >= (reqHours > 0 ? reqHours : 7)) {
         dayType = rec.annualLeaveNum > 0 ? 'إجازة سنوية' : (rec.sickLeaveNum > 0 ? 'إجازة مرضية' : 'إجازة أخرى');
         actMins = 0;
@@ -284,12 +299,27 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       } else {
         const now = new Date();
         const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const hasSinglePunch = inM !== null || outM !== null;
         if (rec.isoDate && rec.isoDate > todayIso) {
           // Future working day in the current cycle — do not count as absence yet
           dayType = 'يوم عمل';
           actMins = 0;
           lunchMins = 0;
           absenceHours = 0;
+        } else if (isPermanentExc) {
+          // Permanent Biometric Exemption (e.g. GMs / permanently exempt staff) -> Full working day, 0 absence
+          dayType = 'يوم عمل';
+          actMins = reqHours * 60;
+          lunchMins = 60;
+          absenceHours = 0;
+          if (!remarks) remarks = excLabel || 'استثناء دائم من البصمة';
+        } else if (isPartialExc && hasSinglePunch) {
+          // Partial Exception with at least one punch (field duty / flexible arrival) -> Present, 0 absence
+          dayType = 'يوم عمل';
+          actMins = reqHours * 60;
+          lunchMins = 60;
+          absenceHours = 0;
+          remarks = excLabel || `استثناء حضور جزئي${empException?.arrival_time ? ` (${empException.arrival_time})` : ''}`;
         } else {
           // No punch & no approved full leave -> true absence
           dayType = 'يوم غياب';
@@ -653,15 +683,36 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         };
       });
 
-      return normalizeAndRecalculateEmployee({
-        ...emp,
-        badgeNo: officialBadge,
-        startDate: activeCycleBounds.startStr,
-        endDate: activeCycleBounds.endStr,
-        records: cycleRecords,
-      });
+      // Match active attendance exception for this employee (by badge, employee_code, system_id, or normalized name)
+      const officialBadgeLow = officialBadge.toLowerCase();
+      const matchedException = (attendanceExceptions || []).find((exc: any) => {
+        if (exc.is_active === 0 || exc.is_active === false) return false;
+        const excBadge = String(exc.badge_no || '').trim().toLowerCase();
+        const excCode = String(exc.employee_code || '').trim().toLowerCase();
+        const excSys = String(exc.system_id || '').trim().toLowerCase();
+        const excNameAr = normName(exc.loan_officer_name);
+        const excNameEn = normName(exc.name_en);
+
+        if (excBadge && (excBadge === officialBadgeLow || excBadge === empCodeLow || empCodeLow.includes(excBadge))) return true;
+        if (excCode && (excCode === officialBadgeLow || excCode === empCodeLow || masterEmpIds.some((id) => id.toLowerCase() === excCode))) return true;
+        if (excSys && (excSys === officialBadgeLow || excSys === empCodeLow || masterEmpIds.some((id) => id.toLowerCase() === excSys))) return true;
+        if (excNameAr && masterNames.includes(excNameAr)) return true;
+        if (excNameEn && masterNames.includes(excNameEn)) return true;
+        return false;
+      }) || null;
+
+      return normalizeAndRecalculateEmployee(
+        {
+          ...emp,
+          badgeNo: officialBadge,
+          startDate: activeCycleBounds.startStr,
+          endDate: activeCycleBounds.endStr,
+          records: cycleRecords,
+        },
+        matchedException
+      );
     });
-  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees, liveAttendance, publicHolidays]);
+  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees, liveAttendance, publicHolidays, attendanceExceptions]);
 
   // Filtered branches list
   const branches = useMemo(() => {
