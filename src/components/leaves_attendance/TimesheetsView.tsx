@@ -117,6 +117,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
   const [attendanceExceptions, setAttendanceExceptions] = useState<any[]>([]);
   const [liveAttendance, setLiveAttendance] = useState<any[]>([]);
+  const [publicHolidays, setPublicHolidays] = useState<any[]>([]);
 
   // Active cycle exact start/end Date bounds (e.g. 2026-12 -> 21-11-2026 To 20-12-2026)
   const activeCycleBounds = useMemo(() => {
@@ -341,6 +342,29 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     };
   };
 
+  // Load live public holidays from BOTH /api/calendar/holidays (company_holidays) and /api/holidays
+  useEffect(() => {
+    let isMounted = true;
+    const fetchHolidays = async () => {
+      try {
+        const [res1, res2] = await Promise.all([
+          fetch('/api/calendar/holidays').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          fetch('/api/holidays').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        ]);
+        const list1 = Array.isArray(res1) ? res1 : (Array.isArray(res1?.data) ? res1.data : []);
+        const list2 = Array.isArray(res2) ? res2 : (Array.isArray(res2?.data) ? res2.data : []);
+        if (isMounted) setPublicHolidays([...list1, ...list2]);
+      } catch {}
+    };
+    void fetchHolidays();
+    const onHolidayUpdate = () => { void fetchHolidays(); };
+    window.addEventListener('hris:holidays-updated', onHolidayUpdate);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('hris:holidays-updated', onHolidayUpdate);
+    };
+  }, []);
+
   // Load live biometric attendance records from MySQL (/api/attendance) for the active 21->20 cycle
   useEffect(() => {
     let isMounted = true;
@@ -427,6 +451,19 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       const m = String(code || '').trim().match(/(?:^|[-_\s])(v\d+)(?:$)/i);
       return m ? m[1].toUpperCase() : '';
     };
+
+    // Index public holidays by exact YYYY-MM-DD and recurring MM-DD
+    const holidayExactMap = new Map<string, string>();
+    const holidayRecurringMap = new Map<string, string>();
+    for (const h of publicHolidays || []) {
+      const rawDate = String(h.holiday_date || h.start_date || h.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) continue;
+      const hName = String(h.name_ar || h.name || h.name_en || 'عطلة رسمية').trim();
+      holidayExactMap.set(rawDate, hName);
+      if (h.is_recurring || h.recurring_yearly) {
+        holidayRecurringMap.set(rawDate.slice(5), hName);
+      }
+    }
 
     // Index live biometric attendance rows by employee_id|date and normalizedName|date
     const attByEmpIdDate = new Map<string, any>();
@@ -549,8 +586,11 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         const liveIn = liveRow ? trimHHMM(liveRow.check_in || liveRow.first_punch) : '';
         const liveOut = liveRow ? trimHHMM(liveRow.check_out || liveRow.last_punch) : '';
 
+        const holidayName = holidayExactMap.get(d.isoDate) || holidayRecurringMap.get(d.isoDate.slice(5)) || '';
+        const isPublicHoliday = Boolean(holidayName);
+
         const matched = existingByIso.get(d.isoDate);
-        if (matched && !liveIn && !liveOut) {
+        if (matched && !liveIn && !liveOut && !isPublicHoliday) {
           return {
             ...matched,
             dayName: d.dayName,
@@ -560,7 +600,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         }
 
         const isThursday = d.dayName === 'الخميس';
-        const reqNum = isThursday ? 7 : 8;
+        const reqNum = isPublicHoliday ? 0 : (isThursday ? 7 : 8);
         let annualLeaveNum = matched?.annualLeaveNum || 0;
         let sickLeaveNum = matched?.sickLeaveNum || 0;
         let otherLeaveNum = matched?.otherLeaveNum || 0;
@@ -572,7 +612,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           return s && d.isoDate >= s && d.isoDate <= e;
         });
 
-        if (matchedLeave) {
+        if (matchedLeave && !isPublicHoliday) {
           const lType = String(matchedLeave.type || matchedLeave.leave_type || '').toLowerCase();
           if (lType.includes('annual') || lType.includes('سنو')) {
             annualLeaveNum = reqNum;
@@ -588,7 +628,8 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           dayName: d.dayName,
           date: d.date,
           isoDate: d.isoDate,
-          dayType: 'يوم عمل',
+          dayType: isPublicHoliday ? 'يوم عطلة' : 'يوم عمل',
+          isHoliday: isPublicHoliday,
           requiredHours: formatHHMM(reqNum),
           requiredHoursNum: reqNum,
           firstIn: liveIn || matched?.firstIn || '',
@@ -606,7 +647,9 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
           outsideOfficeNum: matched?.outsideOfficeNum || 0,
           actualHours: '00:00',
           actualHoursNum: 0,
-          remarks: liveIn && !liveOut ? 'بصمة خروج ناقصة' : (matched?.remarks || ''),
+          remarks: isPublicHoliday
+            ? holidayName
+            : (liveIn && !liveOut ? 'بصمة خروج ناقصة' : (matched?.remarks || '')),
         };
       });
 
@@ -618,7 +661,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         records: cycleRecords,
       });
     });
-  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees, liveAttendance]);
+  }, [rawEmployees, activeCycleBounds, appSettings, leaveRequests, masterEmployees, liveAttendance, publicHolidays]);
 
   // Filtered branches list
   const branches = useMemo(() => {
