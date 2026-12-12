@@ -704,6 +704,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       return normalizeAndRecalculateEmployee(
         {
           ...emp,
+          location: /^sul[ae]y?maniy?a?h?$/i.test(String(emp.location || '').trim()) ? 'Sulaymaniya' : emp.location,
           badgeNo: officialBadge,
           startDate: activeCycleBounds.startStr,
           endDate: activeCycleBounds.endStr,
