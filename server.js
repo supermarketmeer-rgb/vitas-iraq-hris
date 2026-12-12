@@ -10065,9 +10065,20 @@ app.delete('/api/direct-supervisors/:id', async (req, res) => {
 let excTypeColChecked = false;
 async function ensureExceptionTypeColumn() {
   if (excTypeColChecked) return;
-  try {
-    await query("ALTER TABLE attendance_exceptions ADD COLUMN exception_type VARCHAR(30) DEFAULT 'partial'");
-  } catch { }
+  const alterCols = [
+    "ALTER TABLE attendance_exceptions ADD COLUMN exception_type VARCHAR(30) DEFAULT 'partial'",
+    "ALTER TABLE attendance_exceptions ADD COLUMN exception_code VARCHAR(16) DEFAULT ''",
+    "ALTER TABLE attendance_exceptions ADD COLUMN exception_category VARCHAR(100) DEFAULT ''",
+    "ALTER TABLE attendance_exceptions ADD COLUMN effect_mode VARCHAR(40) DEFAULT 'diff_as_outside_office'",
+    "ALTER TABLE attendance_exceptions ADD COLUMN required_days VARCHAR(120) DEFAULT ''",
+    "ALTER TABLE attendance_exceptions ADD COLUMN daily_reduction_hours DECIMAL(4,2) DEFAULT 0",
+    "ALTER TABLE attendance_exceptions ADD COLUMN effective_from VARCHAR(20) DEFAULT ''",
+    "ALTER TABLE attendance_exceptions ADD COLUMN effective_to VARCHAR(20) DEFAULT ''",
+    "ALTER TABLE attendance_exceptions ADD COLUMN approved_by VARCHAR(120) DEFAULT ''"
+  ];
+  for (const sql of alterCols) {
+    try { await query(sql); } catch { }
+  }
   excTypeColChecked = true;
 }
 
@@ -10077,7 +10088,15 @@ app.get('/api/attendance-exceptions', async (req, res) => {
     const rows = await query('SELECT * FROM attendance_exceptions ORDER BY id DESC');
     res.json(rows.map(r => ({
       ...r,
-      exception_type: r.exception_type || 'partial'
+      exception_type: r.exception_type || 'partial',
+      exception_code: r.exception_code || '',
+      exception_category: r.exception_category || '',
+      effect_mode: r.effect_mode || (r.exception_type === 'permanent' ? 'full_exempt' : 'diff_as_outside_office'),
+      required_days: r.required_days || '',
+      daily_reduction_hours: Number(r.daily_reduction_hours || 0),
+      effective_from: r.effective_from || '',
+      effective_to: r.effective_to || '',
+      approved_by: r.approved_by || ''
     })));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10090,19 +10109,24 @@ app.post('/api/attendance-exceptions', async (req, res) => {
     const {
       badge_no, employee_code, office_name, job_title, loan_officer_name,
       arrival_time, reason, timesheet_rule, name_en,
-      job_title_en, system_id, notes, is_active = 1, exception_type = 'partial'
+      job_title_en, system_id, notes, is_active = 1, exception_type = 'partial',
+      exception_code = '', exception_category = '', effect_mode = '',
+      required_days = '', daily_reduction_hours = 0,
+      effective_from = '', effective_to = '', approved_by = ''
     } = req.body;
 
     if (!badge_no) {
       return res.status(400).json({ error: 'Badge number is required' });
     }
 
-    const cleanType = exception_type === 'permanent' ? 'permanent' : 'partial';
+    const cleanType = ['permanent', 'temporary', 'partial'].includes(exception_type) ? exception_type : 'partial';
+    const cleanEffect = effect_mode || (cleanType === 'permanent' ? 'full_exempt' : 'diff_as_outside_office');
 
     const result = await query(
       `INSERT INTO attendance_exceptions 
-       (badge_no, employee_code, office_name, job_title, loan_officer_name, arrival_time, reason, timesheet_rule, name_en, job_title_en, system_id, notes, is_active, exception_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (badge_no, employee_code, office_name, job_title, loan_officer_name, arrival_time, reason, timesheet_rule, name_en, job_title_en, system_id, notes, is_active, exception_type,
+        exception_code, exception_category, effect_mode, required_days, daily_reduction_hours, effective_from, effective_to, approved_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         badge_no.trim(),
         employee_code ? employee_code.trim() : null,
@@ -10117,10 +10141,18 @@ app.post('/api/attendance-exceptions', async (req, res) => {
         system_id || null,
         notes || null,
         is_active ? 1 : 0,
-        cleanType
+        cleanType,
+        exception_code || '',
+        exception_category || '',
+        cleanEffect,
+        Array.isArray(required_days) ? required_days.join(',') : (required_days || ''),
+        Number(daily_reduction_hours || 0),
+        effective_from || '',
+        effective_to || '',
+        approved_by || ''
       ]
     );
-    res.status(201).json({ success: true, id: result.insertId, exception_type: cleanType, message: 'Attendance exception added successfully' });
+    res.status(201).json({ success: true, id: result.insertId, exception_type: cleanType, effect_mode: cleanEffect, message: 'Attendance exception added successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -10132,15 +10164,21 @@ app.put('/api/attendance-exceptions/:id', async (req, res) => {
     const {
       badge_no, employee_code, office_name, job_title, loan_officer_name,
       arrival_time, reason, timesheet_rule, name_en,
-      job_title_en, system_id, notes, is_active, exception_type = 'partial'
+      job_title_en, system_id, notes, is_active, exception_type = 'partial',
+      exception_code = '', exception_category = '', effect_mode = '',
+      required_days = '', daily_reduction_hours = 0,
+      effective_from = '', effective_to = '', approved_by = ''
     } = req.body;
 
-    const cleanType = exception_type === 'permanent' ? 'permanent' : 'partial';
+    const cleanType = ['permanent', 'temporary', 'partial'].includes(exception_type) ? exception_type : 'partial';
+    const cleanEffect = effect_mode || (cleanType === 'permanent' ? 'full_exempt' : 'diff_as_outside_office');
 
     await query(
       `UPDATE attendance_exceptions 
        SET badge_no = ?, employee_code = ?, office_name = ?, job_title = ?, loan_officer_name = ?, arrival_time = ?,
-           reason = ?, timesheet_rule = ?, name_en = ?, job_title_en = ?, system_id = ?, notes = ?, is_active = ?, exception_type = ?
+           reason = ?, timesheet_rule = ?, name_en = ?, job_title_en = ?, system_id = ?, notes = ?, is_active = ?, exception_type = ?,
+           exception_code = ?, exception_category = ?, effect_mode = ?, required_days = ?, daily_reduction_hours = ?,
+           effective_from = ?, effective_to = ?, approved_by = ?
        WHERE id = ?`,
       [
         badge_no?.trim(),
@@ -10157,10 +10195,18 @@ app.put('/api/attendance-exceptions/:id', async (req, res) => {
         notes || null,
         is_active !== undefined ? (is_active ? 1 : 0) : 1,
         cleanType,
+        exception_code || '',
+        exception_category || '',
+        cleanEffect,
+        Array.isArray(required_days) ? required_days.join(',') : (required_days || ''),
+        Number(daily_reduction_hours || 0),
+        effective_from || '',
+        effective_to || '',
+        approved_by || '',
         req.params.id
       ]
     );
-    res.json({ success: true, exception_type: cleanType, message: 'Attendance exception updated successfully' });
+    res.json({ success: true, exception_type: cleanType, effect_mode: cleanEffect, message: 'Attendance exception updated successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

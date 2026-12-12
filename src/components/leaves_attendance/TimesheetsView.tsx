@@ -200,10 +200,25 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
     let holidayOtDaysCount = 0;
     const isActiveExc = Boolean(empException && empException.is_active !== 0 && empException.is_active !== false);
     const excType = String(empException?.exception_type || '').toLowerCase();
-    const isPermanentExc = isActiveExc && (excType === 'permanent' || excType === 'full' || excType === 'دائم');
-    const isPartialExc = isActiveExc && !isPermanentExc;
-    const excArrivalMins = isPartialExc ? parseTimeToMins(empException?.arrival_time) : null;
+    const excMode = String(empException?.effect_mode || (excType === 'permanent' ? 'full_exempt' : 'diff_as_outside_office')).toLowerCase();
+    const excCode = String(empException?.exception_code || '').trim();
+    const excFrom = String(empException?.effective_from || '').slice(0, 10);
+    const excTo = String(empException?.effective_to || '').slice(0, 10);
+    const excRequiredDays = String(empException?.required_days || '')
+      .split(',')
+      .map((s: string) => s.trim())
+      .filter(Boolean);
+    const excReductionHours = Math.max(0, Number(empException?.daily_reduction_hours || 0));
     const excLabel = String(empException?.timesheet_rule || empException?.reason || '').trim();
+    const excTag = excCode ? `${excCode}: ${excLabel || 'استثناء معتمد'}` : (excLabel || 'استثناء معتمد');
+
+    const isExcValidOnDate = (isoDate?: string) => {
+      if (!isActiveExc) return false;
+      if (!isoDate) return true;
+      if (excFrom && isoDate < excFrom) return false;
+      if (excTo && isoDate > excTo) return false;
+      return true;
+    };
 
     const newRecords = (emp.records || []).map(rec => {
       const isWeekendFromPolicy = (dayName: string): boolean => {
@@ -227,6 +242,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       const isHoliday = rec.dayType && rec.dayType.includes('عطلة') && !isWeekend;
       const isOffRest = rec.dayType && rec.dayType.includes('يوم راحة استثنائي');
       const isThursday = rec.dayName === 'الخميس';
+      const excAppliesToday = isExcValidOnDate(rec.isoDate);
 
       let reqHours = rec.requiredHoursNum;
       if (isWeekend || isHoliday) {
@@ -238,6 +254,7 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       const inM = parseTimeToMins(rec.firstIn);
       const outM = parseTimeToMins(rec.lastOut);
       const hasPunches = inM !== null && outM !== null && outM > inM;
+      const hasSinglePunch = inM !== null || outM !== null;
 
       let actMins = 0;
       let lunchMins = 0;
@@ -245,8 +262,26 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       let absenceHours = 0;
       let remarks = rec.remarks || '';
       let overtime = '0:00';
+      let outOfficeHours = rec.outsideOfficeNum || 0;
+      let otherLeaveNum = rec.otherLeaveNum || 0;
+      let otherLeaveType = rec.otherLeaveType || '';
 
-      const leaveHours = (rec.annualLeaveNum || 0) + (rec.sickLeaveNum || 0) + (rec.otherLeaveNum || 0) + (rec.outsideOfficeNum || 0);
+      // Reduced Hours / Lactation Hour (EX-12 / EX-13): automatically credit daily_reduction_hours to otherLeave
+      const appliesReducedHours =
+        excAppliesToday &&
+        excMode === 'reduced_hours' &&
+        excReductionHours > 0 &&
+        !isWeekend &&
+        !isHoliday &&
+        !isOffRest &&
+        (excRequiredDays.length === 0 || excRequiredDays.includes(rec.dayName));
+
+      if (appliesReducedHours && otherLeaveNum < excReductionHours) {
+        otherLeaveNum = Math.min(reqHours, excReductionHours);
+        otherLeaveType = excCode === 'EX-12' ? 'ساعة رضاعة' : 'ساعات مخفضة';
+      }
+
+      const leaveHours = (rec.annualLeaveNum || 0) + (rec.sickLeaveNum || 0) + otherLeaveNum + outOfficeHours;
 
       if (isWeekend || isHoliday || isOffRest) {
         dayType = isWeekend ? 'عطلة نهاية الأسبوع' : (isHoliday ? 'يوم عطلة' : 'يوم راحة استثنائي');
@@ -270,6 +305,15 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
             remarks = 'دوام عطلة - غير مشمول بالأوفرتايم وفق سياسة الشركة';
           }
         }
+      } else if (excAppliesToday && excMode === 'maternity_leave') {
+        // Official Maternity Leave (EX-14)
+        dayType = 'إجازة أمومة';
+        otherLeaveNum = reqHours;
+        otherLeaveType = 'إجازة أمومة';
+        actMins = 0;
+        lunchMins = 0;
+        absenceHours = 0;
+        if (!remarks) remarks = excTag;
       } else if (hasPunches) {
         dayType = 'يوم عمل';
         const rawDuration = outM - inM;
@@ -284,13 +328,22 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         const maxDailyMins = maxDailyHours * 60;
         actMins = Math.min(maxDailyMins, Math.max(0, rawDuration - lunchMins));
 
-        // Partial Attendance Exception: if employee arrived on/before approved arrival_time, credit full working day
-        if (isPartialExc && excArrivalMins !== null && inM <= excArrivalMins) {
-          actMins = Math.max(actMins, reqHours * 60);
-          if (!remarks) remarks = excLabel || `استثناء جزئي (${empException.arrival_time})`;
-        } else if (isPermanentExc && actMins < reqHours * 60) {
-          actMins = reqHours * 60;
-          if (!remarks) remarks = excLabel || 'استثناء دائم من البصمة';
+        // Apply active exception rules when punches are shorter than required hours
+        if (excAppliesToday) {
+          const workedAndLeaveH = (actMins / 60) + (rec.annualLeaveNum || 0) + (rec.sickLeaveNum || 0) + otherLeaveNum;
+          const gapH = Math.max(0, Math.round((reqHours - workedAndLeaveH) * 100) / 100);
+          if (excMode === 'full_exempt' && actMins < reqHours * 60) {
+            actMins = reqHours * 60;
+            if (!remarks) remarks = excTag;
+          } else if (
+            (excMode === 'diff_as_outside_office' || excMode === 'morning_punch_only' || excMode === 'specific_days') &&
+            gapH > 0
+          ) {
+            outOfficeHours = Math.max(outOfficeHours, gapH);
+            if (!remarks) remarks = excTag;
+          } else if (excMode === 'no_deduction_month') {
+            if (!remarks) remarks = excTag;
+          }
         }
       } else if (leaveHours >= (reqHours > 0 ? reqHours : 7)) {
         dayType = rec.annualLeaveNum > 0 ? 'إجازة سنوية' : (rec.sickLeaveNum > 0 ? 'إجازة مرضية' : 'إجازة أخرى');
@@ -299,27 +352,52 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       } else {
         const now = new Date();
         const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const hasSinglePunch = inM !== null || outM !== null;
+        const isRequiredOfficeDay = excRequiredDays.length > 0 && excRequiredDays.includes(rec.dayName);
+
         if (rec.isoDate && rec.isoDate > todayIso) {
           // Future working day in the current cycle — do not count as absence yet
           dayType = 'يوم عمل';
           actMins = 0;
           lunchMins = 0;
           absenceHours = 0;
-        } else if (isPermanentExc) {
-          // Permanent Biometric Exemption (e.g. GMs / permanently exempt staff) -> Full working day, 0 absence
+        } else if (excAppliesToday && excMode === 'full_exempt') {
+          // Full Exemption (EX-02, EX-03, EX-04, EX-05, EX-11, EX-16..EX-19, Permanent)
           dayType = 'يوم عمل';
           actMins = reqHours * 60;
           lunchMins = 60;
           absenceHours = 0;
-          if (!remarks) remarks = excLabel || 'استثناء دائم من البصمة';
-        } else if (isPartialExc && hasSinglePunch) {
-          // Partial Exception with at least one punch (field duty / flexible arrival) -> Present, 0 absence
+          if (!remarks) remarks = excTag;
+        } else if (excAppliesToday && excMode === 'diff_as_outside_office') {
+          // Unjustified difference credited as outside office (EX-01, EX-10, EX-22, EX-23)
           dayType = 'يوم عمل';
-          actMins = reqHours * 60;
-          lunchMins = 60;
+          outOfficeHours = Math.max(outOfficeHours, Math.max(0, reqHours - ((rec.annualLeaveNum || 0) + (rec.sickLeaveNum || 0) + otherLeaveNum)));
+          actMins = 0;
+          lunchMins = 0;
           absenceHours = 0;
-          remarks = excLabel || `استثناء حضور جزئي${empException?.arrival_time ? ` (${empException.arrival_time})` : ''}`;
+          if (!remarks) remarks = excTag;
+        } else if (excAppliesToday && excMode === 'specific_days' && !isRequiredOfficeDay) {
+          // Non-office day under Specific Weekly Days schedule (EX-06, EX-07, EX-08) -> Outside Office Work
+          dayType = 'يوم عمل';
+          outOfficeHours = Math.max(outOfficeHours, reqHours);
+          actMins = 0;
+          lunchMins = 0;
+          absenceHours = 0;
+          if (!remarks) remarks = excTag;
+        } else if (excAppliesToday && (excMode === 'morning_punch_only' || excMode === 'specific_days') && hasSinglePunch) {
+          // Morning check-in punch only (EX-09) or single punch on required day -> Present, gap as outside office
+          dayType = 'يوم عمل';
+          outOfficeHours = Math.max(outOfficeHours, reqHours);
+          actMins = 0;
+          lunchMins = 0;
+          absenceHours = 0;
+          remarks = excTag;
+        } else if (excAppliesToday && (excMode === 'shift_24_48' || excMode === 'part_time_days' || excMode === 'no_deduction_month')) {
+          // Shift 24/48 (EX-20), TSA Part-Time (EX-15), or Monthly No-Deduction Waiver (EX-21)
+          dayType = excMode === 'shift_24_48' ? 'استراحة مناوبة 24/48' : 'يوم عمل';
+          actMins = 0;
+          lunchMins = 0;
+          absenceHours = 0;
+          if (!remarks) remarks = excTag;
         } else {
           // No punch & no approved full leave -> true absence
           dayType = 'يوم غياب';
@@ -337,8 +415,8 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
       totLunch += (lunchMins / 60);
       totAnn += (rec.annualLeaveNum || 0);
       totSick += (rec.sickLeaveNum || 0);
-      totOth += (rec.otherLeaveNum || 0);
-      totOut += (rec.outsideOfficeNum || 0);
+      totOth += otherLeaveNum;
+      totOut += outOfficeHours;
       totAbs += absenceHours;
 
       return {
@@ -350,6 +428,11 @@ export const TimesheetsView: React.FC<TimesheetsViewProps> = ({
         actualHours: formatHHMM(actMins / 60),
         lunchBreakNum: lunchHNum,
         lunchBreak: formatHHMM(lunchMins / 60),
+        otherLeaveNum,
+        otherLeave: otherLeaveNum > 0 ? formatHHMM(otherLeaveNum) : '',
+        otherLeaveType,
+        outsideOfficeNum: outOfficeHours,
+        outsideOffice: outOfficeHours > 0 ? formatHHMM(outOfficeHours) : '',
         remarks,
         overtime,
       };

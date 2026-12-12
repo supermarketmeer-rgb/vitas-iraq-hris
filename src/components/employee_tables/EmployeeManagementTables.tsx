@@ -25,6 +25,15 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useApp } from '../../context/AppContext';
+import {
+  ATTENDANCE_EXCEPTION_CATALOG,
+  EFFECT_MODE_LABELS,
+  EXCEPTION_CATEGORIES,
+  EXCEPTION_WEEKDAYS,
+  getExceptionCatalogByCode,
+  type ExceptionDurationType,
+  type ExceptionEffectMode,
+} from '../../data/attendanceExceptionCatalog';
 import { getDepartmentName } from '../../utils/orgDictionary';
 
 const EXTRA_DEPT_EN_MAP: Record<string, string> = {
@@ -102,7 +111,15 @@ export interface AttendanceExceptionRecord {
   system_id?: string;
   notes?: string;
   is_active?: number | boolean;
-  exception_type?: 'partial' | 'permanent';
+  exception_type?: ExceptionDurationType;
+  exception_code?: string;
+  exception_category?: string;
+  effect_mode?: ExceptionEffectMode;
+  required_days?: string;
+  daily_reduction_hours?: number;
+  effective_from?: string;
+  effective_to?: string;
+  approved_by?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -193,6 +210,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     supervisor_position: ''
   });
 
+  const [exceptionCategoryFilter, setExceptionCategoryFilter] = useState<string>('All');
   const [exceptionForm, setExceptionForm] = useState({
     badge_no: '',
     employee_code: '',
@@ -207,8 +225,86 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     system_id: '',
     notes: '',
     is_active: 1,
-    exception_type: 'partial' as 'partial' | 'permanent'
+    exception_type: 'partial' as ExceptionDurationType,
+    exception_code: '',
+    exception_category: '',
+    effect_mode: 'diff_as_outside_office' as ExceptionEffectMode,
+    required_days: '',
+    daily_reduction_hours: 0,
+    effective_from: '',
+    effective_to: '',
+    approved_by: ''
   });
+
+  const resetEmptyExceptionForm = () => ({
+    badge_no: '',
+    employee_code: '',
+    office_name: '',
+    job_title: '',
+    loan_officer_name: '',
+    arrival_time: '',
+    reason: '',
+    timesheet_rule: 'يحسب وقت الحضور مع الاجازات و يعتبر الفرق الغير مبرر كله كعمل خارج المكتب',
+    name_en: '',
+    job_title_en: '',
+    system_id: '',
+    notes: '',
+    is_active: 1,
+    exception_type: 'partial' as ExceptionDurationType,
+    exception_code: '',
+    exception_category: '',
+    effect_mode: 'diff_as_outside_office' as ExceptionEffectMode,
+    required_days: '',
+    daily_reduction_hours: 0,
+    effective_from: '',
+    effective_to: '',
+    approved_by: ''
+  });
+
+  const handleSelectExceptionCode = (code: string) => {
+    const item = getExceptionCatalogByCode(code);
+    if (!item) {
+      setExceptionForm(prev => ({ ...prev, exception_code: '' }));
+      return;
+    }
+    setExceptionForm(prev => ({
+      ...prev,
+      exception_code: item.code,
+      exception_category: item.categoryAr,
+      exception_type: item.defaultDurationType,
+      effect_mode: item.defaultEffectMode,
+      reason: item.titleAr + (item.scopeAr ? ` — ${item.scopeAr}` : ''),
+      timesheet_rule: item.defaultRuleAr,
+      daily_reduction_hours: item.defaultReductionHours ?? (item.defaultEffectMode === 'reduced_hours' ? 1 : 0),
+      arrival_time:
+        item.defaultEffectMode === 'full_exempt'
+          ? 'معفى من البصمة — دوام كامل'
+          : item.defaultEffectMode === 'morning_punch_only'
+          ? 'بصمة الدخول الصباحي فقط'
+          : item.defaultEffectMode === 'shift_24_48'
+          ? 'مناوبة 24 ساعة واستراحة يومين'
+          : item.defaultEffectMode === 'reduced_hours'
+          ? `ساعات مخفضة (${item.defaultReductionHours || 1} ساعة يومياً)`
+          : prev.arrival_time,
+    }));
+  };
+
+  const toggleExceptionWeekday = (dayKey: string) => {
+    setExceptionForm(prev => {
+      const current = String(prev.required_days || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const next = current.includes(dayKey)
+        ? current.filter(d => d !== dayKey)
+        : [...current, dayKey];
+      return {
+        ...prev,
+        required_days: next.join(','),
+        arrival_time: next.length > 0 ? `أيام الحضور المطلوبة: ${next.join('، ')}` : prev.arrival_time,
+      };
+    });
+  };
 
   const [hodForm, setHodForm] = useState({
     badge_no: '',
@@ -639,12 +735,16 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
         (exc.name_en || '').toLowerCase().includes(q) ||
         (exc.job_title || '').toLowerCase().includes(q) ||
         (exc.reason || '').toLowerCase().includes(q) ||
-        (exc.timesheet_rule || '').toLowerCase().includes(q);
+        (exc.timesheet_rule || '').toLowerCase().includes(q) ||
+        (exc.exception_code || '').toLowerCase().includes(q) ||
+        (exc.exception_category || '').toLowerCase().includes(q) ||
+        (exc.approved_by || '').toLowerCase().includes(q);
 
       const matchOffice = officeFilter === 'All' || exc.office_name === officeFilter;
-      return matchSearch && matchOffice;
+      const matchCategory = exceptionCategoryFilter === 'All' || (exc.exception_category || '') === exceptionCategoryFilter;
+      return matchSearch && matchOffice && matchCategory;
     });
-  }, [exceptions, searchTerm, officeFilter]);
+  }, [exceptions, searchTerm, officeFilter, exceptionCategoryFilter]);
 
   const filteredHods = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
@@ -742,13 +842,26 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
       XLSX.writeFile(wb, 'direct_supervisors.xlsx');
     } else if (type === 'exceptions') {
       const data = filteredExceptions.map(e => ({
+        'رمز الاستثناء / Code': e.exception_code || '',
+        'التصنيف الرئيسي / Category': e.exception_category || '',
         'Badge No': e.badge_no,
         'Employee Code': e.employee_code || '',
-        'نوع الاستثناء / Exception Type': e.exception_type === 'permanent' ? 'دائمي — دوام كامل دائماً (Permanent Full)' : 'جزئي — ساعات دوام (Partial Hours)',
+        'نوع الاستثناء / Type':
+          e.exception_type === 'permanent'
+            ? 'دائمي (Permanent)'
+            : e.exception_type === 'temporary'
+            ? 'مؤقت بفترة (Temporary)'
+            : 'جزئي (Partial)',
+        'الأثر بالتايمشيت / Effect': e.effect_mode ? (EFFECT_MODE_LABELS[e.effect_mode]?.ar || e.effect_mode) : '',
         'المكتب / Office': e.office_name,
         'العنوان الوظيفي / Job Title': e.job_title,
         'اسم الموظف / Employee Name': e.loan_officer_name,
+        'أيام الحضور المطلوبة / Days': e.required_days || '',
+        'تخفيض يومي (ساعة) / Reduction': e.daily_reduction_hours || 0,
         'وقت الحضور الى المكتب': e.arrival_time,
+        'من تاريخ / From': e.effective_from || '',
+        'إلى تاريخ / To': e.effective_to || '',
+        'جهة الاعتماد / Approved By': e.approved_by || '',
         'أسباب الاستثناء / Reason': e.reason,
         'القاعدة لنظام تايم شيت': e.timesheet_rule,
         'الاسم (EN)': e.name_en,
@@ -1221,6 +1334,26 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
             </div>
           )}
 
+          {/* Exception Category Filter (EX-01..EX-23 Main Categories) */}
+          {activeTab === 'exceptions' && (
+            <div className="flex items-center gap-1.5 min-w-[170px]">
+              <select
+                value={exceptionCategoryFilter}
+                onChange={e => setExceptionCategoryFilter(e.target.value)}
+                className={`rounded-xl px-3 py-2 text-xs font-semibold border ${
+                  isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+                }`}
+              >
+                <option value="All">{t('جميع تصنيفات الاستثناءات', 'All Exception Categories')}</option>
+                {EXCEPTION_CATEGORIES.map(cat => (
+                  <option key={cat.ar} value={cat.ar}>
+                    {language === 'ar' ? cat.ar : cat.en}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Refresh Button */}
           <button
             onClick={fetchData}
@@ -1268,22 +1401,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
             <button
               onClick={() => {
                 setEditingException(null);
-                setExceptionForm({
-                  badge_no: '',
-                  employee_code: '',
-                  office_name: '',
-                  job_title: '',
-                  loan_officer_name: '',
-                  arrival_time: '',
-                  reason: '',
-                  timesheet_rule: 'يحسب وقت الحضور مع الاجازات و يعتبر الفرق الغير مبرر كله كعمل خارج المكتب',
-                  name_en: '',
-                  job_title_en: '',
-                  system_id: '',
-                  notes: '',
-                  is_active: 1,
-                  exception_type: 'partial'
-                });
+                setExceptionForm(resetEmptyExceptionForm());
                 setIsExceptionModalOpen(true);
               }}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-md shadow-amber-600/25 transition-all cursor-pointer"
@@ -1477,15 +1595,14 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                 <tr>
                   <th className="py-3.5 px-3">#</th>
                   <th className="py-3.5 px-3">Badge No</th>
-                  <th className="py-3.5 px-3">Employee Code</th>
-                  <th className="py-3.5 px-3">{t('نوع الاستثناء', 'Exception Type')}</th>
+                  <th className="py-3.5 px-3">{t('رمز وتصنيف الاستثناء', 'Code & Category')}</th>
+                  <th className="py-3.5 px-3">{t('النوع والأثر بالتايمشيت', 'Type & Timesheet Effect')}</th>
                   <th className="py-3.5 px-3">{t('المكتب', 'Office')}</th>
-                  <th className="py-3.5 px-3">{t('العنوان الوظيفي', 'Job Title')}</th>
-                  <th className="py-3.5 px-3">{t('اسم الموظف', 'Employee Name')}</th>
-                  <th className="py-3.5 px-3">{t('وقت الحضور / الدوام', 'Schedule / Arrival')}</th>
-                  <th className="py-3.5 px-3">{t('أسباب الاستثناء', 'Reason')}</th>
+                  <th className="py-3.5 px-3">{t('اسم الموظف والمنصب', 'Employee & Title')}</th>
+                  <th className="py-3.5 px-3">{t('الجدول / الأيام / الساعات', 'Schedule / Days / Hours')}</th>
+                  <th className="py-3.5 px-3">{t('فترة السريان', 'Effective Period')}</th>
+                  <th className="py-3.5 px-3">{t('السبب والاعتماد', 'Reason & Approval')}</th>
                   <th className="py-3.5 px-3">{t('القاعدة لنظام تايم شيت', 'Timesheet Rule')}</th>
-                  <th className="py-3.5 px-3">{t('رقم الهوية بالنظام', 'System ID')}</th>
                   <th className="py-3.5 px-3 text-center">{t('الإجراءات', 'Actions')}</th>
                 </tr>
               </thead>
@@ -1513,22 +1630,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                       <button
                         onClick={() => {
                           setEditingException(null);
-                          setExceptionForm({
-                            badge_no: '',
-                            employee_code: '',
-                            office_name: '',
-                            job_title: '',
-                            loan_officer_name: '',
-                            arrival_time: '',
-                            reason: '',
-                            timesheet_rule: 'يحسب وقت الحضور مع الاجازات و يعتبر الفرق الغير مبرر كله كعمل خارج المكتب',
-                            name_en: '',
-                            job_title_en: '',
-                            system_id: '',
-                            notes: '',
-                            is_active: 1,
-                            exception_type: 'partial'
-                          });
+                          setExceptionForm(resetEmptyExceptionForm());
                           setIsExceptionModalOpen(true);
                         }}
                         className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-md cursor-pointer"
@@ -1548,54 +1650,110 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                     >
                       <td className="py-3 px-3 font-mono font-bold text-slate-500">{idx + 1}</td>
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-1 rounded-md text-xs font-mono font-bold border ${
-                          isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}>
-                          {exc.badge_no}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold border w-fit ${
+                            isDark ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}>
+                            {exc.badge_no}
+                          </span>
+                          {exc.system_id && (
+                            <span className="text-[10px] font-mono text-slate-400 truncate max-w-[110px]" title={exc.system_id}>
+                              {exc.system_id}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex flex-col gap-1">
+                          <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-black border w-fit ${
+                            isDark ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                          }`}>
+                            {exc.exception_code || 'EX-—'}
+                          </span>
+                          <span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                            {exc.exception_category || t('تصنيف عام', 'General')}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-1 rounded-md text-xs font-mono font-bold border ${
-                          isDark ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30' : 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                        }`}>
-                          {exc.employee_code || '—'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3">
-                        {exc.exception_type === 'permanent' ? (
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
-                            isDark ? 'bg-purple-500/20 text-purple-200 border-purple-500/40' : 'bg-purple-50 text-purple-900 border-purple-300'
-                          }`}>
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>{t('دائمي (دوام كامل)', 'Permanent (Full)')}</span>
-                          </span>
-                        ) : (
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
-                            isDark ? 'bg-amber-500/20 text-amber-200 border-amber-500/40' : 'bg-amber-50 text-amber-900 border-amber-300'
-                          }`}>
-                            <Clock className="w-3 h-3" />
-                            <span>{t('جزئي (ساعات دوام)', 'Partial Hours')}</span>
-                          </span>
-                        )}
+                        <div className="flex flex-col gap-1">
+                          {exc.exception_type === 'permanent' ? (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border w-fit whitespace-nowrap ${
+                              isDark ? 'bg-purple-500/20 text-purple-200 border-purple-500/40' : 'bg-purple-50 text-purple-900 border-purple-300'
+                            }`}>
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>{t('دائمي', 'Permanent')}</span>
+                            </span>
+                          ) : exc.exception_type === 'temporary' ? (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border w-fit whitespace-nowrap ${
+                              isDark ? 'bg-sky-500/20 text-sky-200 border-sky-500/40' : 'bg-sky-50 text-sky-900 border-sky-300'
+                            }`}>
+                              <Clock className="w-3 h-3" />
+                              <span>{t('مؤقت بفترة', 'Temporary')}</span>
+                            </span>
+                          ) : (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border w-fit whitespace-nowrap ${
+                              isDark ? 'bg-amber-500/20 text-amber-200 border-amber-500/40' : 'bg-amber-50 text-amber-900 border-amber-300'
+                            }`}>
+                              <Clock className="w-3 h-3" />
+                              <span>{t('جزئي', 'Partial')}</span>
+                            </span>
+                          )}
+                          {exc.effect_mode && EFFECT_MODE_LABELS[exc.effect_mode] && (
+                            <span className={`text-[10px] font-medium max-w-[165px] truncate ${isDark ? 'text-teal-300' : 'text-teal-700'}`} title={language === 'ar' ? EFFECT_MODE_LABELS[exc.effect_mode].ar : EFFECT_MODE_LABELS[exc.effect_mode].en}>
+                              {language === 'ar' ? EFFECT_MODE_LABELS[exc.effect_mode].ar : EFFECT_MODE_LABELS[exc.effect_mode].en}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className={`py-2.5 px-3 font-semibold whitespace-nowrap ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{exc.office_name || '—'}</td>
-                      <td className={`py-2.5 px-3 font-medium whitespace-nowrap ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{exc.job_title || '—'}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <div className={`font-bold text-xs ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>{exc.loan_officer_name || '—'}</div>
                         {exc.name_en && <div className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{exc.name_en}</div>}
+                        <div className={`text-[10px] font-semibold mt-0.5 ${isDark ? 'text-amber-300/80' : 'text-amber-700'}`}>{exc.job_title || exc.job_title_en || ''}</div>
                       </td>
-                      <td className={`py-2.5 px-3 max-w-[180px] truncate font-semibold text-xs ${isDark ? 'text-amber-300' : 'text-amber-700'}`} title={exc.arrival_time}>{exc.arrival_time || '—'}</td>
-                      <td className={`py-2.5 px-3 max-w-[180px] truncate font-medium text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`} title={exc.reason}>
-                        {exc.reason || '—'}
+                      <td className="py-2.5 px-3 max-w-[180px]">
+                        <div className={`truncate font-semibold text-xs ${isDark ? 'text-amber-300' : 'text-amber-700'}`} title={exc.arrival_time}>
+                          {exc.arrival_time || '—'}
+                        </div>
+                        {exc.required_days && (
+                          <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-300 mt-0.5 truncate" title={exc.required_days}>
+                            {t('الأيام:', 'Days:')} {exc.required_days}
+                          </div>
+                        )}
+                        {Number(exc.daily_reduction_hours || 0) > 0 && (
+                          <div className="text-[10px] font-bold text-pink-600 dark:text-pink-300 mt-0.5">
+                            -{exc.daily_reduction_hours} {t('ساعة/يوم', 'hr/day')}
+                          </div>
+                        )}
                       </td>
-                      <td className="py-2.5 px-3 max-w-[200px]">
+                      <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[10px]">
+                        {exc.effective_from || exc.effective_to ? (
+                          <div className={isDark ? 'text-sky-300' : 'text-sky-800'}>
+                            <div>{exc.effective_from || '—'}</div>
+                            <div className="opacity-75">→ {exc.effective_to || t('مفتوح', 'Open')}</div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">{t('مفتوح / دائم', 'Open')}</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 max-w-[180px]">
+                        <div className={`truncate font-medium text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`} title={exc.reason}>
+                          {exc.reason || '—'}
+                        </div>
+                        {exc.approved_by && (
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate mt-0.5">
+                            ✓ {exc.approved_by}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 max-w-[190px]">
                         <span className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border block truncate ${
                           isDark ? 'bg-slate-800 text-teal-300 border-slate-700' : 'bg-teal-50 text-teal-800 border-teal-200'
                         }`} title={exc.timesheet_rule}>
                           {exc.timesheet_rule || '—'}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 max-w-[140px] truncate font-mono font-semibold text-[11px] text-slate-500" title={exc.system_id}>{exc.system_id || '—'}</td>
                       <td className="py-3 px-3 text-center">
                         <div className="flex items-center justify-center gap-2">
                           <button
@@ -1616,7 +1774,15 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                                 system_id: exc.system_id || '',
                                 notes: exc.notes || '',
                                 is_active: exc.is_active ? 1 : 0,
-                                exception_type: exc.exception_type === 'permanent' ? 'permanent' : 'partial'
+                                exception_type: (exc.exception_type || 'partial') as ExceptionDurationType,
+                                exception_code: exc.exception_code || '',
+                                exception_category: exc.exception_category || '',
+                                effect_mode: (exc.effect_mode || (exc.exception_type === 'permanent' ? 'full_exempt' : 'diff_as_outside_office')) as ExceptionEffectMode,
+                                required_days: exc.required_days || '',
+                                daily_reduction_hours: Number(exc.daily_reduction_hours || 0),
+                                effective_from: exc.effective_from || '',
+                                effective_to: exc.effective_to || '',
+                                approved_by: exc.approved_by || ''
                               });
                               setIsExceptionModalOpen(true);
                             }}
@@ -2098,112 +2264,169 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
             <form onSubmit={handleSaveException} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 profile-scrollbar">
-                {/* Exception Type Selector: Partial Hours vs Permanent Full Attendance (e.g. GMs) */}
-                <div>
-                  <label className="block text-xs font-bold mb-2">
-                    {t('نوع الاستثناء (Exception Type) *', 'Exception Type *')}
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() =>
-                        setExceptionForm(prev => ({
-                          ...prev,
-                          exception_type: 'partial',
-                          arrival_time:
-                            prev.arrival_time === 'معفى من البصمة — دوام كامل دائماً' ? '' : prev.arrival_time,
-                          timesheet_rule:
-                            prev.timesheet_rule === 'استثناء دائمي: يُحتسب دوام كامل دائماً بغض النظر عن البصمة أو الحضور (مثل المدراء العامين GMs)'
-                              ? 'يحسب وقت الحضور مع الاجازات و يعتبر الفرق الغير مبرر كله كعمل خارج المكتب'
-                              : prev.timesheet_rule
-                        }))
-                      }
-                      className="p-3 rounded-xl border-2 text-start transition-all cursor-pointer flex items-start gap-2.5"
-                      style={
-                        exceptionForm.exception_type !== 'permanent'
-                          ? {
-                              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#fef3c7',
-                              borderColor: '#00ff88',
-                              boxShadow: '0 0 0 2px rgba(0, 255, 136, 0.35), 0 0 14px rgba(0, 255, 136, 0.55)'
-                            }
-                          : {
-                              backgroundColor: isDark ? '#1e293b' : '#f8fafc',
-                              borderColor: isDark ? '#334155' : '#cbd5e1'
-                            }
-                      }
+                {/* 1. Unified Official Exception Catalog Selector (EX-01 to EX-23) */}
+                <div className={`p-3.5 rounded-xl border space-y-3 ${
+                  isDark ? 'bg-slate-800/60 border-amber-500/30' : 'bg-amber-50/70 border-amber-200'
+                }`}>
+                  <div>
+                    <label className="block text-xs font-extrabold mb-1.5 flex items-center justify-between">
+                      <span>{t('القائمة الموحدة لأسباب وأنواع الاستثناءات (EX-01 → EX-23)', 'Unified Exception Code & Reason (EX-01 → EX-23)')}</span>
+                      <span className={`text-[10px] font-bold ${isDark ? 'text-amber-300' : 'text-amber-700'}`}>
+                        {t('يضبط التصنيف والقاعدة تلقائياً', 'Auto-configures rule & effect')}
+                      </span>
+                    </label>
+                    <select
+                      value={exceptionForm.exception_code}
+                      onChange={e => handleSelectExceptionCode(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-xl text-xs font-bold border ${
+                        isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-amber-300 text-slate-900'
+                      }`}
                     >
-                      <Clock
-                        className="w-4 h-4 mt-0.5 shrink-0"
-                        style={{ color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fbbf24' : '#b45309') : (isDark ? '#94a3b8' : '#64748b') }}
-                      />
-                      <div>
-                        <div
-                          className="text-xs font-extrabold"
-                          style={{
-                            color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fde68a' : '#78350f') : (isDark ? '#f1f5f9' : '#0f172a')
-                          }}
-                        >
-                          {t('استثناء جزئي (ساعات دوام)', 'Partial Hours Exception')}
-                        </div>
-                        <div
-                          className="text-[11px] font-medium mt-0.5"
-                          style={{
-                            color: exceptionForm.exception_type !== 'permanent' ? (isDark ? '#fef3c7' : '#92400e') : (isDark ? '#94a3b8' : '#475569')
-                          }}
-                        >
-                          {t('جزء من ساعات الدوام أو بصمة دخول فقط / عمل ميداني', 'Part of working hours, check-in only, or field schedule')}
-                        </div>
+                      <option value="">{t('-- اختر رمز الاستثناء المعتمد (EX-01 إلى EX-23) --', '-- Select Official Exception Code (EX-01 to EX-23) --')}</option>
+                      {EXCEPTION_CATEGORIES.map(cat => (
+                        <optgroup key={cat.ar} label={language === 'ar' ? cat.ar : `${cat.ar} (${cat.en})`}>
+                          {ATTENDANCE_EXCEPTION_CATALOG.filter(c => c.categoryAr === cat.ar).map(item => (
+                            <option key={item.code} value={item.code}>
+                              {item.code} — {language === 'ar' ? item.titleAr : `${item.titleAr} (${item.titleEn})`}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Duration Type (Partial / Permanent / Temporary) & Timesheet Effect Mode */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">
+                        {t('صفة الاستثناء (المدة)', 'Exception Duration Type')}
+                      </label>
+                      <select
+                        value={exceptionForm.exception_type}
+                        onChange={e => {
+                          const nextType = e.target.value as ExceptionDurationType;
+                          setExceptionForm(prev => ({
+                            ...prev,
+                            exception_type: nextType,
+                            effect_mode: nextType === 'permanent' ? 'full_exempt' : prev.effect_mode
+                          }));
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-bold border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      >
+                        <option value="partial">{t('جزئي — أيام أو ساعات محددة (Partial)', 'Partial — Specific Days / Hours')}</option>
+                        <option value="permanent">{t('دائمي — إعفاء كامل من البصمة (Permanent)', 'Permanent — Full Biometric Exemption')}</option>
+                        <option value="temporary">{t('مؤقت بفترة سريان — رضاعة / أمومة / شهر محدد (Temporary)', 'Temporary — Date-Bound Period')}</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">
+                        {t('الأثر الفعلي على التايمشيت والخصومات', 'Timesheet & Deduction Effect')}
+                      </label>
+                      <select
+                        value={exceptionForm.effect_mode}
+                        onChange={e => setExceptionForm(prev => ({ ...prev, effect_mode: e.target.value as ExceptionEffectMode }))}
+                        className={`w-full px-3 py-2 rounded-xl text-xs font-bold border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      >
+                        {(Object.keys(EFFECT_MODE_LABELS) as ExceptionEffectMode[]).map(mode => (
+                          <option key={mode} value={mode}>
+                            {language === 'ar' ? EFFECT_MODE_LABELS[mode].ar : EFFECT_MODE_LABELS[mode].en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Weekly Required Days Picker + Daily Reduction Hours + Validity Window */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">
+                        {t('أيام الحضور المطلوبة أسبوعياً (اختياري)', 'Required Weekly Attendance Days (Optional)')}
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {EXCEPTION_WEEKDAYS.map(day => {
+                          const selected = String(exceptionForm.required_days || '')
+                            .split(',')
+                            .map(s => s.trim())
+                            .includes(day.key);
+                          return (
+                            <button
+                              key={day.key}
+                              type="button"
+                              onClick={() => toggleExceptionWeekday(day.key)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                                selected
+                                  ? 'bg-teal-600 border-teal-500 text-white shadow-xs'
+                                  : isDark
+                                  ? 'bg-slate-900 border-slate-700 text-slate-300 hover:border-teal-500/50'
+                                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {language === 'ar' ? day.labelAr : day.labelEn}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() =>
-                        setExceptionForm(prev => ({
-                          ...prev,
-                          exception_type: 'permanent',
-                          arrival_time: prev.arrival_time || 'معفى من البصمة — دوام كامل دائماً',
-                          timesheet_rule: 'استثناء دائمي: يُحتسب دوام كامل دائماً بغض النظر عن البصمة أو الحضور (مثل المدراء العامين GMs)'
-                        }))
-                      }
-                      className="p-3 rounded-xl border-2 text-start transition-all cursor-pointer flex items-start gap-2.5"
-                      style={
-                        exceptionForm.exception_type === 'permanent'
-                          ? {
-                              backgroundColor: isDark ? 'rgba(168, 85, 247, 0.18)' : '#f3e8ff',
-                              borderColor: '#00ff88',
-                              boxShadow: '0 0 0 2px rgba(0, 255, 136, 0.35), 0 0 14px rgba(0, 255, 136, 0.55)'
-                            }
-                          : {
-                              backgroundColor: isDark ? '#1e293b' : '#f8fafc',
-                              borderColor: isDark ? '#334155' : '#cbd5e1'
-                            }
-                      }
-                    >
-                      <CheckCircle2
-                        className="w-4 h-4 mt-0.5 shrink-0"
-                        style={{ color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#c084fc' : '#6d28d9') : (isDark ? '#94a3b8' : '#64748b') }}
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">
+                        {t('ساعات التخفيض اليومي (للرضاعة / الساعات المخفضة)', 'Daily Reduction Hours (Lactation / Reduced)')}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="4"
+                        value={exceptionForm.daily_reduction_hours}
+                        onChange={e => setExceptionForm(prev => ({ ...prev, daily_reduction_hours: Number(e.target.value) || 0 }))}
+                        placeholder="0 (أو 1 لساعة الرضاعة)"
+                        className={`w-full px-3 py-1.5 rounded-xl text-xs font-mono font-bold border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
                       />
-                      <div>
-                        <div
-                          className="text-xs font-extrabold"
-                          style={{
-                            color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#e9d5ff' : '#4c1d95') : (isDark ? '#f1f5f9' : '#0f172a')
-                          }}
-                        >
-                          {t('استثناء دائمي (دوام كامل دائماً)', 'Permanent Full Attendance')}
-                        </div>
-                        <div
-                          className="text-[11px] font-medium mt-0.5"
-                          style={{
-                            color: exceptionForm.exception_type === 'permanent' ? (isDark ? '#f3e8ff' : '#5b21b6') : (isDark ? '#94a3b8' : '#475569')
-                          }}
-                        >
-                          {t('يُحتسب له دوام كامل دائماً بغض النظر عن الحضور أو البصمة (مثل GMs)', 'Always counted as full attendance regardless of punches (e.g. GMs)')}
-                        </div>
-                      </div>
+                    </div>
+                  </div>
+
+                  {/* Effective Validity Dates & Approving Authority */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">{t('ساري من تاريخ (اختياري)', 'Effective From')}</label>
+                      <input
+                        type="date"
+                        value={exceptionForm.effective_from}
+                        onChange={e => setExceptionForm(prev => ({ ...prev, effective_from: e.target.value }))}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-mono border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">{t('ساري إلى تاريخ (اختياري)', 'Effective To')}</label>
+                      <input
+                        type="date"
+                        value={exceptionForm.effective_to}
+                        onChange={e => setExceptionForm(prev => ({ ...prev, effective_to: e.target.value }))}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-mono border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold mb-1">{t('جهة الاعتماد / الموافقة', 'Approved By')}</label>
+                      <input
+                        type="text"
+                        value={exceptionForm.approved_by}
+                        onChange={e => setExceptionForm(prev => ({ ...prev, approved_by: e.target.value }))}
+                        placeholder={t('مثال: مدير HR / المدير العام', 'e.g. HR Manager / GM')}
+                        className={`w-full px-2.5 py-1.5 rounded-xl text-xs border ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-900'
+                        }`}
+                      />
                     </div>
                   </div>
                 </div>
