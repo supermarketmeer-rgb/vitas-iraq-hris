@@ -740,8 +740,8 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
         (exc.exception_category || '').toLowerCase().includes(q) ||
         (exc.approved_by || '').toLowerCase().includes(q);
 
-      const matchOffice = officeFilter === 'All' || exc.office_name === officeFilter;
-      const matchCategory = exceptionCategoryFilter === 'All' || (exc.exception_category || '') === exceptionCategoryFilter;
+      const matchOffice = officeFilter === 'All' || String(exc.office_name || '').trim() === officeFilter;
+      const matchCategory = exceptionCategoryFilter === 'All' || String(exc.exception_category || '').trim() === exceptionCategoryFilter;
       return matchSearch && matchOffice && matchCategory;
     });
   }, [exceptions, searchTerm, officeFilter, exceptionCategoryFilter]);
@@ -816,17 +816,35 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
     return Array.from(byLower.values()).sort((a, b) => a.localeCompare(b));
   }, [officialDepartments, employees, mgs, mgForm.departments]);
 
-  // Unique Offices for filtering
+  // Unique Offices for filtering — strictly derived from the currently active tab so filter labels match table rows 1-to-1
   const uniqueOffices = useMemo(() => {
     const set = new Set<string>();
-    exceptions.forEach(e => e.office_name && set.add(e.office_name));
-    hods.forEach(h => h.office_name && set.add(h.office_name));
-    employees.forEach(emp => {
-      const b = emp.branch || emp.branch_en;
-      if (b) set.add(b);
-    });
-    return ['All', ...Array.from(set).sort()];
-  }, [exceptions, hods, employees]);
+    if (activeTab === 'exceptions') {
+      exceptions.forEach(e => {
+        const v = String(e.office_name || '').trim();
+        if (v) set.add(v);
+      });
+    } else if (activeTab === 'hods') {
+      hods.forEach(h => {
+        const v = String(h.office_name || '').trim();
+        if (v) set.add(v);
+      });
+    } else {
+      employees.forEach(emp => {
+        const b = String(emp.branch || emp.branch_en || '').trim();
+        if (b) set.add(b);
+      });
+    }
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [activeTab, exceptions, hods, employees]);
+
+  const formatExceptionCategory = (rawCat?: string) => {
+    const clean = String(rawCat || '').trim();
+    if (!clean) return t('تصنيف عام', 'General');
+    const found = EXCEPTION_CATEGORIES.find(c => c.ar === clean || c.en.toLowerCase() === clean.toLowerCase());
+    if (!found) return clean;
+    return language === 'ar' ? found.ar : found.en;
+  };
 
   // Export Table to Excel
   const exportToExcel = (type: 'supervisors' | 'exceptions' | 'hods' | 'mgs') => {
@@ -1671,7 +1689,7 @@ export const EmployeeManagementTables: React.FC<Props> = ({ employees = [], onBa
                             {exc.exception_code || 'EX-—'}
                           </span>
                           <span className={`text-[10px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                            {exc.exception_category || t('تصنيف عام', 'General')}
+                            {formatExceptionCategory(exc.exception_category)}
                           </span>
                         </div>
                       </td>
