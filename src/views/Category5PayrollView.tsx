@@ -166,8 +166,28 @@ export const Category5PayrollView: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
   const [selectedBranch, setSelectedBranch] = useState<string>('All');
+  const [payrollAudienceFilter, setPayrollAudienceFilter] = useState<'all' | 'staff' | 'hods'>('all');
+  const [hodBadgeSet, setHodBadgeSet] = useState<Set<string>>(() => new Set());
   const [dbBranches, setDbBranches] = useState<Array<{ id?: string; name?: string; name_ar?: string; name_en?: string }>>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Load live HODs (Department Heads) list for separating HOD payroll from Staff payroll
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/department-heads')
+      .then(r => (r.ok ? r.json() : null))
+      .then((rows: any) => {
+        if (cancelled || !Array.isArray(rows)) return;
+        const nextSet = new Set<string>();
+        rows.forEach((h: any) => {
+          const b = String(h?.badge_no || '').trim().toUpperCase();
+          if (b) nextSet.add(b);
+        });
+        setHodBadgeSet(nextSet);
+      })
+      .catch(() => { });
+    return () => { cancelled = true; };
+  }, []);
 
   // Load official Office Names from Branches table
   useEffect(() => {
@@ -1738,6 +1758,40 @@ interface SalaryHoldRecord {
     setShowEmailModal(true);
   };
 
+  // Helper: Check whether a payroll row belongs to a Department Head (HOD)
+  const isRowHod = (row: any): boolean => {
+    if (!hodBadgeSet || hodBadgeSet.size === 0) return false;
+    const candidates = [row?.badge_no, row?.employee_id]
+      .map(v => String(v || '').trim().toUpperCase())
+      .filter(Boolean);
+    return candidates.some(c => hodBadgeSet.has(c));
+  };
+
+  // Counts for All / Staff Only / HODs Only buttons (respecting active branch & search filters)
+  const payrollAudienceCounts = useMemo(() => {
+    let all = 0;
+    let hods = 0;
+    let staff = 0;
+    const q = searchQuery.toLowerCase();
+    computedPayrollRows.forEach(row => {
+      const matchBranch = selectedBranch === 'All' || row.location_ar === selectedBranch || row.location_en === selectedBranch;
+      const matchQuery = !searchQuery || (
+        row.employee_name_ar.toLowerCase().includes(q) ||
+        row.employee_name_en.toLowerCase().includes(q) ||
+        row.employee_id.toLowerCase().includes(q) ||
+        row.badge_no.toLowerCase().includes(q) ||
+        row.department.toLowerCase().includes(q) ||
+        row.location_ar.toLowerCase().includes(q) ||
+        row.location_en.toLowerCase().includes(q)
+      );
+      if (!matchBranch || !matchQuery) return;
+      all += 1;
+      if (isRowHod(row)) hods += 1;
+      else staff += 1;
+    });
+    return { all, staff, hods };
+  }, [computedPayrollRows, selectedBranch, searchQuery, hodBadgeSet]);
+
   // Filtered and sorted rows for UI table (Sorted ascending by Location -> Employee_Name -> Position)
   const filteredPayrollRows = useMemo(() => {
     const filtered = computedPayrollRows.filter(row => {
@@ -1752,7 +1806,14 @@ interface SalaryHoldRecord {
         row.location_ar.toLowerCase().includes(q) ||
         row.location_en.toLowerCase().includes(q)
       );
-      return matchBranch && matchQuery;
+      const isHod = isRowHod(row);
+      const matchAudience =
+        payrollAudienceFilter === 'all'
+          ? true
+          : payrollAudienceFilter === 'hods'
+            ? isHod
+            : !isHod;
+      return matchBranch && matchQuery && matchAudience;
     });
 
     // Remove duplicates from filtered results
@@ -1778,7 +1839,11 @@ interface SalaryHoldRecord {
       const nameB = (b.employee_name_en || b.employee_name_ar || '').trim();
       return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
     });
-  }, [computedPayrollRows, selectedBranch, searchQuery, language]);
+  }, [computedPayrollRows, selectedBranch, searchQuery, language, payrollAudienceFilter, hodBadgeSet]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [payrollAudienceFilter, selectedBranch, searchQuery]);
 
   // Paginated Rows for Ultra-Fast Scrolling Performance (Zero Lag)
   const effectivePageSize = pageSize === -1 ? filteredPayrollRows.length : pageSize;
@@ -2427,6 +2492,54 @@ interface SalaryHoldRecord {
                   ))}
                 </select>
               </div>
+
+              {/* Separate Payroll Switcher: All / Staff Only / HODs Only */}
+              <div
+                className="flex items-center gap-1 p-1 rounded-xl bg-[#0a0c10] border border-white/10"
+                role="group"
+                aria-label={t('فصل بيرول الموظفين عن المدراء والـ HODs', 'Separate Staff and HODs Payroll')}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPayrollAudienceFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    payrollAudienceFilter === 'all'
+                      ? 'bg-teal-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span>{t('الكل', 'All')}</span>
+                  <span className="px-1.5 py-0.2 rounded-md bg-black/25 font-mono text-[10px]">{payrollAudienceCounts.all}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayrollAudienceFilter('staff')}
+                  title={t('عرض بيرول الموظفين فقط (بدون الـ HODs)', 'Show regular staff payroll only (excluding HODs)')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    payrollAudienceFilter === 'staff'
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-sm">groups</span>
+                  <span>{t('بيرول الموظفين فقط', 'Staff Only')}</span>
+                  <span className="px-1.5 py-0.2 rounded-md bg-black/25 font-mono text-[10px]">{payrollAudienceCounts.staff}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayrollAudienceFilter('hods')}
+                  title={t('عرض بيرول مدراء الأقسام (HODs) فقط', 'Show Department Heads (HODs) payroll only')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    payrollAudienceFilter === 'hods'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md'
+                      : 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-sm">supervisor_account</span>
+                  <span>{t('بيرول الـ HODs فقط', 'HODs Only')}</span>
+                  <span className="px-1.5 py-0.2 rounded-md bg-black/25 font-mono text-[10px]">{payrollAudienceCounts.hods}</span>
+                </button>
+              </div>
             </div>
 
             {/* Actions Toolbar on the same line as Search & Filter */}
@@ -2656,6 +2769,11 @@ interface SalaryHoldRecord {
                             }`}>
                             <div className="flex items-center gap-1.5">
                               <span>{row.employee_name_en || row.employee_name_ar}</span>
+                              {isRowHod(row) && (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-500 dark:text-amber-300 font-bold border border-amber-500/40">
+                                  HOD
+                                </span>
+                              )}
                               {row.is_on_hold && (
                                 <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 flex items-center gap-0.5">
                                   <span className="material-symbols-outlined text-[10px]">front_hand</span>
