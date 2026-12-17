@@ -834,8 +834,16 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
           Array.from(rules).forEach((rule) => {
             const txt = rule.cssText;
             if (!txt) return;
-            // Skip Google font-face & dark-mode overrides that flatten font-weight to 400
-            if (txt.includes('.dark') || txt.includes('@font-face')) return;
+            // Skip Google font-face, dark-mode overrides, and global app @page/@media print rules (which enforce 10mm margin)
+            if (
+              txt.includes('.dark') ||
+              txt.includes('@font-face') ||
+              txt.includes('@page') ||
+              /@media\s+print/i.test(txt) ||
+              (typeof CSSRule !== 'undefined' && (rule.type === CSSRule.PAGE_RULE || (rule as any).conditionText === 'print'))
+            ) {
+              return;
+            }
             chunks.push(txt);
           });
         } catch {
@@ -876,7 +884,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
           <style>
             @page {
               size: A4 portrait;
-              margin: 0 !important;
+              margin: 0;
             }
             html, body {
               margin: 0 !important;
@@ -919,9 +927,9 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               page-break-inside: avoid !important;
               break-inside: avoid !important;
               width: 210mm !important;
-              height: 296.5mm !important;
-              min-height: 296.5mm !important;
-              max-height: 296.5mm !important;
+              height: 295.5mm !important;
+              min-height: 295.5mm !important;
+              max-height: 295.5mm !important;
               display: flex !important;
               flex-direction: column !important;
               justify-content: flex-start !important;
@@ -943,8 +951,6 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             .contract-core-page .contract-page-body {
               flex: 0 1 auto !important;
             }
-            .contract-page.last-page,
-            .contract-page-last,
             .contract-page-wrapper:last-child .contract-page {
               page-break-after: avoid !important;
               break-after: auto !important;
@@ -1079,7 +1085,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             @media print {
               @page {
                 size: A4 portrait;
-                margin: 0 !important;
+                margin: 0;
               }
               html, body {
                 margin: 0 !important;
