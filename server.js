@@ -11056,6 +11056,127 @@ app.get('/api/backup/download/:filename', async (req, res) => {
   }
 });
 
+// ─── Payroll Finalized Periods Archive (Immutable Monthly Snapshots) ──────
+let payrollFinalizedTableReady = false;
+async function ensurePayrollFinalizedTable() {
+  if (payrollFinalizedTableReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS payroll_finalized_periods (
+      period_key VARCHAR(16) PRIMARY KEY,
+      year INT NOT NULL,
+      month INT NOT NULL,
+      finalized_at VARCHAR(64) NOT NULL,
+      finalized_by VARCHAR(150) DEFAULT 'Super Admin',
+      notes TEXT,
+      total_gross BIGINT NOT NULL DEFAULT 0,
+      total_net BIGINT NOT NULL DEFAULT 0,
+      total_deductions BIGINT NOT NULL DEFAULT 0,
+      rows_json LONGTEXT,
+      cell_comments_json LONGTEXT,
+      adjustments_snapshot_json LONGTEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  payrollFinalizedTableReady = true;
+}
+
+app.get('/api/payroll/finalized-periods', async (req, res) => {
+  try {
+    await ensurePayrollFinalizedTable();
+    const rows = await query(
+      'SELECT * FROM payroll_finalized_periods ORDER BY year DESC, month DESC'
+    );
+    const periods = (rows || []).map((r) => {
+      let parsedRows = [];
+      let parsedComments = {};
+      let parsedAdjustments = {};
+      try { if (r.rows_json) parsedRows = JSON.parse(r.rows_json); } catch (_) { }
+      try { if (r.cell_comments_json) parsedComments = JSON.parse(r.cell_comments_json); } catch (_) { }
+      try { if (r.adjustments_snapshot_json) parsedAdjustments = JSON.parse(r.adjustments_snapshot_json); } catch (_) { }
+      return {
+        id: `fp-${r.year}-${r.month}`,
+        year: Number(r.year),
+        month: Number(r.month),
+        finalizedAt: r.finalized_at || '',
+        finalizedBy: r.finalized_by || 'Super Admin',
+        notes: r.notes || '',
+        totalGross: Number(r.total_gross || 0),
+        totalNet: Number(r.total_net || 0),
+        totalDeductions: Number(r.total_deductions || 0),
+        rows: Array.isArray(parsedRows) ? parsedRows : [],
+        cellComments: parsedComments && typeof parsedComments === 'object' ? parsedComments : {},
+        adjustmentsSnapshot: parsedAdjustments && typeof parsedAdjustments === 'object' ? parsedAdjustments : {}
+      };
+    });
+    res.json({ success: true, periods });
+  } catch (err) {
+    console.error('Error in GET /api/payroll/finalized-periods:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/payroll/finalized-periods', async (req, res) => {
+  try {
+    await ensurePayrollFinalizedTable();
+    const year = parseInt(req.body?.year, 10);
+    const month = parseInt(req.body?.month, 10);
+    if (!year || !month || month < 1 || month > 12) {
+      return res.status(400).json({ success: false, error: 'Valid year and month are required' });
+    }
+    const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+    const finalizedAt = String(req.body?.finalizedAt || new Date().toLocaleString('en-US'));
+    const finalizedBy = String(req.body?.finalizedBy || 'Super Admin');
+    const notes = String(req.body?.notes || '');
+    const totalGross = Math.round(Number(req.body?.totalGross || 0));
+    const totalNet = Math.round(Number(req.body?.totalNet || 0));
+    const totalDeductions = Math.round(Number(req.body?.totalDeductions || 0));
+    const rowsJson = JSON.stringify(Array.isArray(req.body?.rows) ? req.body.rows : []);
+    const commentsJson = JSON.stringify(req.body?.cellComments && typeof req.body.cellComments === 'object' ? req.body.cellComments : {});
+    const adjJson = JSON.stringify(req.body?.adjustmentsSnapshot && typeof req.body.adjustmentsSnapshot === 'object' ? req.body.adjustmentsSnapshot : {});
+
+    await query(
+      `INSERT INTO payroll_finalized_periods
+        (period_key, year, month, finalized_at, finalized_by, notes, total_gross, total_net, total_deductions, rows_json, cell_comments_json, adjustments_snapshot_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+        finalized_at = VALUES(finalized_at),
+        finalized_by = VALUES(finalized_by),
+        notes = VALUES(notes),
+        total_gross = VALUES(total_gross),
+        total_net = VALUES(total_net),
+        total_deductions = VALUES(total_deductions),
+        rows_json = VALUES(rows_json),
+        cell_comments_json = VALUES(cell_comments_json),
+        adjustments_snapshot_json = VALUES(adjustments_snapshot_json)`,
+      [periodKey, year, month, finalizedAt, finalizedBy, notes, totalGross, totalNet, totalDeductions, rowsJson, commentsJson, adjJson]
+    );
+    triggerRealtimeSync(db, 'payroll_finalized_periods');
+    res.json({ success: true, periodKey });
+  } catch (err) {
+    console.error('Error in POST /api/payroll/finalized-periods:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/payroll/finalized-periods/:year/:month', async (req, res) => {
+  try {
+    await ensurePayrollFinalizedTable();
+    const year = parseInt(req.params.year, 10);
+    const month = parseInt(req.params.month, 10);
+    if (!year || !month) {
+      return res.status(400).json({ success: false, error: 'Valid year and month are required' });
+    }
+    const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+    await query('DELETE FROM payroll_finalized_periods WHERE period_key = ?', [periodKey]);
+    triggerRealtimeSync(db, 'payroll_finalized_periods');
+    res.json({ success: true, periodKey });
+  } catch (err) {
+    console.error('Error in DELETE /api/payroll/finalized-periods:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Digital Archive Module (isolated routes & archive_* tables)
 mountArchiveRoutes(app, db);
 

@@ -91,6 +91,8 @@ interface FinalizedPeriod {
   totalNet: number;
   totalDeductions: number;
   rows: any[];
+  cellComments?: Record<string, CellCommentItem>;
+  adjustmentsSnapshot?: Record<string, EmployeeAdjustment>;
 }
 
 interface ApprovalRequestItem {
@@ -486,21 +488,40 @@ export const Category5PayrollView: React.FC = () => {
     }
   }, [cellComments]);
 
-  // Finalized Periods Archive state (pre-populated with historical archived sample)
-  const [finalizedPeriods, setFinalizedPeriods] = useState<FinalizedPeriod[]>([
-    {
-      id: 'fp-2026-6',
-      year: 2026,
-      month: 6,
-      finalizedAt: '2026-06-30 16:30',
-      finalizedBy: 'Super Admin',
-      notes: 'تم اعتماد وصرف مسير شهر حزيران 2026 بنجاح وتحويل المستحقات للمصارف (XAMPP Sync)',
-      totalGross: 84500000,
-      totalNet: 76050000,
-      totalDeductions: 8450000,
-      rows: []
-    }
-  ]);
+  // Finalized Periods Archive state (persisted in localStorage + MySQL /api/payroll/finalized-periods)
+  const [finalizedPeriods, setFinalizedPeriods] = useState<FinalizedPeriod[]>(() => {
+    try {
+      const saved = localStorage.getItem('vitas_payroll_finalized_periods');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('vitas_payroll_finalized_periods', JSON.stringify(finalizedPeriods));
+    } catch (e) { }
+  }, [finalizedPeriods]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/payroll/finalized-periods')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled || !data?.success || !Array.isArray(data.periods)) return;
+        setFinalizedPeriods(prev => {
+          const map = new Map<string, FinalizedPeriod>();
+          prev.forEach(p => map.set(`${p.year}-${p.month}`, p));
+          data.periods.forEach((p: FinalizedPeriod) => map.set(`${p.year}-${p.month}`, p));
+          return Array.from(map.values()).sort((a, b) => (b.year - a.year) || (b.month - a.month));
+        });
+      })
+      .catch(() => { });
+    return () => { cancelled = true; };
+  }, []);
 
   // Approval Requests Data State (Financial Approvals Hub)
   const [approvalRequests, setApprovalRequests] = useState<ApprovalRequestItem[]>([
@@ -790,8 +811,12 @@ interface SalaryHoldRecord {
     return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   }, [employees, dbBranches, language]);
 
-  // Compute live payroll rows for all employees (Matching XAMPP/vitasiraq_hris_db & hrms_pro_db `payroll_finalized_rows` schema 100%)
+  // Compute live payroll rows for all employees (or return immutable frozen snapshot if current month is finalized/locked)
   const computedPayrollRows = useMemo(() => {
+    if (currentArchivedPeriod && Array.isArray(currentArchivedPeriod.rows) && currentArchivedPeriod.rows.length > 0) {
+      return currentArchivedPeriod.rows;
+    }
+
     // Exchange rate for payroll calculations and policy allowances
     const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
 
@@ -1376,7 +1401,7 @@ interface SalaryHoldRecord {
         release_note: (emp as any).release_note || null
       };
     });
-  }, [employees, dbBranches, adjustments, onHoldOverrides, selectedYear, selectedMonth, appSettings, attendanceSummary]);
+  }, [employees, dbBranches, adjustments, onHoldOverrides, selectedYear, selectedMonth, appSettings, attendanceSummary, currentArchivedPeriod]);
 
   // On Hold employees list
   const onHoldEmployees = useMemo(() => {
@@ -1952,7 +1977,10 @@ interface SalaryHoldRecord {
     }
 
     const commentKey = `${row.id}_${fieldKey}`;
-    const existingComment = cellComments[commentKey];
+    const activeCommentsSource = (isPeriodLocked && currentArchivedPeriod?.cellComments)
+      ? currentArchivedPeriod.cellComments
+      : cellComments;
+    const existingComment = activeCommentsSource[commentKey];
 
     setEditingCell({
       empId: String(row.id),
@@ -2114,7 +2142,10 @@ interface SalaryHoldRecord {
     prefix: string = ''
   ) => {
     const commentKey = `${row.id}_${fieldKey}`;
-    const comment = cellComments[commentKey];
+    const activeCommentsSource = (isPeriodLocked && currentArchivedPeriod?.cellComments)
+      ? currentArchivedPeriod.cellComments
+      : cellComments;
+    const comment = activeCommentsSource[commentKey];
     const hasComment = Boolean(comment?.note);
 
     const isAbsenceDays = fieldKey === 'absence_days' || fieldKey === 'absence';
@@ -2177,33 +2208,99 @@ interface SalaryHoldRecord {
     );
   };
 
-  // Finalize Period Action
-  const handleFinalizePeriod = () => {
+  // Finalize Period Action:
+  // 1) Saves & locks an immutable snapshot of the current month's payroll (DB + localStorage)
+  // 2) Resets/zeros variable monthly fields for the next payroll month without altering the saved month
+  const handleFinalizePeriod = async () => {
+    const fullTotals = computedPayrollRows.reduce(
+      (acc, r) => ({
+        gross: acc.gross + (Number(r.gross_salary) || 0),
+        net: acc.net + (Number(r.net_salary) || 0),
+        deductions: acc.deductions + (Number(r.total_deductions) || 0),
+      }),
+      { gross: 0, net: 0, deductions: 0 }
+    );
+
     const newPeriod: FinalizedPeriod = {
       id: `fp-${selectedYear}-${selectedMonth}`,
       year: selectedYear,
       month: selectedMonth,
       finalizedAt: new Date().toLocaleString('en-US'),
-      finalizedBy: currentUser?.name || 'Super Admin',
-      notes: finalizeNotes || t('تم اعتماد وإغلاق المسير النهائي وتدوينه في قاعدة البيانات vitasiraq_hris_db', 'Payroll finalized and written to vitasiraq_hris_db'),
-      totalGross: totals.gross,
-      totalNet: totals.net,
-      totalDeductions: totals.deductions,
-      rows: computedPayrollRows
+      finalizedBy: currentUser?.name || currentUser?.username || 'Super Admin',
+      notes: finalizeNotes || t('تم اعتماد وإغلاق المسير النهائي وتدوينه وحفظه بشكل دائم مع تصفير المتغيرات للشهر التالي', 'Payroll finalized, locked permanently, and variable fields reset for next cycle'),
+      totalGross: fullTotals.gross,
+      totalNet: fullTotals.net,
+      totalDeductions: fullTotals.deductions,
+      rows: computedPayrollRows,
+      cellComments: { ...cellComments },
+      adjustmentsSnapshot: { ...adjustments }
     };
 
-    setFinalizedPeriods(prev => [newPeriod, ...prev]);
+    setFinalizedPeriods(prev => [
+      newPeriod,
+      ...prev.filter(fp => !(fp.year === selectedYear && fp.month === selectedMonth))
+    ]);
+
+    try {
+      await fetch('/api/payroll/finalized-periods', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newPeriod)
+      });
+    } catch (err) {
+      console.warn('Failed to persist finalized period to backend:', err);
+    }
+
+    // Reset variable monthly fields for the upcoming month (Incentives, Monthly Transport, Bonus, Overtime, Earned Leave, Loan Payments, Absence overrides, Manual cell overrides & comments)
+    setAdjustments({});
+    setCellComments({});
+    try {
+      localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify({}));
+      localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify({}));
+      window.dispatchEvent(new Event('vitas_payroll_adjustments_updated'));
+    } catch (e) { }
+
     setShowFinalizeModal(false);
     setFinalizeNotes('');
 
-    setActionMessage(t(`تم اعتماد وإغلاق مسير شهر ${selectedMonth}/${selectedYear} وحفظ السجلات في XAMPP بنجاح!`, `Payroll for ${selectedMonth}/${selectedYear} locked and saved to XAMPP!`));
-    setTimeout(() => setActionMessage(null), 4000);
+    setActionMessage(
+      t(
+        `✅ تم اعتماد وحفظ مسير شهر ${selectedMonth}/${selectedYear} نهائياً بدون تغيير، وتصفير حقول المتغيرات الشهرية للشهر التالي!`,
+        `✅ Payroll for ${selectedMonth}/${selectedYear} finalized & preserved, and monthly variable fields reset for next month!`
+      )
+    );
+    setTimeout(() => setActionMessage(null), 5000);
   };
 
   // Unlock Period Action (Super Admin only)
-  const handleUnlockPeriod = () => {
+  const handleUnlockPeriod = async () => {
     if (currentUser?.role !== 'Super Admin') return;
+    const archived = currentArchivedPeriod;
     setFinalizedPeriods(prev => prev.filter(fp => !(fp.year === selectedYear && fp.month === selectedMonth)));
+
+    try {
+      await fetch(`/api/payroll/finalized-periods/${selectedYear}/${selectedMonth}`, {
+        method: 'DELETE'
+      });
+    } catch (err) {
+      console.warn('Failed to delete finalized period from backend:', err);
+    }
+
+    // Restore archived adjustments/comments if next month hasn't introduced new edits yet
+    if (archived?.adjustmentsSnapshot && Object.keys(adjustments).length === 0) {
+      setAdjustments(archived.adjustmentsSnapshot);
+      try {
+        localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(archived.adjustmentsSnapshot));
+        window.dispatchEvent(new Event('vitas_payroll_adjustments_updated'));
+      } catch (e) { }
+    }
+    if (archived?.cellComments && Object.keys(cellComments).length === 0) {
+      setCellComments(archived.cellComments);
+      try {
+        localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(archived.cellComments));
+      } catch (e) { }
+    }
+
     setActionMessage(t(`تم إعادة فتح المسير المغلق لشهر ${selectedMonth}/${selectedYear} للتعديل!`, `Payroll for ${selectedMonth}/${selectedYear} unlocked for edits!`));
     setTimeout(() => setActionMessage(null), 4000);
   };
@@ -4464,11 +4561,18 @@ interface SalaryHoldRecord {
 
             <div className="space-y-3 text-xs text-slate-300">
               <p>
-                {t(`هل أنت تأكد من اعتماد وإغلاق مسير شهر ${getMonthName(selectedMonth)} ${selectedYear} وتدوينه في قاعدة بيانات XAMPP؟`, `Confirm locking payroll for ${getMonthName(selectedMonth)} ${selectedYear} in XAMPP SQL?`)}
+                {t(`هل أنت متأكد من اعتماد وإغلاق مسير شهر ${getMonthName(selectedMonth)} ${selectedYear} وحفظه في قاعدة البيانات؟`, `Confirm locking payroll for ${getMonthName(selectedMonth)} ${selectedYear} in the database?`)}
               </p>
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] leading-relaxed">
+                {t(
+                  'ملاحظة: سيتم حفظ مسير هذا الشهر كنسخة نهائية محمية دون تغيير، وسيتم تصفير الحقول الشهرية المتغيرة (الحوافز، النقل الإضافي، المكافآت، الإضافي، تسديد القروض، والاستقطاعات الأخرى) تلقائياً لبدء الشهر التالي بسجل نظيف.',
+                  'Note: This month will be saved as an immutable locked snapshot, and monthly variable fields (incentives, variable transport, bonuses, overtime, loan payments, and manual deductions) will be automatically reset for the next month.'
+                )}
+              </div>
               <div className="p-3 rounded-xl bg-slate-900 border border-white/10 space-y-1 font-mono">
-                <p>{t('إجمالي الرواتب (gross_salary):', 'Gross Payroll:')} <span className="text-teal-400 font-bold">{totals.gross.toLocaleString('en-US')} IQD</span></p>
-                <p>{t('الصافي المستحق (net_salary):', 'Net Payable:')} <span className="text-emerald-400 font-bold">{totals.net.toLocaleString('en-US')} IQD</span></p>
+                <p>{t('إجمالي المسير الكامل (gross_salary):', 'Full Payroll Gross:')} <span className="text-teal-400 font-bold">{computedPayrollRows.reduce((s, r) => s + (Number(r.gross_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
+                <p>{t('الصافي المستحق (net_salary):', 'Full Net Payable:')} <span className="text-emerald-400 font-bold">{computedPayrollRows.reduce((s, r) => s + (Number(r.net_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
+                <p>{t('عدد الموظفين المشمولين:', 'Employees Covered:')} <span className="text-white font-bold">{computedPayrollRows.length}</span></p>
               </div>
 
               <div>
