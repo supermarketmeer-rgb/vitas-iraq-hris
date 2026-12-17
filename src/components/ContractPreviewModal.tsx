@@ -28,6 +28,90 @@ interface ContractPreviewModalProps {
   allowPrint?: boolean;
 }
 
+export const CONTRACT_FONT_OPTIONS = [
+  {
+    id: 'Cairo',
+    label: 'Cairo (الرسمي)',
+    cssValue: "'Cairo', sans-serif",
+    googleCssUrl: 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap',
+  },
+  {
+    id: 'Tajawal',
+    label: 'Tajawal',
+    cssValue: "'Tajawal', sans-serif",
+    googleCssUrl: 'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap',
+  },
+  {
+    id: 'Amiri',
+    label: 'Amiri (أميري)',
+    cssValue: "'Amiri', serif",
+    googleCssUrl: 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap',
+  },
+  {
+    id: 'Noto Naskh Arabic',
+    label: 'Noto Naskh Arabic (نسخ)',
+    cssValue: "'Noto Naskh Arabic', serif",
+    googleCssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap',
+  },
+  {
+    id: 'Tahoma',
+    label: 'Tahoma',
+    cssValue: 'Tahoma, Arial, sans-serif',
+    googleCssUrl: '',
+  },
+  {
+    id: 'Times New Roman',
+    label: 'Times New Roman',
+    cssValue: "'Times New Roman', Times, serif",
+    googleCssUrl: '',
+  },
+] as const;
+
+const embeddedFontCssCache = new Map<string, string>();
+
+async function buildEmbeddedFontCss(googleCssUrl: string): Promise<string> {
+  if (!googleCssUrl) return '';
+  const cached = embeddedFontCssCache.get(googleCssUrl);
+  if (cached !== undefined) return cached;
+
+  try {
+    const res = await fetch(googleCssUrl);
+    if (!res.ok) return '';
+    let cssText = await res.text();
+    const matches = Array.from(cssText.matchAll(/url\((https?:\/\/[^)]+)\)/g));
+    const uniqueUrls = Array.from(new Set(matches.map(m => m[1].replace(/["']/g, ''))));
+
+    const urlToDataUri = new Map<string, string>();
+    await Promise.all(
+      uniqueUrls.map(async (fontUrl) => {
+        try {
+          const fRes = await fetch(fontUrl);
+          if (!fRes.ok) return;
+          const blob = await fRes.blob();
+          const dataUri = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(blob);
+          });
+          if (dataUri) urlToDataUri.set(fontUrl, dataUri);
+        } catch {
+          // ignore individual font slice failure
+        }
+      })
+    );
+
+    urlToDataUri.forEach((dataUri, fontUrl) => {
+      cssText = cssText.split(fontUrl).join(dataUri);
+    });
+
+    embeddedFontCssCache.set(googleCssUrl, cssText);
+    return cssText;
+  } catch {
+    return '';
+  }
+}
+
 export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
   isOpen,
   onClose,
@@ -47,6 +131,24 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [activeDocFilter, setActiveDocFilter] = useState<string>('all');
+  const [selectedFontId, setSelectedFontId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('vitas_contract_font_family');
+      if (saved && CONTRACT_FONT_OPTIONS.some(f => f.id === saved)) return saved;
+    } catch {}
+    return 'Cairo';
+  });
+
+  const selectedFontConfig = useMemo(
+    () => CONTRACT_FONT_OPTIONS.find(f => f.id === selectedFontId) || CONTRACT_FONT_OPTIONS[0],
+    [selectedFontId]
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('vitas_contract_font_family', selectedFontId);
+    } catch {}
+  }, [selectedFontId]);
 
   // Helper to get clauses from localStorage synchronously
   const getCachedClauses = (typeId: number | string | null): ContractClause[] => {
@@ -434,7 +536,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
     const lines = text.split('\n');
 
     return (
-      <div className="preamble-container space-y-1.5 text-xs sm:text-[13.5px] leading-relaxed mb-3">
+      <div className="preamble-container space-y-1 text-[12px] sm:text-[12.5px] leading-[1.42] mb-2">
         {lines.map((line, idx) => {
           const trimmed = line.trim();
           if (!trimmed) return <div key={idx} className="h-1"></div>;
@@ -560,14 +662,14 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
     const renderedText = replacePlaceholders(clause.text_ar || '', true);
 
     return (
-      <div key={clause.id || clause.clause_number} className="clause-block mb-3">
+      <div key={clause.id || clause.clause_number} className="clause-block mb-1.5">
         {hasTitle && (
-          <h4 className="clause-title font-bold text-slate-900 text-xs sm:text-[14px] mb-1 leading-snug">
+          <h4 className="clause-title font-bold text-slate-900 text-[12.5px] sm:text-[13px] mb-0.5 leading-snug">
             {renderedTitle}
           </h4>
         )}
         <div 
-          className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+          className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
           dangerouslySetInnerHTML={{ __html: renderedText }}
         />
       </div>
@@ -615,12 +717,12 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             {c2 && renderClause(c2)}
             {c3 && renderClause(c3)}
             {c4 && (
-              <div className="clause-block mb-3">
-                <h4 className="clause-title font-bold text-slate-900 text-xs sm:text-[14px] mb-1">
+              <div className="clause-block mb-1.5">
+                <h4 className="clause-title font-bold text-slate-900 text-[12.5px] sm:text-[13px] mb-0.5">
                   {replacePlaceholders(c4.title_ar || 'ثالثا: - التزامات الطرف الثاني:', false)}
                 </h4>
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c4_part1, true) }}
                 />
               </div>
@@ -637,20 +739,20 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
         content: (
           <>
             {c4_part2 && (
-              <div className="clause-block mb-3">
+              <div className="clause-block mb-1.5">
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c4_part2, true) }}
                 />
               </div>
             )}
             {c5 && (
-              <div className="clause-block mb-3">
-                <h4 className="clause-title font-bold text-slate-900 text-xs sm:text-[14px] mb-1">
+              <div className="clause-block mb-1.5">
+                <h4 className="clause-title font-bold text-slate-900 text-[12.5px] sm:text-[13px] mb-0.5">
                   {replacePlaceholders(c5.title_ar || 'رابعا: الاحكام العامة :', false)}
                 </h4>
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c5_part1, true) }}
                 />
               </div>
@@ -667,21 +769,21 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
         content: (
           <>
             {c5_part2 && (
-              <div className="clause-block mb-3">
+              <div className="clause-block mb-1.5">
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c5_part2, true) }}
                 />
               </div>
             )}
             {c6 && renderClause(c6)}
             {c7 && (
-              <div className="clause-block mb-3">
-                <h4 className="clause-title font-bold text-slate-900 text-xs sm:text-[14px] mb-1">
+              <div className="clause-block mb-1.5">
+                <h4 className="clause-title font-bold text-slate-900 text-[12.5px] sm:text-[13px] mb-0.5">
                   {replacePlaceholders(c7.title_ar || 'سادسا: السرية وعدم المنافسة وحقوق الملكية الفكرية :', false)}
                 </h4>
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c7_part1, true) }}
                 />
               </div>
@@ -698,12 +800,12 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
         content: (
           <>
             {c7_part2 && (
-              <div className="clause-block mb-3">
-                <h4 className="clause-subtitle font-bold text-slate-900 text-xs sm:text-[14px] mb-1">
+              <div className="clause-block mb-1.5">
+                <h4 className="clause-subtitle font-bold text-slate-900 text-[12.5px] sm:text-[13px] mb-0.5">
                   <u className="underline font-bold">3. الملكية الفكرية :</u>
                 </h4>
                 <div 
-                  className="clause-text text-justify text-slate-800 m-0 leading-relaxed whitespace-pre-line text-xs sm:text-[13.5px]"
+                  className="clause-text text-justify text-slate-800 m-0 leading-[1.42] whitespace-pre-line text-[12px] sm:text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: replacePlaceholders(c7_part2.replace(/^(?:3\.\s*|3\.)?الملكية الفكرية\s*:?\s*/, ''), true) }}
                 />
               </div>
@@ -720,6 +822,32 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
     ];
   };
 
+  // Collect non-dark app CSS rules so Tailwind layout/grid/border classes work identically in Print/PDF windows
+  const collectLightAppStyles = (): string => {
+    try {
+      const chunks: string[] = [];
+      Array.from(document.styleSheets).forEach((sheet) => {
+        try {
+          if (sheet.href && /fonts\.googleapis\.com/i.test(sheet.href)) return;
+          const rules = sheet.cssRules;
+          if (!rules) return;
+          Array.from(rules).forEach((rule) => {
+            const txt = rule.cssText;
+            if (!txt) return;
+            // Skip Google font-face & dark-mode overrides that flatten font-weight to 400
+            if (txt.includes('.dark') || txt.includes('@font-face')) return;
+            chunks.push(txt);
+          });
+        } catch {
+          // ignore cross-origin sheets
+        }
+      });
+      return chunks.join('\n');
+    } catch {
+      return '';
+    }
+  };
+
   // Print function
   const buildContractDocumentHtml = (includeAutoPrint: boolean, docTitle: string = ''): string | null => {
     const printContent = document.getElementById('printableContractArea');
@@ -727,6 +855,11 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const innerHtml = printContent.innerHTML.replace(/src="\/logos\//g, `src="${origin}/logos/`);
+    const appStyles = collectLightAppStyles();
+    const fontFamilyCss = selectedFontConfig.cssValue;
+    const googleFontLink = selectedFontConfig.googleCssUrl
+      ? `<link href="${selectedFontConfig.googleCssUrl}" rel="stylesheet" crossorigin="anonymous">`
+      : '';
 
     return `
       <!DOCTYPE html>
@@ -736,15 +869,14 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
           <title>${docTitle}</title>
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+          ${googleFontLink}
+          <style>
+            ${appStyles}
+          </style>
           <style>
             @page {
               size: A4 portrait;
               margin: 0 !important;
-            }
-            * {
-              box-sizing: border-box !important;
-              font-family: 'Cairo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
             }
             html, body {
               margin: 0 !important;
@@ -754,14 +886,25 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               direction: rtl;
               -webkit-print-color-adjust: exact;
               print-color-adjust: exact;
-              font-family: 'Cairo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+              font-family: ${fontFamilyCss} !important;
+            }
+            .contract-page,
+            .contract-page * {
+              box-sizing: border-box !important;
+              font-family: ${fontFamilyCss} !important;
             }
             u, .underline {
               text-decoration: underline !important;
-              text-underline-offset: 3px;
+              text-underline-offset: 2px;
             }
             strong, b, .font-bold {
               font-weight: 700 !important;
+            }
+            .font-semibold {
+              font-weight: 600 !important;
+            }
+            .font-extrabold {
+              font-weight: 800 !important;
             }
             .contract-page-wrapper {
               margin: 0 !important;
@@ -776,22 +919,29 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               page-break-inside: avoid !important;
               break-inside: avoid !important;
               width: 210mm !important;
-              min-height: 296mm !important;
+              height: 296.5mm !important;
+              min-height: 296.5mm !important;
+              max-height: 296.5mm !important;
               display: flex !important;
               flex-direction: column !important;
               justify-content: flex-start !important;
               box-sizing: border-box !important;
-              padding: 12mm 16mm 12mm 16mm !important;
+              padding: 9mm 14mm 8.5mm 14mm !important;
               margin: 0 auto !important;
               border: none !important;
+              border-radius: 0 !important;
               box-shadow: none !important;
               background: #ffffff !important;
-              overflow: visible !important;
+              overflow: hidden !important;
             }
             .contract-page-body {
               flex: 1 1 auto !important;
-              font-size: 10.5pt !important;
-              line-height: 1.55 !important;
+              font-size: 9.5pt !important;
+              line-height: 1.46 !important;
+              overflow: visible !important;
+            }
+            .contract-core-page .contract-page-body {
+              flex: 0 1 auto !important;
             }
             .contract-page.last-page,
             .contract-page-last,
@@ -801,7 +951,8 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
             }
             .contract-page-header {
               text-align: center;
-              margin-bottom: 6px;
+              margin-bottom: 4px !important;
+              flex-shrink: 0 !important;
             }
             .contract-logos-row {
               display: flex !important;
@@ -809,104 +960,107 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               justify-content: space-between !important;
               width: 100% !important;
               direction: rtl;
-              margin-bottom: 4px;
+              margin-bottom: 2px !important;
             }
             .contract-header-logo {
               display: inline-block;
               margin: 0 !important;
-              height: 48px;
-              max-width: 190px;
+              height: 40px !important;
+              max-width: 175px !important;
               object-fit: contain;
             }
             .contract-main-title {
               text-align: center;
-              font-size: 15pt;
-              font-weight: 800;
-              margin: 3px 0 8px 0;
+              font-size: 14pt !important;
+              font-weight: 800 !important;
+              margin: 2px 0 5px 0 !important;
               color: #000000;
-              font-family: 'Cairo', sans-serif !important;
             }
             .clause-block {
-              margin-bottom: 5px;
+              margin-bottom: 3.5px !important;
             }
             .clause-title {
-              font-weight: 700;
-              font-size: 11pt;
+              font-weight: 700 !important;
+              font-size: 10pt !important;
               color: #000000;
-              margin-top: 4px;
-              margin-bottom: 2px;
-              line-height: 1.4;
-              font-family: 'Cairo', sans-serif !important;
+              margin-top: 3px !important;
+              margin-bottom: 1.5px !important;
+              line-height: 1.35 !important;
             }
             .clause-subtitle {
-              font-weight: 700;
-              font-size: 11pt;
+              font-weight: 700 !important;
+              font-size: 10pt !important;
               color: #000000;
-              margin-top: 4px;
-              margin-bottom: 2px;
-              font-family: 'Cairo', sans-serif !important;
+              margin-top: 3px !important;
+              margin-bottom: 1.5px !important;
             }
             .clause-text {
               text-align: justify;
               text-justify: inter-word;
               color: #000000;
-              margin: 0 0 4px 0;
-              line-height: 1.5;
-              font-size: 9.8pt;
+              margin: 0 0 3px 0 !important;
+              line-height: 1.46 !important;
+              font-size: 9.5pt !important;
               white-space: pre-line;
-              font-family: 'Cairo', sans-serif !important;
+            }
+            .preamble-container {
+              margin-bottom: 5px !important;
             }
             .preamble-line {
-              margin-bottom: 2.5px;
-              line-height: 1.5;
-              font-size: 9.8pt;
+              margin-bottom: 2px !important;
+              line-height: 1.46 !important;
+              font-size: 9.5pt !important;
               text-align: justify;
               text-justify: inter-word;
-              font-family: 'Cairo', sans-serif !important;
             }
             .page-stamp-row {
-              margin-top: auto;
-              padding-top: 6px;
+              margin-top: 14px !important;
+              padding-top: 5px !important;
               border-top: 1px dashed #64748b;
-              display: flex;
-              justify-content: space-between;
-              align-items: flex-end;
-              font-size: 11pt !important;
-              page-break-inside: avoid;
-              break-inside: avoid;
-              font-family: 'Cairo', sans-serif !important;
+              display: flex !important;
+              justify-content: space-between !important;
+              align-items: flex-end !important;
+              font-size: 9.8pt !important;
+              line-height: 1.35 !important;
+              flex-shrink: 0 !important;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            .page-stamp-row * {
+              font-size: 9.8pt !important;
+              line-height: 1.35 !important;
             }
             .stamp-box {
               border: 1.5px dashed #475569;
               border-radius: 6px;
               padding: 3px 12px;
-              font-size: 11pt !important;
-              font-weight: 700;
+              font-size: 9.8pt !important;
+              font-weight: 700 !important;
               color: #334155;
               text-align: center;
             }
             .signatures-section {
-              margin-top: auto;
-              padding-top: 4px;
-              page-break-inside: avoid;
-              break-inside: avoid;
+              margin-top: 16px !important;
+              padding-top: 5px !important;
+              flex-shrink: 0 !important;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
             }
             .sig-title {
               text-align: center;
-              font-weight: 700;
-              font-size: 11pt !important;
-              margin-bottom: 3px;
-              font-family: 'Cairo', sans-serif !important;
+              font-weight: 700 !important;
+              font-size: 10pt !important;
+              margin-bottom: 2px !important;
             }
             .sig-divider {
               width: 100%;
               border-top: 1.5px solid #000000;
-              margin-bottom: 6px;
+              margin-bottom: 4px !important;
             }
             .sig-table {
               width: 100%;
               border-collapse: collapse;
-              font-size: 11pt !important;
+              font-size: 9.8pt !important;
             }
             .sig-table td {
               width: 50%;
@@ -914,16 +1068,13 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               padding: 0 8px;
             }
             .sig-box {
-              line-height: 1.55;
-              font-size: 11pt !important;
-              font-family: 'Cairo', sans-serif !important;
+              line-height: 1.4 !important;
+              font-size: 9.8pt !important;
             }
-            .sig-box p {
-              font-size: 11pt !important;
-              margin: 0;
-            }
+            .sig-box p,
             .sig-box span {
-              font-size: 11pt !important;
+              font-size: 9.8pt !important;
+              margin: 0;
             }
             @media print {
               @page {
@@ -945,24 +1096,48 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
         </head>
         <body>
           ${innerHtml}
-          ${includeAutoPrint ? `<script>
-            window.onload = function() {
-              try { document.title = "${docTitle}"; } catch (e) {}
+          <script>
+            function fitContractPagesToA4() {
+              var pages = document.querySelectorAll('.contract-page');
+              for (var i = 0; i < pages.length; i++) {
+                var p = pages[i];
+                var bodyEl = p.querySelector('.contract-page-body');
+                if (!bodyEl) continue;
+                var sizePt = 9.5;
+                var lh = 1.46;
+                var guard = 0;
+                while (p.scrollHeight > p.clientHeight + 2 && guard < 18) {
+                  sizePt = Math.max(7.6, sizePt - 0.15);
+                  lh = Math.max(1.22, lh - 0.02);
+                  bodyEl.style.setProperty('font-size', sizePt.toFixed(2) + 'pt', 'important');
+                  bodyEl.style.setProperty('line-height', lh.toFixed(2), 'important');
+                  var texts = bodyEl.querySelectorAll('.clause-text, .preamble-line');
+                  for (var j = 0; j < texts.length; j++) {
+                    texts[j].style.setProperty('font-size', sizePt.toFixed(2) + 'pt', 'important');
+                    texts[j].style.setProperty('line-height', lh.toFixed(2), 'important');
+                  }
+                  guard++;
+                }
+              }
+            }
+            window.addEventListener('load', function() {
+              ${includeAutoPrint ? `try { document.title = "${docTitle}"; } catch (e) {}` : ''}
+              var run = function() {
+                fitContractPagesToA4();
+                ${includeAutoPrint ? `setTimeout(function() {
+                  window.print();
+                  setTimeout(function() { window.close(); }, 500);
+                }, 180);` : ''}
+              };
               if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(function() {
-                  setTimeout(function() {
-                    window.print();
-                    setTimeout(function() { window.close(); }, 500);
-                  }, 150);
+                  setTimeout(run, 100);
                 });
               } else {
-                setTimeout(function() {
-                  window.print();
-                  setTimeout(function() { window.close(); }, 300);
-                }, 250);
+                setTimeout(run, 250);
               }
-            };
-          </script>` : ''}
+            });
+          </script>
         </body>
       </html>
     `;
@@ -1007,21 +1182,114 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
     setIsGeneratingPdf(true);
     try {
+      // Ensure selected font is fully loaded in the browser and embedded inline for html-to-image
+      if (document.fonts) {
+        try {
+          await document.fonts.load(`400 13px "${selectedFontId}"`);
+          await document.fonts.load(`700 13px "${selectedFontId}"`);
+          await document.fonts.ready;
+        } catch {}
+      }
+      const embeddedFontCss = selectedFontConfig.googleCssUrl
+        ? await buildEmbeddedFontCss(selectedFontConfig.googleCssUrl)
+        : '';
+
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
       for (let i = 0; i < pageNodes.length; i++) {
         const pageEl = pageNodes[i];
-        const imgData = await toJpeg(pageEl, {
-          quality: 0.92,
-          pixelRatio: 1.5,
-          backgroundColor: '#ffffff',
-          cacheBust: true,
-          filter: (node) => {
-            if (node instanceof HTMLElement && node.classList?.contains('no-print')) return false;
-            return true;
+
+        // Temporarily enforce strict A4 box and auto-fit content so footer never clips or stretches
+        const prevStyles = {
+          width: pageEl.style.width,
+          maxWidth: pageEl.style.maxWidth,
+          height: pageEl.style.height,
+          minHeight: pageEl.style.minHeight,
+          maxHeight: pageEl.style.maxHeight,
+          overflow: pageEl.style.overflow,
+          borderRadius: pageEl.style.borderRadius,
+          border: pageEl.style.border,
+          boxShadow: pageEl.style.boxShadow,
+          padding: pageEl.style.padding,
+          fontFamily: pageEl.style.fontFamily,
+        };
+        const bodyEl = pageEl.querySelector('.contract-page-body') as HTMLElement | null;
+        const prevBodyFontSize = bodyEl?.style.fontSize || '';
+        const prevBodyLineHeight = bodyEl?.style.lineHeight || '';
+        const textEls = bodyEl ? Array.from(bodyEl.querySelectorAll('.clause-text, .preamble-line')) as HTMLElement[] : [];
+        const prevTextStyles = textEls.map(el => ({ fontSize: el.style.fontSize, lineHeight: el.style.lineHeight }));
+
+        try {
+          pageEl.style.width = '794px';
+          pageEl.style.maxWidth = '794px';
+          pageEl.style.height = '1122px';
+          pageEl.style.minHeight = '1122px';
+          pageEl.style.maxHeight = '1122px';
+          pageEl.style.overflow = 'hidden';
+          pageEl.style.borderRadius = '0';
+          pageEl.style.border = 'none';
+          pageEl.style.boxShadow = 'none';
+          pageEl.style.padding = '9mm 14mm 8.5mm 14mm';
+          pageEl.style.fontFamily = selectedFontConfig.cssValue;
+
+          if (bodyEl) {
+            let sizePx = 12.6;
+            let lh = 1.46;
+            let guard = 0;
+            while (pageEl.scrollHeight > pageEl.clientHeight + 2 && guard < 18) {
+              sizePx = Math.max(10.0, sizePx - 0.2);
+              lh = Math.max(1.22, lh - 0.02);
+              bodyEl.style.fontSize = `${sizePx.toFixed(2)}px`;
+              bodyEl.style.lineHeight = lh.toFixed(2);
+              textEls.forEach(el => {
+                el.style.fontSize = `${sizePx.toFixed(2)}px`;
+                el.style.lineHeight = lh.toFixed(2);
+              });
+              guard++;
+            }
           }
-        });
-        if (i > 0) pdf.addPage('a4', 'portrait');
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+
+          const toJpegOptions: any = {
+            quality: 0.94,
+            pixelRatio: 2,
+            width: 794,
+            height: 1122,
+            backgroundColor: '#ffffff',
+            cacheBust: false,
+            filter: (node: HTMLElement) => {
+              if (node instanceof HTMLElement && node.classList?.contains('no-print')) return false;
+              return true;
+            },
+          };
+          if (embeddedFontCss) {
+            toJpegOptions.fontEmbedCSS = embeddedFontCss;
+          } else if (!selectedFontConfig.googleCssUrl) {
+            toJpegOptions.skipFonts = true;
+          }
+
+          const imgData = await toJpeg(pageEl, toJpegOptions);
+          if (i > 0) pdf.addPage('a4', 'portrait');
+          pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        } finally {
+          pageEl.style.width = prevStyles.width;
+          pageEl.style.maxWidth = prevStyles.maxWidth;
+          pageEl.style.height = prevStyles.height;
+          pageEl.style.minHeight = prevStyles.minHeight;
+          pageEl.style.maxHeight = prevStyles.maxHeight;
+          pageEl.style.overflow = prevStyles.overflow;
+          pageEl.style.borderRadius = prevStyles.borderRadius;
+          pageEl.style.border = prevStyles.border;
+          pageEl.style.boxShadow = prevStyles.boxShadow;
+          pageEl.style.padding = prevStyles.padding;
+          pageEl.style.fontFamily = prevStyles.fontFamily;
+          if (bodyEl) {
+            bodyEl.style.fontSize = prevBodyFontSize;
+            bodyEl.style.lineHeight = prevBodyLineHeight;
+            textEls.forEach((el, idx) => {
+              el.style.fontSize = prevTextStyles[idx].fontSize;
+              el.style.lineHeight = prevTextStyles[idx].lineHeight;
+            });
+          }
+        }
       }
       const safeFileName = `عقد_عمل_${empFullName.replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_')}_${contractNumber}.pdf`;
       pdf.save(safeFileName);
@@ -1102,7 +1370,7 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
               </button>
             )}
 
-            {/* Template Selector Dropdown with clause count (Admin only) */}
+            {/* Template & Font Selectors */}
             {!isEmployeeReadOnly && (
               <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-white/10">
                 <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -1127,6 +1395,25 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                 </select>
               </div>
             )}
+
+            {/* Contract Font Selector (Preserved 1-to-1 in Preview, Print & PDF) */}
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-white/10">
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                الخط:
+              </span>
+              <select
+                value={selectedFontId}
+                onChange={(e) => setSelectedFontId(e.target.value)}
+                title="اختر خط العقد المعتمد (يُطبق بنفس الشكل في المعاينة والطباعة وتصدير PDF)"
+                className="text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1a202c] text-slate-800 dark:text-slate-200 outline-none cursor-pointer shadow-2xs"
+              >
+                {CONTRACT_FONT_OPTIONS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {/* Print & Real PDF Download Buttons */}
             {allowPrint ? (
@@ -1334,58 +1621,58 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
 
                     {/* Single Contract Page Box */}
                     <div 
-                      className={`contract-page bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 flex flex-col justify-start font-['Cairo',sans-serif] mx-auto ${page.isLastPage ? 'contract-page-last last-page' : ''}`}
-                      style={{ width: '210mm', maxWidth: '100%', minHeight: '296mm', padding: '12mm 16mm' }}
+                      className={`contract-page contract-core-page bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 flex flex-col justify-start mx-auto ${page.isLastPage ? 'contract-page-last last-page' : ''}`}
+                      style={{ width: '210mm', maxWidth: '100%', minHeight: '296.5mm', padding: '9mm 14mm 8.5mm 14mm', fontFamily: selectedFontConfig.cssValue }}
                     >
                       {/* Official VITAS & Global Communities Logos Header (Appears on EVERY page) */}
-                      <div className="contract-page-header text-center mb-4">
-                        <div className="contract-logos-row flex items-center justify-between px-2 mb-2" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <div className="contract-page-header text-center mb-1.5">
+                        <div className="contract-logos-row flex items-center justify-between px-1 mb-1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <img 
                             src="/logos/exit_checklist_image1.jpeg" 
                             alt="VITAS Iraq Logo" 
-                            className="contract-header-logo h-12 sm:h-14 object-contain"
-                            style={{ margin: 0 }}
+                            className="contract-header-logo h-10 object-contain"
+                            style={{ margin: 0, height: '40px' }}
                           />
                           <img 
                             src="/logos/exit_checklist_image2.jpeg" 
                             alt="Global Communities Iraq Logo" 
-                            className="contract-header-logo h-12 sm:h-14 object-contain"
-                            style={{ margin: 0 }}
+                            className="contract-header-logo h-10 object-contain"
+                            style={{ margin: 0, height: '40px' }}
                           />
                         </div>
                         {page.isFirstPage && (
-                          <h1 className="contract-main-title text-xl sm:text-2xl font-bold text-slate-900 m-0 my-2">
+                          <h1 className="contract-main-title text-lg sm:text-xl font-bold text-slate-900 m-0 my-1">
                             عقد عمل
                           </h1>
                         )}
                       </div>
 
                       {/* Page Body Clauses */}
-                      <div className="contract-page-body flex-1 text-xs sm:text-[13.5px] leading-relaxed">
+                      <div className="contract-page-body text-[12px] sm:text-[12.6px] leading-[1.46]">
                         {page.content}
                       </div>
 
-                      {/* Bottom Stamp for Pages 1, 2, 3 (Matching desktop Word document) */}
+                      {/* Bottom Stamp for Pages 1, 2, 3 (Compact spacing directly below last clause) */}
                       {page.hasStamp && (
-                        <div className="page-stamp-row mt-auto pt-4 border-t border-dashed border-slate-400 flex justify-between items-end text-xs sm:text-[14px] text-slate-800">
-                          <div className="space-y-1">
-                            <div className="font-bold text-slate-900 text-xs sm:text-[14px]">الطرف الثاني</div>
-                            <div className="font-bold text-slate-900 text-xs sm:text-[14px]">
+                        <div className="page-stamp-row mt-3.5 pt-2 border-t border-dashed border-slate-400 flex justify-between items-end text-xs sm:text-[13px] text-slate-800">
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-slate-900 text-xs sm:text-[13px]">الطرف الثاني</div>
+                            <div className="font-bold text-slate-900 text-xs sm:text-[13px]">
                               الاسم: ................................................
                             </div>
-                            <div className="font-bold text-slate-900 text-xs sm:text-[14px]">
+                            <div className="font-bold text-slate-900 text-xs sm:text-[13px]">
                               التوقيع: ................................................
                             </div>
                           </div>
-                          <div className="stamp-box border border-dashed border-slate-500 rounded-lg px-4 py-2 text-center text-xs sm:text-[14px] font-bold text-slate-600">
+                          <div className="stamp-box border border-dashed border-slate-500 rounded-lg px-4 py-1.5 text-center text-xs sm:text-[13px] font-bold text-slate-600">
                             ختم المؤسسة
                           </div>
                         </div>
                       )}
 
-                      {/* Official Signatures Section for Page 4 (Matching desktop Word document) */}
+                      {/* Official Signatures Section for Page 4 (Compact spacing directly below last clause) */}
                       {page.hasSignatures && (
-                        <div className="signatures-section mt-auto pt-4 border-t-2 border-slate-900">
+                        <div className="signatures-section mt-4 pt-3 border-t-2 border-slate-900">
                           <div className="sig-title text-center font-bold text-xs sm:text-[14px] text-slate-900 mb-2">
                             نهاية العقد
                           </div>
@@ -1450,31 +1737,31 @@ export const ContractPreviewModal: React.FC<ContractPreviewModalProps> = ({
                       </span>
                     </div>
 
-                    {/* Single Annex Page Box matching Contract Page Styling & Cairo Font */}
+                    {/* Single Annex Page Box matching Contract Page Styling & Selected Font */}
                     <div 
-                      className="contract-page bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 flex flex-col justify-start font-['Cairo',sans-serif] mx-auto"
-                      style={{ width: '210mm', maxWidth: '100%', minHeight: '296mm', padding: '12mm 16mm' }}
+                      className="contract-page bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 flex flex-col justify-start mx-auto"
+                      style={{ width: '210mm', maxWidth: '100%', minHeight: '296.5mm', padding: '9mm 14mm 8.5mm 14mm', fontFamily: selectedFontConfig.cssValue }}
                     >
                       {/* Official VITAS & Global Communities Logos Header (Appears on EVERY page) */}
-                      <div className="contract-page-header text-center mb-3">
-                        <div className="contract-logos-row flex items-center justify-between px-2 mb-1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <div className="contract-page-header text-center mb-1.5">
+                        <div className="contract-logos-row flex items-center justify-between px-1 mb-1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                           <img 
                             src="/logos/exit_checklist_image1.jpeg" 
                             alt="VITAS Iraq Logo" 
-                            className="contract-header-logo h-11 sm:h-13 object-contain"
-                            style={{ margin: 0 }}
+                            className="contract-header-logo h-10 object-contain"
+                            style={{ margin: 0, height: '40px' }}
                           />
                           <img 
                             src="/logos/exit_checklist_image2.jpeg" 
                             alt="Global Communities Iraq Logo" 
-                            className="contract-header-logo h-11 sm:h-13 object-contain"
-                            style={{ margin: 0 }}
+                            className="contract-header-logo h-10 object-contain"
+                            style={{ margin: 0, height: '40px' }}
                           />
                         </div>
                       </div>
 
                       {/* Annex Page Body */}
-                      <div className="contract-page-body flex-1 text-xs sm:text-[13px] leading-relaxed">
+                      <div className="contract-page-body flex-1 flex flex-col text-xs sm:text-[12.5px] leading-relaxed">
                         {annex.content}
                       </div>
                     </div>

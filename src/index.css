@@ -121,6 +121,27 @@ html.disable-transitions *::after {
     background-color: #06080d !important;
     color: #e2e8f0 !important;
   }
+
+  /* Keep authentic bold weights & selected font inside official white-paper Contract pages even in Dark Mode */
+  html.dark .contract-page strong,
+  html.dark .contract-page b,
+  html.dark .contract-page th,
+  html.dark .contract-page .font-bold,
+  html.dark .contract-page [class*="font-bold"],
+  html.dark .contract-page h1,
+  html.dark .contract-page h2,
+  html.dark .contract-page h3,
+  html.dark .contract-page h4 {
+    font-weight: 700 !important;
+  }
+  html.dark .contract-page .font-semibold,
+  html.dark .contract-page [class*="font-semibold"] {
+    font-weight: 600 !important;
+  }
+  html.dark .contract-page .font-extrabold,
+  html.dark .contract-page [class*="font-extrabold"] {
+    font-weight: 800 !important;
+  }
 }
 
 /* ================================================================

@@ -19,7 +19,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_1',
       subTitle: 'تعهد رقم (1)',
       content: (
-        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد الالتزام بضوابط سلوك العمل</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">تعهد رقم (1)</div>
@@ -87,7 +87,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_2_p1',
       subTitle: 'تعهد رقم (2) - صفحة 1 من 2',
       content: (
-        <div className="space-y-3 text-xs sm:text-[12.5px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-3 text-xs sm:text-[12.5px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-1.5 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد سرية المعلومات وعدم الإفصاح</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">تعهد رقم (2)</div>
@@ -183,7 +183,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_2_p2',
       subTitle: 'تعهد رقم (2) - صفحة 2 من 2',
       content: (
-        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد سرية المعلومات وعدم الإفصاح (تابع)</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">تعهد رقم (2) - الصفحة الثانية</div>
@@ -254,7 +254,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_3',
       subTitle: 'تعهد رقم (3) - عند التوظيف بعد التدريب',
       content: (
-        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-3.5 text-xs sm:text-[13px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد سياسات وإجراءات المؤسسة الداخلية</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">تعهد رقم (3) - توقّع بعد إتمام التدريب</div>
@@ -317,7 +317,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_full_time',
       subTitle: 'تعهد وإقرار بالتفرغ الوظيفي',
       content: (
-        <div className="space-y-4 text-xs sm:text-[13.5px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-4 text-xs sm:text-[13.5px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد وإقرار بالتفرغ الوظيفي</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">مؤسسة الإسكان التعاونية CHF</div>
@@ -364,7 +364,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'undertaking_5',
       subTitle: 'تعهد رقم (5-ب)',
       content: (
-        <div className="space-y-2.5 text-xs sm:text-[12.5px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-2.5 text-xs sm:text-[12.5px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-1.5 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">تعهد خاص بالأعمال - تعهد مسؤول قروض</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">تعهد رقم (5-ب)</div>
@@ -414,7 +414,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'medical_form',
       subTitle: 'Personal Medical Details',
       content: (
-        <div className="space-y-4 text-xs sm:text-[13px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-4 text-xs sm:text-[13px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">Personal Medical Details / معلومات طبية شخصية</h2>
             <div className="text-xs font-semibold text-slate-600 mt-0.5">
@@ -516,7 +516,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'insurance_beneficiaries',
       subTitle: 'نموذج تفويض المستفيدين',
       content: (
-        <div className="space-y-4 text-xs sm:text-[13.5px] leading-relaxed text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-4 text-xs sm:text-[13.5px] leading-relaxed text-slate-900 flex-1 flex flex-col">
           <div className="text-center pb-2 border-b border-slate-200">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">نموذج تحديد المستفيدين من التأمين على الحياة</h2>
             <div className="text-xs font-bold text-slate-700 mt-0.5">مؤسسة الإسكان التعاونية CHF</div>
@@ -586,7 +586,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'income_tax_p1',
       subTitle: 'الاستمارة رقم (أ/4 د.ض) - الاستقطاع المباشر',
       content: (
-        <div className="space-y-2.5 text-xs sm:text-[11.5px] leading-tight text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-2.5 text-xs sm:text-[11.5px] leading-tight text-slate-900 flex-1 flex flex-col">
           <div className="flex justify-between items-start border-b border-slate-300 pb-1.5">
             <div className="text-right">
               <div className="font-bold text-xs">جمهورية العراق</div>
@@ -710,7 +710,7 @@ export const getAnnexPages = (_employee?: any): AnnexPageItem[] => {
       documentKey: 'income_tax_p2',
       subTitle: 'حساب ضريبة الدخل - الاستمارة (أ/4 د.ض)',
       content: (
-        <div className="space-y-3 text-xs sm:text-[11.5px] leading-tight text-slate-900 font-['Cairo',sans-serif]">
+        <div className="space-y-3 text-xs sm:text-[11.5px] leading-tight text-slate-900 flex-1 flex flex-col">
           <div className="flex justify-between items-start border-b border-slate-300 pb-1.5">
             <div className="text-right">
               <div className="font-bold text-xs">جمهورية العراق - الهيئة العامة للضرائب</div>
