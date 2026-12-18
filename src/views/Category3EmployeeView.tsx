@@ -3692,7 +3692,14 @@ export const Category3EmployeeView: React.FC = () => {
                             <label className="block text-black font-semibold text-[11px] mb-1">{t('حالة الموظف الوظيفية', 'Employee Status')}</label>
                             <select
                               value={status}
-                              onChange={e => setStatus(e.target.value as 'Active' | 'On Leave' | 'Terminated' | 'Onboarding')}
+                              onChange={e => {
+                                const nextStatus = e.target.value as 'Active' | 'On Leave' | 'Terminated' | 'Onboarding';
+                                setStatus(nextStatus);
+                                if (nextStatus === 'Terminated' && !exitDate) {
+                                  setExitDate(new Date().toISOString().split('T')[0]);
+                                  if (!terminationReason) setTerminationReason('استقالة اختيارية');
+                                }
+                              }}
                               className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white focus:outline-none focus:border-teal-500"
                             >
                               <option value="Active">{t('نشط (Active)', 'Active')}</option>

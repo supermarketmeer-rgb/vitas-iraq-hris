@@ -820,11 +820,89 @@ interface SalaryHoldRecord {
     // Exchange rate for payroll calculations and policy allowances
     const fxRate = parseFloat(appSettings['usd_to_iqd_rate'] || '1310') || 1310;
 
-    // Include employees whose Employee Status is Active or On Leave (even if they have an Exit Date).
-    // Employees disappear from Payroll only when their status is changed to Terminated / Inactive / Resigned, etc.
     const isPayrollStatusActive = (emp: any): boolean => {
       const st = String(emp.status || 'Active').trim().toLowerCase();
       return st === '' || st === 'active' || st === 'نشط' || st === 'فعال' || st === 'on leave' || st === 'في إجازة';
+    };
+
+    const selectedPeriodYm = selectedYear * 12 + selectedMonth;
+
+    const getEmpEffectiveExitParts = (emp: any): { year: number; month: number; day: number } | null => {
+      const directExit =
+        emp.exitDate ||
+        emp.exit_date ||
+        emp.resignationDate ||
+        emp.resignation_date ||
+        emp.terminationDate ||
+        emp.termination_date ||
+        null;
+      const directParts = parseDateParts(directExit);
+      if (directParts) return directParts;
+
+      // Fallback: check statusChanges / status_changes_json for a termination/resignation/inactive record date
+      let rawChanges: any[] = [];
+      if (Array.isArray(emp.statusChanges)) {
+        rawChanges = emp.statusChanges;
+      } else if (typeof emp.status_changes_json === 'string' && emp.status_changes_json.trim()) {
+        try {
+          const parsed = JSON.parse(emp.status_changes_json);
+          if (Array.isArray(parsed)) rawChanges = parsed;
+        } catch { }
+      }
+      for (let i = rawChanges.length - 1; i >= 0; i--) {
+        const sc = rawChanges[i];
+        const sTxt = `${sc?.newStatus || sc?.status || sc?.type || sc?.reason || ''}`.toLowerCase();
+        if (
+          sTxt.includes('terminat') ||
+          sTxt.includes('resign') ||
+          sTxt.includes('inactive') ||
+          sTxt.includes('مستقيل') ||
+          sTxt.includes('منته') ||
+          sTxt.includes('إنهاء')
+        ) {
+          const p = parseDateParts(sc?.effectiveDate || sc?.date || sc?.changeDate || sc?.exitDate);
+          if (p) return p;
+        }
+      }
+      return null;
+    };
+
+    // Determine whether employee was employed/active during (selectedYear, selectedMonth).
+    // If an employee became Inactive/Terminated/Resigned AFTER or DURING the selected month (per exitDate),
+    // they automatically appear when viewing that month or earlier months (and drop off in subsequent months).
+    const isEmployeeActiveInSelectedPeriod = (emp: any): boolean => {
+      const hireDateStr =
+        emp.originalStartDate ||
+        emp.original_start_date ||
+        emp.contract_original_start ||
+        emp.joinDate ||
+        emp.join_date ||
+        emp.hireDate ||
+        emp.hire_date ||
+        emp.contractStartDate ||
+        emp.contract_start_date ||
+        null;
+      const hireParts = parseDateParts(hireDateStr);
+      const hirePeriodYm = hireParts ? (hireParts.year * 12 + hireParts.month) : null;
+
+      if (isPayrollStatusActive(emp)) {
+        // Active employees are always shown for current/future months; if browsing before hire month, check hirePeriodYm
+        if (hirePeriodYm !== null && hirePeriodYm > selectedPeriodYm) {
+          const now = new Date();
+          const currentYm = now.getFullYear() * 12 + (now.getMonth() + 1);
+          if (selectedPeriodYm < currentYm) return false;
+        }
+        return true;
+      }
+
+      // Non-active (Inactive / Terminated / Resigned): only include in historical payroll months <= exit month (and >= hire month)
+      const exitParts = getEmpEffectiveExitParts(emp);
+      if (!exitParts) return false;
+      const exitPeriodYm = exitParts.year * 12 + exitParts.month;
+
+      if (exitPeriodYm < selectedPeriodYm) return false;
+      if (hirePeriodYm !== null && hirePeriodYm > selectedPeriodYm) return false;
+      return true;
     };
 
     // Consultants (مستشار / Consultant) remain in Employee Directory but are excluded from Payroll
@@ -844,9 +922,9 @@ interface SalaryHoldRecord {
       return titles.includes('consultant') || titles.includes('مستشار');
     };
 
-    // Remove duplicates based on employee ID, keep only Active/On Leave non-consultant employees
+    // Remove duplicates based on employee ID, keep employees active during selected payroll period (excluding Consultants)
     const uniqueEmployees = employees.filter((emp, index, self) =>
-      isPayrollStatusActive(emp) &&
+      isEmployeeActiveInSelectedPeriod(emp) &&
       !isConsultantEmployee(emp) &&
       index === self.findIndex(e => String(e.id) === String(emp.id))
     );
@@ -1247,13 +1325,18 @@ interface SalaryHoldRecord {
       // XAMPP Field: net_salary
       const net_salary = gross_salary - total_deductions;
 
-      // On Hold calculation: Automatic if employee has exit date / resigned status OR manual toggle
-      const exitDateVal = emp.exitDate || emp.exit_date || emp.resignationDate || emp.resignation_date || null;
+      // On Hold calculation: Automatic ONLY from the employee's resignation/exit month onwards (not in months prior to resignation), OR manual toggle
+      const exitDateVal = emp.exitDate || emp.exit_date || emp.resignationDate || emp.resignation_date || emp.terminationDate || emp.termination_date || null;
+      const effectiveExitParts = getEmpEffectiveExitParts(emp);
+      const effectiveExitYm = effectiveExitParts ? (effectiveExitParts.year * 12 + effectiveExitParts.month) : null;
+      const isExitedOnOrBeforeSelectedPeriod = effectiveExitYm !== null ? effectiveExitYm <= selectedPeriodYm : true;
       const empStatusStr = String(emp.status || '').toLowerCase();
       const hasExitDate = Boolean(
-        (exitDateVal && exitDateVal !== 'N/A' && String(exitDateVal).trim() !== '') ||
-        empStatusStr.includes('resigned') || empStatusStr.includes('terminated') ||
-        empStatusStr.includes('مستقيل') || empStatusStr.includes('منتهي')
+        isExitedOnOrBeforeSelectedPeriod && (
+          (exitDateVal && exitDateVal !== 'N/A' && String(exitDateVal).trim() !== '') ||
+          empStatusStr.includes('resigned') || empStatusStr.includes('terminated') ||
+          empStatusStr.includes('inactive') || empStatusStr.includes('مستقيل') || empStatusStr.includes('منتهي')
+        )
       );
 
       const manualOverride = onHoldOverrides[emp.id] !== undefined
@@ -1831,7 +1914,7 @@ interface SalaryHoldRecord {
     return { all, staff, hods };
   }, [computedPayrollRows, selectedBranch, searchQuery, hodBadgeSet, mgBadgeSet]);
 
-  // Filtered and sorted rows for UI table (Sorted ascending by Location -> Employee_Name -> Position)
+  // Filtered and sorted rows for UI table (Sorted ascending by: Office Name -> Employee Name -> Position)
   const filteredPayrollRows = useMemo(() => {
     const filtered = computedPayrollRows.filter(row => {
       const matchBranch = selectedBranch === 'All' || row.location_ar === selectedBranch || row.location_en === selectedBranch;
@@ -1867,16 +1950,16 @@ interface SalaryHoldRecord {
       const branchComp = branchA.localeCompare(branchB, undefined, { numeric: true, sensitivity: 'base' });
       if (branchComp !== 0) return branchComp;
 
-      // 2. Secondary Default Sort: Job Title / Position (Ascending / تصاعدي)
-      const posA = (a.position_en || a.position || a.position_ar || '').trim();
-      const posB = (b.position_en || b.position || b.position_ar || '').trim();
-      const posComp = posA.localeCompare(posB, undefined, { numeric: true, sensitivity: 'base' });
-      if (posComp !== 0) return posComp;
-
-      // 3. Tie-breaker: Employee Name (Ascending)
+      // 2. Secondary Default Sort: Employee Name (Ascending / تصاعدي)
       const nameA = (a.employee_name_en || a.employee_name_ar || '').trim();
       const nameB = (b.employee_name_en || b.employee_name_ar || '').trim();
-      return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
+      const nameComp = nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
+      if (nameComp !== 0) return nameComp;
+
+      // 3. Tertiary Default Sort: Job Title / Position (Ascending / تصاعدي)
+      const posA = (a.position_en || a.position || a.position_ar || '').trim();
+      const posB = (b.position_en || b.position || b.position_ar || '').trim();
+      return posA.localeCompare(posB, undefined, { numeric: true, sensitivity: 'base' });
     });
   }, [computedPayrollRows, selectedBranch, searchQuery, language, payrollAudienceFilter, hodBadgeSet, mgBadgeSet]);
 

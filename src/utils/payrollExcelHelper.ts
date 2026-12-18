@@ -176,22 +176,28 @@ export async function generatePayrollTemplateExcel(
     };
   });
 
-  // 3. Ensure Rows are Sorted by Branch (Ascending) -> Position (Ascending)
+  // 3. Ensure Rows are Sorted Ascending: Office/Branch -> Employee Name -> Position (matching UI table 1:1)
   const sortedPayrollRows = [...payrollRows].sort((a, b) => {
     const branchA = (a.branch || a.location_en || a.location_ar || '').trim();
     const branchB = (b.branch || b.location_en || b.location_ar || '').trim();
     const branchComp = branchA.localeCompare(branchB, undefined, { numeric: true, sensitivity: 'base' });
     if (branchComp !== 0) return branchComp;
 
-    const posA = (a.position_en || a.position || a.position_ar || '').trim();
-    const posB = (b.position_en || b.position || b.position_ar || '').trim();
-    const posComp = posA.localeCompare(posB, undefined, { numeric: true, sensitivity: 'base' });
-    if (posComp !== 0) return posComp;
-
     const nameA = (a.employee_name_en || a.employee_name_ar || a.name || '').trim();
     const nameB = (b.employee_name_en || b.employee_name_ar || b.name || '').trim();
-    return nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
+    const nameComp = nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: 'base' });
+    if (nameComp !== 0) return nameComp;
+
+    const posA = (a.position_en || a.position || a.position_ar || '').trim();
+    const posB = (b.position_en || b.position || b.position_ar || '').trim();
+    return posA.localeCompare(posB, undefined, { numeric: true, sensitivity: 'base' });
   });
+
+  // Enable Excel AutoFilter dropdowns across all header columns (Row 1 to last data row, excluding Totals footer row)
+  worksheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: Math.max(1, sortedPayrollRows.length + 1), column: columns.length }
+  };
 
   // Populate Data Rows with formatting matching web table
   sortedPayrollRows.forEach((row, index) => {
