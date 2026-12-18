@@ -55,9 +55,11 @@ import {
 } from './components/BadgeAssignmentModal';
 import { BadgeDirectoryTable } from './components/BadgeDirectoryTable';
 import {
+  buildPermanentLookup,
   bulkSavePermanentBadges,
   DirectorySheetType,
   fetchPermanentBadgeDirectory,
+  findPermanentMatch,
   loadLocalBadgeDirectory,
   PermanentBadgeRecord,
 } from './utils/permanentBadgeStore';
@@ -238,6 +240,20 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
     try {
       const fresh = await fetchPermanentBadgeDirectory();
       setPermanentRecords(fresh);
+      if (fresh.length > 0) {
+        const lookup = buildPermanentLookup(fresh, 'incentives');
+        setRows((prev) => {
+          let changed = false;
+          const next = prev.map((r) => {
+            if (String(r.badgeNo || '').trim()) return r;
+            const match = findPermanentMatch(lookup, '', r.name);
+            if (!match?.badge_no) return r;
+            changed = true;
+            return { ...r, badgeNo: match.badge_no };
+          });
+          return changed ? next : prev;
+        });
+      }
     } finally {
       setIsLoadingDirectory(false);
     }
