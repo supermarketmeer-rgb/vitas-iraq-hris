@@ -2693,9 +2693,26 @@ app.post('/api/employees', async (req, res) => {
       const placeholders = insertCols.map(() => '?').join(', ');
 
       try {
-        const insertResult = await query(`INSERT INTO employees (${insertCols.join(', ')}) VALUES (${placeholders})`, insertVals);
-        finalEmpDbId = insertResult.insertId;
-        console.log('Employee inserted successfully with auto-increment ID:', finalEmpDbId);
+        try {
+          const insertResult = await query(`INSERT INTO employees (${insertCols.join(', ')}) VALUES (${placeholders})`, insertVals);
+          finalEmpDbId = insertResult.insertId;
+          console.log('Employee inserted successfully with auto-increment ID:', finalEmpDbId);
+        } catch (noDefaultErr) {
+          if (noDefaultErr.code === 'ER_NO_DEFAULT_FOR_FIELD' || String(noDefaultErr.message || '').includes("Field 'id' doesn't have a default value")) {
+            const maxRows = await query(
+              "SELECT COALESCE(MAX(CASE WHEN CAST(id AS CHAR) REGEXP '^[0-9]+$' THEN CAST(id AS UNSIGNED) ELSE 0 END), 0) + 1 AS nextId FROM employees"
+            );
+            const nextId = Number(maxRows?.[0]?.nextId || 1);
+            const explicitCols = ['id', ...insertCols];
+            const explicitVals = [nextId, ...insertVals];
+            const explicitPlaceholders = explicitCols.map(() => '?').join(', ');
+            await query(`INSERT INTO employees (${explicitCols.join(', ')}) VALUES (${explicitPlaceholders})`, explicitVals);
+            finalEmpDbId = nextId;
+            console.log('Employee inserted successfully with computed ID:', finalEmpDbId);
+          } else {
+            throw noDefaultErr;
+          }
+        }
       } catch (insertErr) {
         console.error('MySQL INSERT error details:', insertErr);
         if (insertErr.code === 'ER_DUP_ENTRY') {
