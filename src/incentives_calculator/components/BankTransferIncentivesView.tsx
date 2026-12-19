@@ -17,7 +17,7 @@ import {
   Calendar,
   Hash,
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { Employee } from '../../types';
 import { AppLang } from '../utils/i18n';
 import { normalizeBadgeKey } from '../utils/badgeRegistry';
@@ -316,20 +316,139 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
     }
   };
 
-  const handleExportExcel = () => {
-    const exportRows = rows.map((r, idx) => ({
-      'ت': idx + 1,
-      'رقم البادج': r.badgeNo,
-      'اسم الموظف': r.employeeName,
-      'الفرع': r.branch,
-      'تاريخ المراجعة': r.visitDates,
-      'عدد المراجعات': r.visitsCount,
-      'مبلغ المكافأة': r.rewardAmount,
-    }));
-    const ws = XLSX.utils.json_to_sheet(exportRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Bank Transfer Incentives');
-    XLSX.writeFile(wb, 'Bank_Cash_Transfer_Incentives.xlsx');
+  const handleExportExcel = async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Vitas Iraq HRIS';
+    workbook.created = new Date();
+
+    const worksheet = workbook.addWorksheet('Bank Cash Transfer Incentives', {
+      views: [{ state: 'frozen', ySplit: 1, activeCell: 'A2' }],
+      pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
+
+    const cols = [
+      { header: isAr ? 'ت' : 'No.', key: 'no', width: 8, align: 'center' },
+      { header: isAr ? 'رقم البادج' : 'Badge No.', key: 'badgeNo', width: 14, align: 'center' },
+      { header: isAr ? 'اسم الموظف' : 'Employee Name', key: 'employeeName', width: 32, align: isAr ? 'right' : 'left' },
+      { header: isAr ? 'الفرع' : 'Branch', key: 'branch', width: 18, align: 'center' },
+      { header: isAr ? 'تاريخ المراجعة' : 'Visit Date(s)', key: 'visitDates', width: 32, align: 'center' },
+      { header: isAr ? 'عدد المراجعات' : 'Visits Count', key: 'visitsCount', width: 16, align: 'center', isCount: true },
+      { header: isAr ? 'مبلغ المكافأة (د.ع)' : 'Reward Amount (IQD)', key: 'rewardAmount', width: 22, align: 'right', isMoney: true },
+    ];
+
+    worksheet.columns = cols.map((c) => ({ header: c.header, key: c.key, width: c.width }));
+
+    const headerRow = worksheet.getRow(1);
+    headerRow.height = 28;
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0284C7' } };
+      cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: false };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF0369A1' } },
+        bottom: { style: 'medium', color: { argb: 'FF0369A1' } },
+        left: { style: 'thin', color: { argb: 'FF38BDF8' } },
+        right: { style: 'thin', color: { argb: 'FF38BDF8' } },
+      };
+    });
+
+    worksheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: Math.max(1, filteredRows.length + 1), column: cols.length },
+    };
+
+    const empByBadge = new Map<string, Employee>();
+    employees.forEach((emp) => {
+      const bKey = normalizeBadgeKey(String(emp.badgeNo || emp.employeeId || ''));
+      if (bKey) empByBadge.set(bKey, emp);
+    });
+
+    filteredRows.forEach((r, idx) => {
+      const isEven = idx % 2 === 1;
+      const matched = empByBadge.get(normalizeBadgeKey(r.badgeNo));
+      const displayName = !isAr && matched
+        ? String(matched.fullName || (matched as any).full_name_en || r.employeeName)
+        : r.employeeName;
+      const displayBranch = !isAr && matched
+        ? String((matched as any).branchEn || (matched as any).branch_en || matched.branch || r.branch)
+        : r.branch;
+
+      const added = worksheet.addRow({
+        no: idx + 1,
+        badgeNo: r.badgeNo,
+        employeeName: displayName,
+        branch: displayBranch,
+        visitDates: r.visitDates,
+        visitsCount: Number(r.visitsCount || 0),
+        rewardAmount: Number(r.rewardAmount || 0),
+      });
+      added.height = 22;
+      added.eachCell((cell, colNumber) => {
+        const colDef = cols[colNumber - 1];
+        if (!colDef) return;
+        cell.font = {
+          name: 'Segoe UI',
+          size: 10,
+          bold: colDef.key === 'badgeNo' || Boolean(colDef.isMoney),
+          color: { argb: colDef.isMoney ? 'FF047857' : 'FF0F172A' },
+        };
+        cell.alignment = { vertical: 'middle', horizontal: (colDef.align as any) || 'left' };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        };
+        if (isEven) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        if (colDef.isMoney) {
+          cell.numFmt = '#,##0';
+        } else if (colDef.isCount) {
+          cell.numFmt = '#,##0';
+        }
+      });
+    });
+
+    const totalRowIndex = filteredRows.length + 2;
+    const totalRow = worksheet.addRow({
+      no: '',
+      badgeNo: '',
+      employeeName: isAr ? 'المجموع الكلي' : 'Totals / المجموع',
+      branch: '',
+      visitDates: '',
+      visitsCount: { formula: `SUM(F2:F${totalRowIndex - 1})` },
+      rewardAmount: { formula: `SUM(G2:G${totalRowIndex - 1})` },
+    });
+    totalRow.height = 25;
+    totalRow.eachCell((cell, colNumber) => {
+      const colDef = cols[colNumber - 1];
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+      cell.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+      cell.alignment = { vertical: 'middle', horizontal: (colDef?.align as any) || 'center' };
+      cell.border = {
+        top: { style: 'medium', color: { argb: 'FF94A3B8' } },
+        bottom: { style: 'double', color: { argb: 'FF94A3B8' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      };
+      if (colDef?.isMoney || colDef?.isCount) {
+        cell.numFmt = '#,##0';
+      }
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Bank_Cash_Transfer_Incentives.xlsx';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -360,7 +479,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+            style={{ color: '#ffffff' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 !text-white text-xs font-bold shadow-md transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>{isAr ? 'إضافة موظف' : 'Add Row'}</span>
@@ -369,7 +489,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
           <button
             type="button"
             onClick={handleSyncToVariableBonus}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+            style={{ color: '#ffffff' }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 !text-white text-xs font-bold shadow-md transition-all cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>{isAr ? 'ترحيل إلى العلاوات المتغيرة في البيرول' : 'Sync to Variable Bonus'}</span>
@@ -378,7 +499,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
           <button
             type="button"
             onClick={() => setActiveModuleId('payroll-mgmt')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+            style={{ color: '#ffffff' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 !text-white text-xs font-bold shadow-md transition-all cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{isAr ? 'معاينة مسير الرواتب' : 'View in Payroll'}</span>
@@ -499,21 +621,31 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
 
       {/* Table */}
       <div className={`overflow-x-auto rounded-2xl border ${isDark ? 'border-white/10' : 'border-slate-300'}`}>
-        <table className="w-full text-xs border-collapse" dir="rtl">
-          <thead className="bg-sky-700 text-white font-bold">
-            <tr>
-              <th className="p-3 text-center border-l border-sky-600/40 w-12">ت</th>
-              <th className="p-3 text-center border-l border-sky-600/40 w-28">رقم البادج</th>
-              <th className="p-3 text-right border-l border-sky-600/40">اسم الموظف</th>
-              <th className="p-3 text-center border-l border-sky-600/40">الفرع</th>
-              <th className="p-3 text-center border-l border-sky-600/40">تاريخ المراجعة</th>
-              <th className="p-3 text-center border-l border-sky-600/40 w-28">عدد المراجعات</th>
-              <th className="p-3 text-center border-l border-sky-600/40 w-36">مبلغ المكافأة</th>
-              <th className="p-3 text-center w-24">إجراءات</th>
+        <table className="w-full text-xs border-collapse" dir={isAr ? 'rtl' : 'ltr'}>
+          <thead style={{ backgroundColor: '#0284c7' }} className="text-white font-bold">
+            <tr style={{ backgroundColor: '#0284c7' }}>
+              <th className="p-3 text-center border-r border-sky-600/40 w-12" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'ت' : 'No.'}</th>
+              <th className="p-3 text-center border-r border-sky-600/40 w-28" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'رقم البادج' : 'Badge No.'}</th>
+              <th className={`p-3 ${isAr ? 'text-right' : 'text-left'} border-r border-sky-600/40`} style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'اسم الموظف' : 'Employee Name'}</th>
+              <th className="p-3 text-center border-r border-sky-600/40" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'الفرع' : 'Branch'}</th>
+              <th className="p-3 text-center border-r border-sky-600/40" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'تاريخ المراجعة' : 'Visit Date(s)'}</th>
+              <th className="p-3 text-center border-r border-sky-600/40 w-28" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'عدد المراجعات' : 'Visits Count'}</th>
+              <th className="p-3 text-center border-r border-sky-600/40 w-40" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'مبلغ المكافأة' : 'Reward Amount (IQD)'}</th>
+              <th className="p-3 text-center w-24" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{isAr ? 'إجراءات' : 'Actions'}</th>
             </tr>
           </thead>
           <tbody className={`divide-y ${isDark ? 'divide-white/5 text-slate-200' : 'divide-slate-200 text-slate-900'}`}>
-            {filteredRows.map((row, idx) => (
+            {filteredRows.map((row, idx) => {
+              const matchedEmp = !isAr
+                ? employees.find((e) => normalizeBadgeKey(String(e.badgeNo || e.employeeId || '')) === normalizeBadgeKey(row.badgeNo))
+                : undefined;
+              const displayName = !isAr && matchedEmp
+                ? String(matchedEmp.fullName || (matchedEmp as any).full_name_en || row.employeeName)
+                : row.employeeName;
+              const displayBranch = !isAr && matchedEmp
+                ? String((matchedEmp as any).branchEn || (matchedEmp as any).branch_en || matchedEmp.branch || row.branch)
+                : row.branch;
+              return (
               <tr
                 key={row.id}
                 className={
@@ -524,17 +656,17 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
                       : 'bg-slate-50/70 hover:bg-slate-100'
                 }
               >
-                <td className="p-2.5 text-center font-mono text-slate-500 border-l border-slate-200 dark:border-white/5">{idx + 1}</td>
-                <td className="p-2.5 text-center font-mono font-bold border-l border-slate-200 dark:border-white/5">
+                <td className="p-2.5 text-center font-mono text-slate-500 border-r border-slate-200 dark:border-white/5">{idx + 1}</td>
+                <td className="p-2.5 text-center font-mono font-bold border-r border-slate-200 dark:border-white/5">
                   <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
                     {row.badgeNo}
                   </span>
                 </td>
-                <td className="p-2.5 font-bold border-l border-slate-200 dark:border-white/5">{row.employeeName}</td>
-                <td className="p-2.5 text-center border-l border-slate-200 dark:border-white/5">{row.branch}</td>
-                <td className="p-2.5 text-center font-mono border-l border-slate-200 dark:border-white/5" dir="ltr">{row.visitDates}</td>
-                <td className="p-2.5 text-center font-mono font-bold border-l border-slate-200 dark:border-white/5">{row.visitsCount}</td>
-                <td className="p-2.5 text-center font-mono font-extrabold text-emerald-700 dark:text-emerald-400 border-l border-slate-200 dark:border-white/5">
+                <td className="p-2.5 font-bold border-r border-slate-200 dark:border-white/5">{displayName}</td>
+                <td className="p-2.5 text-center border-r border-slate-200 dark:border-white/5">{displayBranch}</td>
+                <td className="p-2.5 text-center font-mono border-r border-slate-200 dark:border-white/5" dir="ltr">{row.visitDates}</td>
+                <td className="p-2.5 text-center font-mono font-bold border-r border-slate-200 dark:border-white/5">{row.visitsCount}</td>
+                <td className="p-2.5 text-center font-mono font-extrabold text-emerald-700 dark:text-emerald-400 border-r border-slate-200 dark:border-white/5">
                   {Number(row.rewardAmount || 0).toLocaleString('en-US')}
                 </td>
                 <td className="p-2.5 text-center">
@@ -558,7 +690,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot className={`font-extrabold border-t-2 ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-slate-100 border-slate-300 text-slate-900'}`}>
             <tr>
