@@ -2793,7 +2793,7 @@ interface SalaryHoldRecord {
                 className="hidden"
               />
 
-              {/* Button: Import Payroll / Payments Excel */}
+              {/* Button: Import Payroll / Payments Excel (hidden per user request)
               <button
                 onClick={handleTriggerPayrollImport}
                 disabled={isImportingExcel}
@@ -2805,6 +2805,7 @@ interface SalaryHoldRecord {
                 </span>
                 <span>{isImportingExcel ? t('جارِ الاستيراد...', 'Importing...') : t('استيراد جدول الدفعات (Import)', 'Import Excel')}</span>
               </button>
+              */}
 
               {/* Button: Export Payroll to Excel (Formerly Excel Template) */}
               <button
