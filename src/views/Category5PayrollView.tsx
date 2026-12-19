@@ -1068,18 +1068,19 @@ interface SalaryHoldRecord {
 
       // XAMPP Allowances Fields (supporting camelCase & snake_case)
       const phone_allowance = adj.phoneAllowance !== undefined ? adj.phoneAllowance : Number(emp.phoneAllowance ?? emp.phone_allowance ?? 0);
-      // Dynamic certificate allowance from graduation degree policy (role-tiered just like Child Allowance)
+      // Dynamic certificate allowance from graduation degree policy
+      // Equalized for ALL employees (uses the Loan Officer / full rate regardless of Policies 10% tier)
       const deg = emp.graduationDegree || emp.graduation_degree || '';
       const certCurr = appSettings['certificate_allowance_currency'] || 'USD';
       let policyCertVal = 0;
       if (deg === 'Diplome') {
-        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0'));
+        const raw = parseFloat(appSettings['certificate_allowance_diplome'] ?? '0');
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Bachelar') {
-        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9'));
+        const raw = parseFloat(appSettings['certificate_allowance_bachelar'] ?? '10');
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Master') {
-        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14'));
+        const raw = parseFloat(appSettings['certificate_allowance_master'] ?? '15');
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       }
 
@@ -1091,16 +1092,17 @@ interface SalaryHoldRecord {
         : (deg
           ? policyCertVal
           : Number(emp.certificateAllowance ?? emp.certificate_allowance ?? 0));
-      // 2. transportation: Fixed baseline (or Policies default transport if > 0) + Monthly report amount (or direct cell edit override)
+      // 2. Fixed & Monthly Transportation (separate dedicated columns)
       const rawPolicyTrans = parseFloat(appSettings['transportation_allowance_default'] ?? '0');
       const policyDefaultTrans = (!isNaN(rawPolicyTrans) && rawPolicyTrans > 0)
         ? (appSettings['transportation_allowance_currency'] === 'USD' ? Math.round(rawPolicyTrans * fxRate) : rawPolicyTrans)
         : 0;
-      const fixedTransportation = Number(emp.transportationFixed ?? emp.transportation_fixed ?? 0) || policyDefaultTrans;
-      const monthlyTransportation = adj.transportation !== undefined ? Number(adj.transportation) : 0;
+      const fixed_transportation = adj.fixedTransportation !== undefined
+        ? Number(adj.fixedTransportation)
+        : (Number(emp.transportationFixed ?? emp.transportation_fixed ?? 0) || policyDefaultTrans);
       const transportation = adj.transportationOverride !== undefined
-        ? adj.transportationOverride
-        : (fixedTransportation + monthlyTransportation);
+        ? Number(adj.transportationOverride)
+        : (adj.transportation !== undefined ? Number(adj.transportation) : 0);
 
       // Policy default housing allowance (from Policies settings)
       const rawPolicyHousing = parseFloat(appSettings['housing_allowance_default'] ?? '0');
@@ -1109,19 +1111,21 @@ interface SalaryHoldRecord {
         : 0;
       const housing_allowance = Number(emp.housingAllowance ?? emp.housing_allowance ?? 0) || policyDefaultHousing;
 
-      // 3. bonus: Fixed baseline + Monthly report amount / bonusExtra (or direct cell edit override)
-      const fixedBonus = Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
-      const monthlyBonus = adj.bonus !== undefined ? Number(adj.bonus) : (adj.bonusExtra || 0);
+      // 3. Fixed & Monthly Bonus (separate dedicated columns)
+      const fixed_bonus = adj.fixedBonus !== undefined
+        ? Number(adj.fixedBonus)
+        : Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
       const bonus = adj.bonusOverride !== undefined
-        ? adj.bonusOverride
-        : (fixedBonus + monthlyBonus);
+        ? Number(adj.bonusOverride)
+        : (adj.bonus !== undefined ? Number(adj.bonus) : (adj.bonusExtra || 0));
 
-      // 4. incentives: Fixed baseline + Monthly report amount (or direct cell edit override)
-      const fixedIncentives = Number(emp.incentivesFixed ?? emp.fixed_incentives ?? 0);
-      const monthlyIncentives = adj.incentives !== undefined ? Number(adj.incentives) : Number(emp.incentives ?? 0);
+      // 4. Fixed & Monthly Incentives (separate dedicated columns)
+      const fixed_incentives = adj.fixedIncentives !== undefined
+        ? Number(adj.fixedIncentives)
+        : Number(emp.incentivesFixed ?? emp.fixed_incentives ?? 0);
       const incentives = adj.incentivesOverride !== undefined
-        ? adj.incentivesOverride
-        : (fixedIncentives + monthlyIncentives);
+        ? Number(adj.incentivesOverride)
+        : (adj.incentives !== undefined ? Number(adj.incentives) : Number(emp.incentives ?? 0));
       // 5. earned_leave
       const earned_leave = adj.earnedLeave !== undefined ? adj.earnedLeave : Number(emp.earnedLeave ?? emp.earned_leave ?? 0);
 
@@ -1233,7 +1237,7 @@ interface SalaryHoldRecord {
         : (adj.overtimeAmount > 0 ? adj.overtimeAmount : autoOvertime);
 
       // XAMPP Field: allowances_total
-      const allowances_total = phone_allowance + cert_allowance + transportation + bonus + family_allowance + overtime + incentives + earned_leave;
+      const allowances_total = phone_allowance + cert_allowance + fixed_transportation + transportation + fixed_bonus + bonus + fixed_incentives + incentives + family_allowance + overtime + earned_leave;
 
       // XAMPP Field: gross_salary
       const gross_salary = current_month_basic + allowances_total;
@@ -1489,8 +1493,11 @@ interface SalaryHoldRecord {
         phone_allowance,
         family_allowance,
         cert_allowance,
+        fixed_incentives,
         incentives,
+        fixed_transportation,
         transportation,
+        fixed_bonus,
         bonus,
         overtime,
         earned_leave,
@@ -2047,8 +2054,11 @@ interface SalaryHoldRecord {
       phone_allowance: acc.phone_allowance + (row.phone_allowance || 0),
       family_allowance: acc.family_allowance + (row.family_allowance || 0),
       cert_allowance: acc.cert_allowance + (row.cert_allowance || 0),
+      fixed_incentives: (acc.fixed_incentives || 0) + (row.fixed_incentives || 0),
       incentives: acc.incentives + (row.incentives || 0),
+      fixed_transportation: (acc.fixed_transportation || 0) + (row.fixed_transportation || 0),
       transportation: acc.transportation + (row.transportation || 0),
+      fixed_bonus: (acc.fixed_bonus || 0) + (row.fixed_bonus || 0),
       bonus: acc.bonus + (row.bonus || 0),
       overtime: acc.overtime + (row.overtime || 0),
       earned_leave: acc.earned_leave + (row.earned_leave || 0),
@@ -2184,13 +2194,22 @@ interface SalaryHoldRecord {
           empAdj.certAllowance = numVal;
           empAdj.cert_allowance = numVal;
           break;
+        case 'fixed_incentives':
+          empAdj.fixedIncentives = numVal;
+          break;
         case 'incentives':
           empAdj.incentives = numVal;
           empAdj.incentivesOverride = numVal;
           break;
+        case 'fixed_transportation':
+          empAdj.fixedTransportation = numVal;
+          break;
         case 'transportation':
           empAdj.transportation = numVal;
           empAdj.transportationOverride = numVal;
+          break;
+        case 'fixed_bonus':
+          empAdj.fixedBonus = numVal;
           break;
         case 'bonus':
           empAdj.bonus = numVal;
@@ -2971,8 +2990,11 @@ interface SalaryHoldRecord {
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Basic Salary</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Basic Salary for This Month</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Phone Allowance</th>
+                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{t('الحوافز الثابتة', 'Fixed Incentives')}</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Incentives</th>
+                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{t('النقل الثابت', 'Fixed Transp.')}</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Transp.</th>
+                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>{t('العلاوات الثابتة', 'Fixed Bonus')}</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Other Benefits or Bonus (EOM, Target,…)</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Family Allowance</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Certificate Allowance</th>
@@ -3081,11 +3103,20 @@ interface SalaryHoldRecord {
                           {/* 10. Phone Allowance */}
                           {renderEditableCell(row, 'phone_allowance', 'Phone Allowance', 'مخصصات الهاتف', row.phone_allowance || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
 
+                          {/* 10b. Fixed Incentives */}
+                          {renderEditableCell(row, 'fixed_incentives', 'Fixed Incentives', 'الحوافز الثابتة', row.fixed_incentives || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
+
                           {/* 11. Incentives */}
                           {renderEditableCell(row, 'incentives', 'Incentives', 'الحوافز', row.incentives || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
 
+                          {/* 11b. Fixed Transp. */}
+                          {renderEditableCell(row, 'fixed_transportation', 'Fixed Transportation', 'النقل الثابت', row.fixed_transportation || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
+
                           {/* 12. Transp. */}
                           {renderEditableCell(row, 'transportation', 'Transportation', 'بدل النقل', row.transportation || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
+
+                          {/* 12b. Fixed Bonus */}
+                          {renderEditableCell(row, 'fixed_bonus', 'Fixed Bonus', 'العلاوات الثابتة', row.fixed_bonus || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
 
                           {/* 13. Other Benefits or Bonus (EOM, Target,…) */}
                           {renderEditableCell(row, 'bonus', 'Bonus & Benefits', 'المكافآت والبدلات الأخرى', row.bonus || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
@@ -3306,8 +3337,11 @@ interface SalaryHoldRecord {
                       {/* 8 */} <td className={`p-3 border-r font-mono font-bold ${isDark ? 'border-white/10 text-cyan-300 bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{(totals.basic || 0).toLocaleString('en-US')}</td>
                       {/* 9 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-white bg-[#1e293b]' : 'border-slate-300 text-slate-900 bg-slate-200'}`}>{(totals.current_month_basic || 0).toLocaleString('en-US')}</td>
                       {/* 10 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.phone_allowance || 0).toLocaleString('en-US')}</td>
+                      {/* 10b */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.fixed_incentives || 0).toLocaleString('en-US')}</td>
                       {/* 11 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.incentives || 0).toLocaleString('en-US')}</td>
+                      {/* 11b */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.fixed_transportation || 0).toLocaleString('en-US')}</td>
                       {/* 12 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.transportation || 0).toLocaleString('en-US')}</td>
+                      {/* 12b */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.fixed_bonus || 0).toLocaleString('en-US')}</td>
                       {/* 13 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.bonus || 0).toLocaleString('en-US')}</td>
                       {/* 14 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.family_allowance || 0).toLocaleString('en-US')}</td>
                       {/* 15 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.cert_allowance || 0).toLocaleString('en-US')}</td>
