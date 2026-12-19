@@ -91,8 +91,10 @@ export const BadgeAssignmentModal: React.FC<BadgeAssignmentModalProps> = ({
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
+      // Keep rows that were originally missing visible while typing in "Missing" tab
+      // so entering the first character never unmounts the focused input.
+      if (filterMode === 'missing' && item.badgeNo.trim()) return false;
       const val = (drafts[item.id] ?? '').trim();
-      if (filterMode === 'missing' && val) return false;
       if (q) {
         const hit =
           item.name.toLowerCase().includes(q) ||
