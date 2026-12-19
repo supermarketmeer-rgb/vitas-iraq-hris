@@ -87,10 +87,28 @@ export async function saveExcelWithSaveDialog(
  * Generate and export full Payroll Excel Spreadsheet matching the UI design 100%
  * (Blue header #0284c7, white bold text, Segoe UI font, alternating rows, formatted currency & deductions, totals row, frozen panes).
  */
+function isDateInPayrollMonth(dateStr: any, year: number, month: number): boolean {
+  if (!dateStr) return false;
+  const raw = String(dateStr).trim().slice(0, 10);
+  const parts = raw.includes('-') ? raw.split('-') : raw.includes('/') ? raw.split('/') : [];
+  if (parts.length !== 3) return false;
+  let y = 0;
+  let m = 0;
+  if (parts[0].length === 4) {
+    y = parseInt(parts[0], 10);
+    m = parseInt(parts[1], 10);
+  } else if (parts[2].length === 4) {
+    y = parseInt(parts[2], 10);
+    m = parseInt(parts[1], 10);
+  }
+  return y === year && m === month;
+}
+
 export async function generatePayrollTemplateExcel(
   payrollRows: any[],
   year: number,
-  month: number
+  month: number,
+  cellComments?: Record<string, { note?: string; author?: string; updatedAt?: string }>
 ): Promise<{ success: boolean; canceled?: boolean; filename?: string; error?: string }> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Vitas Iraq HRIS';
@@ -199,9 +217,31 @@ export async function generatePayrollTemplateExcel(
     to: { row: Math.max(1, sortedPayrollRows.length + 1), column: columns.length }
   };
 
+  // Resolve cell comments map (passed from UI or fallback to localStorage)
+  let commentsMap: Record<string, { note?: string; author?: string }> = cellComments || {};
+  if (!cellComments && typeof localStorage !== 'undefined') {
+    try {
+      const rawComments = localStorage.getItem('vitas_payroll_cell_comments');
+      if (rawComments) commentsMap = JSON.parse(rawComments);
+    } catch { /* ignore */ }
+  }
+
   // Populate Data Rows with formatting matching web table
   sortedPayrollRows.forEach((row, index) => {
     const isEven = index % 2 === 1;
+    const isNewHireInMonth = isDateInPayrollMonth(row.original_start_date || row.joinDate, year, month);
+    const isResignedInMonth = Boolean(
+      (row.has_exit_date || row.exit_date_val || row.exit_date) &&
+      isDateInPayrollMonth(row.exit_date_val || row.exit_date, year, month)
+    );
+    const rowHighlight: { fillArgb: string; fontArgb: string; borderArgb: string } | null =
+      isNewHireInMonth && isResignedInMonth
+        ? { fillArgb: 'FF6D28D9', fontArgb: 'FFFFFFFF', borderArgb: 'FF5B21B6' } // Purple: Hired & Resigned same month
+        : isNewHireInMonth
+          ? { fillArgb: 'FF0D9488', fontArgb: 'FFFFFFFF', borderArgb: 'FF0F766E' } // Teal: New Hire in month
+          : isResignedInMonth
+            ? { fillArgb: 'FFDC2626', fontArgb: 'FFFFFFFF', borderArgb: 'FFB91C1C' } // Red: Resigned in month
+            : null;
     const rowValues = {
       no: index + 1,
       badge_no: String(row.badge_no || row.badgeNo || row.employee_id || ''),
@@ -334,6 +374,45 @@ export async function generatePayrollTemplateExcel(
       }
       if (colDef.key === 'child_dob_6' && row.child_over18_6) {
         cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FFDC2626' } };
+      }
+
+      // Apply Row Status Highlighting (New Hire = Teal, Resigned = Red, Both Same Month = Purple) with White Font
+      if (rowHighlight) {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: rowHighlight.fillArgb }
+        };
+        cell.font = {
+          name: 'Segoe UI',
+          size: colDef.isNet ? 10.5 : 10,
+          bold: Boolean(colDef.key === 'badge_no' || colDef.isHighlight || colDef.isNet || (colDef.isAbsence && Number(cell.value || 0) > 0)),
+          color: { argb: rowHighlight.fontArgb }
+        };
+        cell.border = {
+          top: { style: 'thin', color: { argb: rowHighlight.borderArgb } },
+          bottom: { style: 'thin', color: { argb: rowHighlight.borderArgb } },
+          left: { style: 'thin', color: { argb: rowHighlight.borderArgb } },
+          right: { style: 'thin', color: { argb: rowHighlight.borderArgb } }
+        };
+      }
+
+      // Attach Excel Cell Comment (renders red triangle indicator in Excel)
+      const comment =
+        commentsMap[`${row.id}_${colDef.key}`] ||
+        (row.employee_id ? commentsMap[`${row.employee_id}_${colDef.key}`] : undefined) ||
+        (row.badge_no ? commentsMap[`${row.badge_no}_${colDef.key}`] : undefined);
+      const noteText = comment?.note || (colDef.key === 'bonus' ? (row.bonusNote || row.bonus_note) : undefined);
+      if (noteText && String(noteText).trim() !== '') {
+        cell.note = {
+          texts: [
+            ...(comment?.author
+              ? [{ font: { bold: true, size: 9, name: 'Segoe UI' }, text: `${comment.author}:\n` }]
+              : []),
+            { font: { size: 9, name: 'Segoe UI' }, text: String(noteText) }
+          ],
+          margins: { insetmode: 'auto' }
+        };
       }
     });
   });

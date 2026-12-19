@@ -2432,7 +2432,10 @@ interface SalaryHoldRecord {
   const handleExportPayrollTemplate = async () => {
     setIsExportingTemplate(true);
     try {
-      const res = await generatePayrollTemplateExcel(filteredPayrollRows, selectedYear, selectedMonth);
+      const activeCommentsSource = (isPeriodLocked && currentArchivedPeriod?.cellComments)
+        ? currentArchivedPeriod.cellComments
+        : cellComments;
+      const res = await generatePayrollTemplateExcel(filteredPayrollRows, selectedYear, selectedMonth, activeCommentsSource);
       if (res.success) {
         setActionMessage(t(`تم إنشاء وتنزيل قالب مسير الرواتب والبدلات لشهر ${selectedMonth}/${selectedYear} بنجاح!`, `Payroll template for ${selectedMonth}/${selectedYear} exported successfully!`));
         setTimeout(() => setActionMessage(null), 4000);
