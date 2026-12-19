@@ -386,6 +386,23 @@ export const Category5PayrollView: React.FC = () => {
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (!cancelled && data && data.summary) {
+          if (data.absenceOverride) {
+            const markerKey = `vitas_payroll_absence_override_${selectedYear}_${selectedMonth}_v${data.absenceOverride.version || 1}`;
+            try {
+              if (!localStorage.getItem(markerKey)) {
+                setAdjustments(prev => {
+                  const next: Record<string, PayrollAdjustment> = {};
+                  Object.entries(prev).forEach(([k, val]) => {
+                    if (!val) return;
+                    const { absenceDays: _a, absenceDeduction: _ad, absence_deduction: _ad2, currentMonthBasic: _cmb, ...rest } = val as any;
+                    next[k] = rest;
+                  });
+                  return next;
+                });
+                localStorage.setItem(markerKey, '1');
+              }
+            } catch (e) { }
+          }
           setAttendanceSummary(data.summary);
           setAttendanceCycleMeta({
             cycleStart: data.cycleStart,

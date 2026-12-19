@@ -7311,6 +7311,55 @@ app.get('/api/payroll/attendance-summary', async (req, res) => {
       if (badgeStr) summary[badgeStr] = entry;
     }
 
+    // Apply any explicit period absence override stored in app_settings (e.g. payroll_absence_override_2026_11)
+    let absenceOverride = null;
+    try {
+      const overrideKey = `payroll_absence_override_${year}_${month}`;
+      const overrideRows = await query(
+        'SELECT setting_value FROM app_settings WHERE setting_key = ? LIMIT 1',
+        [overrideKey]
+      ).catch(() => []);
+      if (overrideRows && overrideRows.length > 0 && overrideRows[0].setting_value) {
+        const parsed = JSON.parse(overrideRows[0].setting_value);
+        if (parsed && typeof parsed === 'object') {
+          absenceOverride = parsed;
+          const defaultDays = Number(parsed.defaultAbsenceDays ?? 0);
+          const overridesMap = parsed.overrides || {};
+          for (const emp of (emps || [])) {
+            const dbIdStr = String(emp.id || '').trim();
+            const empIdStr = String(emp.employee_id || '').trim();
+            const badgeStr = String(emp.badge_no || '').trim();
+            const badgeUpper = badgeStr.toUpperCase();
+
+            const rawOverride =
+              overridesMap[badgeUpper] ??
+              overridesMap[badgeStr] ??
+              overridesMap[dbIdStr] ??
+              overridesMap[empIdStr];
+            const finalDays = rawOverride !== undefined ? Number(rawOverride) : defaultDays;
+
+            const existing = summary[dbIdStr] || summary[badgeStr] || {
+              absenceDays: 0,
+              presentDays: 0,
+              leaveDays: 0,
+              correctedDays: 0,
+              absentDates: []
+            };
+            const updatedEntry = {
+              ...existing,
+              absenceDays: finalDays,
+              absentDates: finalDays === 0 ? [] : existing.absentDates
+            };
+            if (dbIdStr) summary[dbIdStr] = updatedEntry;
+            if (empIdStr) summary[empIdStr] = updatedEntry;
+            if (badgeStr) summary[badgeStr] = updatedEntry;
+          }
+        }
+      }
+    } catch (ovErr) {
+      console.warn('Failed to apply payroll absence override:', ovErr?.message || ovErr);
+    }
+
     res.json({
       year,
       month,
@@ -7319,7 +7368,8 @@ app.get('/api/payroll/attendance-summary', async (req, res) => {
       effectiveStart,
       effectiveEnd: cappedEnd,
       workingDaysCount: workingDays.length,
-      summary
+      summary,
+      absenceOverride
     });
   } catch (err) {
     console.error('Error computing payroll attendance summary:', err);
