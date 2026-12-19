@@ -4633,50 +4633,50 @@ interface SalaryHoldRecord {
       {/* MODAL: Finalize & Lock Payroll Period Modal */}
       {showFinalizeModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#111827] border border-white/15 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-amber-400">lock</span>
+          <div className={`${isDark ? 'bg-[#111827] border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'} border rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl`}>
+            <div className={`flex items-center justify-between border-b ${isDark ? 'border-white/10' : 'border-slate-200'} pb-3`}>
+              <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'} flex items-center gap-2`}>
+                <span className="material-symbols-outlined text-amber-500">lock</span>
                 {t('اعتماد وإغلاق المسير النهائي في SQL', 'Finalize & Lock Payroll Period')}
               </h3>
-              <button onClick={() => setShowFinalizeModal(false)} className="text-slate-400 hover:text-white">✕</button>
+              <button onClick={() => setShowFinalizeModal(false)} className={`${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'} cursor-pointer`}>✕</button>
             </div>
 
-            <div className="space-y-3 text-xs text-slate-300">
-              <p>
+            <div className={`space-y-3 text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <p className="font-medium">
                 {t(`هل أنت متأكد من اعتماد وإغلاق مسير شهر ${getMonthName(selectedMonth)} ${selectedYear} وحفظه في قاعدة البيانات؟`, `Confirm locking payroll for ${getMonthName(selectedMonth)} ${selectedYear} in the database?`)}
               </p>
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] leading-relaxed">
+              <div className={`p-3 rounded-xl border text-[11px] leading-relaxed font-medium ${isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-amber-50 border-amber-300 text-amber-950'}`}>
                 {t(
                   'ملاحظة: سيتم حفظ مسير هذا الشهر كنسخة نهائية محمية دون تغيير، وسيتم تصفير الحقول الشهرية المتغيرة (الحوافز، النقل الإضافي، المكافآت، الإضافي، تسديد القروض، والاستقطاعات الأخرى) تلقائياً لبدء الشهر التالي بسجل نظيف.',
                   'Note: This month will be saved as an immutable locked snapshot, and monthly variable fields (incentives, variable transport, bonuses, overtime, loan payments, and manual deductions) will be automatically reset for the next month.'
                 )}
               </div>
-              <div className="p-3 rounded-xl bg-slate-900 border border-white/10 space-y-1 font-mono">
-                <p>{t('إجمالي المسير الكامل (gross_salary):', 'Full Payroll Gross:')} <span className="text-teal-400 font-bold">{computedPayrollRows.reduce((s, r) => s + (Number(r.gross_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
-                <p>{t('الصافي المستحق (net_salary):', 'Full Net Payable:')} <span className="text-emerald-400 font-bold">{computedPayrollRows.reduce((s, r) => s + (Number(r.net_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
-                <p>{t('عدد الموظفين المشمولين:', 'Employees Covered:')} <span className="text-white font-bold">{computedPayrollRows.length}</span></p>
+              <div className={`p-3 rounded-xl border space-y-1 font-mono ${isDark ? 'bg-slate-900 border-white/10' : 'bg-slate-50 border-slate-200'}`}>
+                <p>{t('إجمالي المسير الكامل (gross_salary):', 'Full Payroll Gross:')} <span className={`${isDark ? 'text-teal-400' : 'text-teal-700'} font-bold`}>{computedPayrollRows.reduce((s, r) => s + (Number(r.gross_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
+                <p>{t('الصافي المستحق (net_salary):', 'Full Net Payable:')} <span className={`${isDark ? 'text-emerald-400' : 'text-emerald-700'} font-bold`}>{computedPayrollRows.reduce((s, r) => s + (Number(r.net_salary) || 0), 0).toLocaleString('en-US')} IQD</span></p>
+                <p>{t('عدد الموظفين المشمولين:', 'Employees Covered:')} <span className={`${isDark ? 'text-white' : 'text-slate-900'} font-bold`}>{computedPayrollRows.length}</span></p>
               </div>
 
               <div>
-                <label className="text-slate-300 font-bold block mb-1">{t('ملاحظات واعتماد الإدارة (notes):', 'Approval Notes:')}</label>
+                <label className={`${isDark ? 'text-slate-300' : 'text-slate-800'} font-bold block mb-1`}>{t('ملاحظات واعتماد الإدارة (notes):', 'Approval Notes:')}</label>
                 <textarea
                   value={finalizeNotes}
                   onChange={e => setFinalizeNotes(e.target.value)}
                   rows={3}
                   placeholder={t('ملاحظات الاعتماد والتحويل للمصرف...', 'Notes for audit...')}
-                  className="w-full px-3 py-2 bg-[#0a0c10] border border-white/15 rounded-xl text-white focus:outline-none"
+                  className={`w-full px-3 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${isDark ? 'bg-[#0a0c10] border-white/15 text-white placeholder:text-slate-500' : 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400'}`}
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
-              <button onClick={() => setShowFinalizeModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">
+            <div className={`flex justify-end gap-2 pt-2 border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+              <button onClick={() => setShowFinalizeModal(false)} className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
                 {t('إلغاء', 'Cancel')}
               </button>
               <button
                 onClick={handleFinalizePeriod}
-                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-lg"
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-lg cursor-pointer"
               >
                 {t('تأكيد الاعتماد والإغلاق', 'Confirm & Lock')}
               </button>

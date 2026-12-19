@@ -10,7 +10,8 @@ import {
   Link2,
   Send,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Trophy
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -54,6 +55,8 @@ import {
   BadgeAssignmentModal,
 } from './components/BadgeAssignmentModal';
 import { BadgeDirectoryTable } from './components/BadgeDirectoryTable';
+import { OfficesReachedTargetView } from '../incentives_module/components/OfficesReachedTargetView';
+import { EmployeePayoutRecord } from '../incentives_module/types/excelIncentives';
 import {
   buildPermanentLookup,
   bulkSavePermanentBadges,
@@ -64,7 +67,7 @@ import {
   PermanentBadgeRecord,
 } from './utils/permanentBadgeStore';
 
-export type CalculatorTab = 'upload' | 'table' | 'report' | 'payments' | 'directory' | 'settings';
+export type CalculatorTab = 'upload' | 'table' | 'report' | 'targets' | 'payments' | 'directory' | 'settings';
 
 interface IncentivesCalculatorViewProps {
   initialTab?: CalculatorTab;
@@ -195,6 +198,7 @@ const TAB_TO_MODULE_ID: Record<CalculatorTab, string> = {
   upload: 'payroll-incentives-module',
   table: 'payroll-incentives-module',
   report: 'payroll-incentives-module',
+  targets: 'payroll-incentives-module',
   payments: 'payroll-incentives-payments',
   directory: 'payroll-incentives-directory',
   settings: 'payroll-incentives-settings',
@@ -813,8 +817,57 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
     { id: 'upload', label: t.nav.upload, icon: FileSpreadsheet },
     { id: 'table', label: t.nav.table, icon: Table2 },
     { id: 'report', label: t.nav.report, icon: BarChart3 },
+    {
+      id: 'targets',
+      label: lang === 'ar' ? 'المكاتب المحققة للهدف' : 'Offices Reached Target',
+      icon: Trophy,
+    },
   ];
-  const isIncentivesGroup = activeTab === 'upload' || activeTab === 'table' || activeTab === 'report';
+  const isIncentivesGroup =
+    activeTab === 'upload' ||
+    activeTab === 'table' ||
+    activeTab === 'report' ||
+    activeTab === 'targets';
+
+  const targetViewRecords: EmployeePayoutRecord[] = useMemo(() => {
+    const empByBadge = new Map<string, (typeof hrisEmployees)[number]>();
+    hrisEmployees.forEach((emp) => {
+      const bKey = normalizeBadgeKey(String(emp.badgeNo || emp.employeeId || ''));
+      if (bKey) empByBadge.set(bKey, emp);
+    });
+
+    return rows.map((row, idx) => {
+      const bKey = normalizeBadgeKey(row.badgeNo || '');
+      const matched = bKey ? empByBadge.get(bKey) : undefined;
+      const roleTitle =
+        row.role === 'LO'
+          ? 'Loan Officer'
+          : row.role === 'LOS'
+            ? 'Loan Officer Supervisor'
+            : row.role === 'CO'
+              ? 'Credit Coordinator'
+              : row.positionLabel || row.role;
+
+      return {
+        index: idx + 1,
+        employeeId: row.badgeNo || row.id,
+        office: row.branch,
+        employeeName: row.name,
+        jobTitle: roleTitle,
+        incentives: row.proposalIncentiveIqd,
+        transportation: row.transportationIqd,
+        bonus: row.bonusIqd,
+        currency: 'IQD',
+        sourceSheet: meta.sheetName || 'Final Incentive',
+        sourceRowNumber: idx + 2,
+        matchedEmployeeId: matched?.id,
+        matchedEmployeeName: matched?.fullName || matched?.fullNameAr || matched?.name_ar || matched?.name,
+        matchedBadgeNo: matched?.badgeNo || row.badgeNo,
+        matchedBranch: matched?.branch || matched?.office,
+        isMatched: Boolean(matched),
+      };
+    });
+  }, [rows, hrisEmployees, meta.sheetName]);
 
   return (
     <div
@@ -1016,6 +1069,19 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
             rows={rows}
             onExportExcel={handleExportExcel}
             onBackToTable={() => handleSelectTab('table')}
+          />
+        )}
+
+        {activeTab === 'targets' && (
+          <OfficesReachedTargetView
+            extractedRecords={targetViewRecords}
+            employees={hrisEmployees}
+            onBack={() => handleSelectTab('table')}
+            language={lang}
+            theme={theme}
+            t={(ar, en) => (lang === 'ar' ? ar : en)}
+            setActiveModuleId={setActiveModuleId}
+            activeFxRate={config.exchangeRateIqd}
           />
         )}
 
