@@ -253,6 +253,19 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
           });
           return changed ? next : prev;
         });
+
+        const payLookup = buildPermanentLookup(fresh, 'payments');
+        setLoanPayments((prev) => {
+          let changed = false;
+          const next = prev.map((p) => {
+            if (String(p.badgeNo || '').trim()) return p;
+            const match = findPermanentMatch(payLookup, '', p.clientName);
+            if (!match?.badge_no) return p;
+            changed = true;
+            return { ...p, badgeNo: match.badge_no };
+          });
+          return changed ? next : prev;
+        });
       }
     } finally {
       setIsLoadingDirectory(false);
