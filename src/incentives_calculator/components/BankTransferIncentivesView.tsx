@@ -222,7 +222,7 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
     setRows(DEFAULT_BANK_TRANSFER_ROWS);
   };
 
-  const handleSyncToVariableIncentives = () => {
+  const handleSyncToVariableBonus = () => {
     try {
       const empByBadge = new Map<string, Employee>();
       employees.forEach((emp) => {
@@ -261,20 +261,34 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
         const empId = String(emp.id);
         const curAdj = adjustments[empId] || {};
         const prevBank = Number(curAdj._bankTransferSynced || 0);
-        const baseIncentives = Math.max(0, Number(curAdj.incentives || 0) - prevBank);
-        const updatedIncentives = baseIncentives + info.reward;
+        const prevTarget = curAdj._bankTransferTarget || (prevBank > 0 ? 'incentives' : 'bonus');
+
+        let updatedIncentives = curAdj.incentives;
+        let updatedIncentivesOverride = curAdj.incentivesOverride;
+        if (prevBank > 0 && prevTarget === 'incentives') {
+          const cleaned = Math.max(0, Number(curAdj.incentives || 0) - prevBank);
+          updatedIncentives = cleaned;
+          updatedIncentivesOverride = cleaned;
+          delete cellComments[`${empId}_incentives`];
+        }
+
+        const prevBonusInBonus = prevTarget === 'bonus' ? prevBank : 0;
+        const baseBonus = Math.max(0, Number(curAdj.bonus ?? curAdj.bonusExtra ?? 0) - prevBonusInBonus);
+        const updatedBonus = baseBonus + info.reward;
 
         adjustments[empId] = {
           ...curAdj,
-          incentives: updatedIncentives,
-          incentivesOverride: updatedIncentives,
+          ...(updatedIncentives !== undefined ? { incentives: updatedIncentives, incentivesOverride: updatedIncentivesOverride } : {}),
+          bonus: updatedBonus,
+          bonusOverride: updatedBonus,
           _bankTransferSynced: info.reward,
+          _bankTransferTarget: 'bonus',
         };
 
-        cellComments[`${empId}_incentives`] = {
+        cellComments[`${empId}_bonus`] = {
           empId,
-          fieldKey: 'incentives',
-          value: updatedIncentives,
+          fieldKey: 'bonus',
+          value: updatedBonus,
           note: `حوافز نقل الأموال من المصرف (${info.visits} مراجعة: ${info.dates.join('، ')}) - ${info.reward.toLocaleString('en-US')} د.ع`,
           author: 'حوافز نقل الأموال',
           updatedAt: new Date().toISOString(),
@@ -291,8 +305,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
       setSyncFeedback({
         type: 'success',
         text: isAr
-          ? `تم ترحيل حوافز نقل الأموال لـ ${matchedCount} موظفاً إلى الحوافز المتغيرة في البيرول بإجمالي ${syncedTotal.toLocaleString('en-US')} د.ع.${unmatchedBadges.length > 0 ? ` (لم يتم العثور على البادج: ${unmatchedBadges.join(', ')})` : ''}`
-          : `Synced bank transfer incentives for ${matchedCount} staff to Payroll Variable Incentives (Total: ${syncedTotal.toLocaleString('en-US')} IQD).`,
+          ? `تم ترحيل مبالغ نقل الأموال لـ ${matchedCount} موظفاً إلى العلاوات المتغيرة في البيرول بإجمالي ${syncedTotal.toLocaleString('en-US')} د.ع.${unmatchedBadges.length > 0 ? ` (لم يتم العثور على البادج: ${unmatchedBadges.join(', ')})` : ''}`
+          : `Synced bank transfer amounts for ${matchedCount} staff to Payroll Variable Bonus (Total: ${syncedTotal.toLocaleString('en-US')} IQD).`,
       });
     } catch (err: any) {
       setSyncFeedback({
@@ -336,8 +350,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
             </h2>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               {isAr
-                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى الحوافز المتغيرة في البيرول برقم البادج'
-                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Variable Incentives by Badge No'}
+                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى العلاوات المتغيرة في البيرول برقم البادج'
+                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Variable Bonus by Badge No'}
             </p>
           </div>
         </div>
@@ -354,11 +368,11 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
 
           <button
             type="button"
-            onClick={handleSyncToVariableIncentives}
+            onClick={handleSyncToVariableBonus}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
           >
             <Send className="w-4 h-4" />
-            <span>{isAr ? 'ترحيل إلى حوافز البيرول المتغيرة' : 'Sync to Variable Incentives'}</span>
+            <span>{isAr ? 'ترحيل إلى العلاوات المتغيرة في البيرول' : 'Sync to Variable Bonus'}</span>
           </button>
 
           <button
