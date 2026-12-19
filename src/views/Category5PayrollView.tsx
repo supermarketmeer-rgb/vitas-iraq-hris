@@ -1382,8 +1382,10 @@ interface SalaryHoldRecord {
       // Total Deductions
       const total_deductions = deductions_calc + loan_payment + other_deductions;
 
-      // XAMPP Field: net_salary
-      const net_salary = gross_salary - total_deductions;
+      // XAMPP Field: net_salary (rounded to nearest 1,000 IQD)
+      const raw_net_salary = gross_salary - total_deductions;
+      const rounded_net_salary = Math.round(raw_net_salary / 1000) * 1000;
+      const net_salary = Object.is(rounded_net_salary, -0) ? 0 : rounded_net_salary;
 
       // On Hold calculation: Automatic ONLY from the employee's resignation/exit month onwards (not in months prior to resignation), OR manual toggle
       const exitDateVal = emp.exitDate || emp.exit_date || emp.resignationDate || emp.resignation_date || emp.terminationDate || emp.termination_date || null;
