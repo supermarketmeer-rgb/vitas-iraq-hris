@@ -123,6 +123,18 @@ function parseDateParts(dateVal: any): { year: number; month: number; day: numbe
   const str = String(dateVal).trim();
   if (!str || str.toLowerCase() === 'null' || str.toLowerCase() === 'undefined') return null;
 
+  // If full ISO timestamp with timezone (e.g. 2026-11-15T21:00:00.000Z), parse in local time first
+  if (str.includes('T') && (str.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(str))) {
+    const dtIso = new Date(str);
+    if (!isNaN(dtIso.getTime())) {
+      return {
+        year: dtIso.getFullYear(),
+        month: dtIso.getMonth() + 1,
+        day: dtIso.getDate()
+      };
+    }
+  }
+
   // Standard YYYY-MM-DD or YYYY/MM/DD
   const matchIso = str.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (matchIso) {
