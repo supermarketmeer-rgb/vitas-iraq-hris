@@ -1,0 +1,675 @@
+import React, { useMemo, useState, useEffect } from 'react';
+import {
+  Landmark,
+  Plus,
+  Pencil,
+  Trash2,
+  Send,
+  Download,
+  Search,
+  CheckCircle2,
+  AlertTriangle,
+  ExternalLink,
+  RotateCcw,
+  Save,
+  X,
+  Users,
+  Calendar,
+  Hash,
+} from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { Employee } from '../../types';
+import { AppLang } from '../utils/i18n';
+import { normalizeBadgeKey } from '../utils/badgeRegistry';
+
+export interface BankTransferRow {
+  id: string;
+  badgeNo: string;
+  employeeName: string;
+  branch: string;
+  visitDates: string;
+  visitsCount: number;
+  rewardAmount: number;
+}
+
+const STORAGE_KEY = 'hris_bank_transfer_incentives_v1';
+const UNIT_REWARD_IQD = 20000;
+
+export const DEFAULT_BANK_TRANSFER_ROWS: BankTransferRow[] = [
+  { id: 'bt-1', badgeNo: 'V1214', employeeName: 'بلال كاظم شاكر', branch: 'الحلة', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-2', badgeNo: 'V1006', employeeName: 'ضرغام عبد الرضا', branch: 'الحلة', visitDates: '18/10/2026, 19/10/2026, 21/10/2026', visitsCount: 3, rewardAmount: 60000 },
+  { id: 'bt-3', badgeNo: 'V873', employeeName: 'همام جميل كتو', branch: 'الحلة', visitDates: '18/10/2026, 19/10/2026', visitsCount: 2, rewardAmount: 40000 },
+  { id: 'bt-4', badgeNo: 'V204', employeeName: 'علي محمود محمد رضا', branch: 'المنصور', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-5', badgeNo: 'V636', employeeName: 'عبد الجبار ناصر خضير', branch: 'المنصور', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-6', badgeNo: 'V1236', employeeName: 'كريم حسين زكي', branch: 'المنصور', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-7', badgeNo: 'V101', employeeName: 'محمد مرشد كاظم', branch: 'المنصور', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-8', badgeNo: 'V91', employeeName: 'عزت شمخي جابر', branch: 'الوحدة', visitDates: '20/10/2026, 26/10/2026', visitsCount: 2, rewardAmount: 40000 },
+  { id: 'bt-9', badgeNo: 'V1245', employeeName: 'مهند لواء ناجي', branch: 'الوحدة', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-10', badgeNo: 'V291', employeeName: 'حسن هادي حمزة', branch: 'الوحدة', visitDates: '20/10/2026, 26/10/2026', visitsCount: 2, rewardAmount: 40000 },
+  { id: 'bt-11', badgeNo: 'V89', employeeName: 'علي سلمان علي', branch: 'الوحدة', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-12', badgeNo: 'V1106', employeeName: 'سعدون جلاوي نظيف', branch: 'النجف', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-13', badgeNo: 'V326', employeeName: 'عباس رزاق عبد الرزاق', branch: 'النجف', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-14', badgeNo: 'V894', employeeName: 'جعفر ضياء صالح', branch: 'النجف', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-15', badgeNo: 'V572', employeeName: 'عمار صاحب عبد', branch: 'النجف', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-16', badgeNo: 'V875', employeeName: 'علاء عزيز كاظم', branch: 'الديوانية', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-17', badgeNo: 'V598', employeeName: 'عامر احمد عبد الواحد', branch: 'الديوانية', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-18', badgeNo: 'V1381', employeeName: 'زين العابدين مهدي محلول', branch: 'الديوانية', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-19', badgeNo: 'V1231', employeeName: 'زينب رزاق اكريم', branch: 'الديوانية', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-20', badgeNo: 'V368', employeeName: 'احمد سعدي طه', branch: 'الحلة', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-21', badgeNo: 'V987', employeeName: 'محمد غسان علي', branch: 'الحلة', visitDates: '19/10/2026, 21/10/2026', visitsCount: 2, rewardAmount: 40000 },
+  { id: 'bt-22', badgeNo: 'V892', employeeName: 'منتظر عبد الامير عباس', branch: 'كربلاء', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-23', badgeNo: 'V685', employeeName: 'ضياء نافع حميد', branch: 'كربلاء', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-24', badgeNo: 'V1068', employeeName: 'علي حسن محي', branch: 'الحلة', visitDates: '19/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-25', badgeNo: 'V749', employeeName: 'زيد هادي عيسى', branch: 'الحلة', visitDates: '19/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-26', badgeNo: 'V1216', employeeName: 'مصطفى باسم عبود', branch: 'الحلة', visitDates: '19/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-27', badgeNo: 'V1283', employeeName: 'حسون علي خضير', branch: 'الناصرية', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-28', badgeNo: 'V1268', employeeName: 'حسين زامل مشرف', branch: 'الناصرية', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-29', badgeNo: 'V1267', employeeName: 'علي عزيز نعمه', branch: 'الناصرية', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-30', badgeNo: 'V175', employeeName: 'يحيى مجيد جبوري', branch: 'الكوت', visitDates: '21/10/2026, 22/10/2026', visitsCount: 2, rewardAmount: 40000 },
+  { id: 'bt-31', badgeNo: 'V1189', employeeName: 'محمد حسين علي', branch: 'الكوت', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-32', badgeNo: 'V983', employeeName: 'سعد كريم راشد', branch: 'الكوت', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-33', badgeNo: 'V294', employeeName: 'علي مهدي داود', branch: 'الوحدة', visitDates: '21/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-34', badgeNo: 'V177', employeeName: 'عبد المحسن منصور جابر', branch: 'الكوت', visitDates: '22/10/2026', visitsCount: 1, rewardAmount: 20000 },
+  { id: 'bt-35', badgeNo: 'V1401', employeeName: 'ذو الفقار رزاق اغثيث', branch: 'الكوت', visitDates: '22/10/2026', visitsCount: 1, rewardAmount: 20000 },
+];
+
+function loadRows(): BankTransferRow[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_BANK_TRANSFER_ROWS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_BANK_TRANSFER_ROWS;
+  } catch {
+    return DEFAULT_BANK_TRANSFER_ROWS;
+  }
+}
+
+interface BankTransferIncentivesViewProps {
+  lang: AppLang;
+  isDark: boolean;
+  employees: Employee[];
+  setActiveModuleId: (id: string) => void;
+}
+
+export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProps> = ({
+  lang,
+  isDark,
+  employees,
+  setActiveModuleId,
+}) => {
+  const isAr = lang === 'ar';
+  const [rows, setRows] = useState<BankTransferRow[]>(loadRows);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [branchFilter, setBranchFilter] = useState('ALL');
+  const [syncFeedback, setSyncFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Modal state for Create / Edit
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [formState, setFormState] = useState<Omit<BankTransferRow, 'id'>>({
+    badgeNo: '',
+    employeeName: '',
+    branch: '',
+    visitDates: '',
+    visitsCount: 1,
+    rewardAmount: UNIT_REWARD_IQD,
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+    } catch { /* ignore */ }
+  }, [rows]);
+
+  const branches = useMemo(() => {
+    const set = new Set<string>();
+    rows.forEach((r) => {
+      if (r.branch) set.add(r.branch);
+    });
+    return Array.from(set);
+  }, [rows]);
+
+  const filteredRows = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (branchFilter !== 'ALL' && r.branch !== branchFilter) return false;
+      if (!term) return true;
+      return (
+        r.badgeNo.toLowerCase().includes(term) ||
+        r.employeeName.toLowerCase().includes(term) ||
+        r.branch.toLowerCase().includes(term) ||
+        r.visitDates.toLowerCase().includes(term)
+      );
+    });
+  }, [rows, searchQuery, branchFilter]);
+
+  const totalVisits = useMemo(() => rows.reduce((s, r) => s + (Number(r.visitsCount) || 0), 0), [rows]);
+  const totalReward = useMemo(() => rows.reduce((s, r) => s + (Number(r.rewardAmount) || 0), 0), [rows]);
+
+  const openAddModal = () => {
+    setEditingRowId(null);
+    setFormState({
+      badgeNo: '',
+      employeeName: '',
+      branch: '',
+      visitDates: '',
+      visitsCount: 1,
+      rewardAmount: UNIT_REWARD_IQD,
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (row: BankTransferRow) => {
+    setEditingRowId(row.id);
+    setFormState({
+      badgeNo: row.badgeNo,
+      employeeName: row.employeeName,
+      branch: row.branch,
+      visitDates: row.visitDates,
+      visitsCount: row.visitsCount,
+      rewardAmount: row.rewardAmount,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSelectEmployeeFromDirectory = (badgeNoInput: string) => {
+    const key = normalizeBadgeKey(badgeNoInput);
+    const matched = employees.find(
+      (e) => normalizeBadgeKey(String(e.badgeNo || e.employeeId || '')) === key
+    );
+    setFormState((prev) => ({
+      ...prev,
+      badgeNo: badgeNoInput.toUpperCase(),
+      employeeName: matched
+        ? String(matched.fullNameAr || matched.name_ar || matched.fullName || prev.employeeName)
+        : prev.employeeName,
+      branch: matched ? String(matched.branch || matched.office || prev.branch) : prev.branch,
+    }));
+  };
+
+  const handleSaveForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formState.employeeName.trim() || !formState.badgeNo.trim()) return;
+
+    const cleanRow: Omit<BankTransferRow, 'id'> = {
+      badgeNo: formState.badgeNo.trim().toUpperCase(),
+      employeeName: formState.employeeName.trim(),
+      branch: formState.branch.trim(),
+      visitDates: formState.visitDates.trim(),
+      visitsCount: Math.max(0, Number(formState.visitsCount) || 0),
+      rewardAmount: Math.max(0, Number(formState.rewardAmount) || 0),
+    };
+
+    if (editingRowId) {
+      setRows((prev) => prev.map((r) => (r.id === editingRowId ? { ...r, ...cleanRow } : r)));
+    } else {
+      setRows((prev) => [...prev, { id: `bt-${Date.now()}`, ...cleanRow }]);
+    }
+    setModalOpen(false);
+  };
+
+  const handleDeleteRow = (row: BankTransferRow) => {
+    if (!window.confirm(isAr ? `هل أنت متأكد من حذف (${row.employeeName})؟` : `Delete ${row.employeeName}?`)) {
+      return;
+    }
+    setRows((prev) => prev.filter((r) => r.id !== row.id));
+  };
+
+  const handleResetDefaults = () => {
+    if (!window.confirm(isAr ? 'استعادة الجدول الافتراضي (35 موظفاً)؟' : 'Restore default 35 rows?')) {
+      return;
+    }
+    setRows(DEFAULT_BANK_TRANSFER_ROWS);
+  };
+
+  const handleSyncToVariableIncentives = () => {
+    try {
+      const empByBadge = new Map<string, Employee>();
+      employees.forEach((emp) => {
+        const bKey = normalizeBadgeKey(String(emp.badgeNo || emp.employeeId || ''));
+        if (bKey) empByBadge.set(bKey, emp);
+      });
+
+      const savedAdjRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
+      const adjustments: Record<string, any> = savedAdjRaw ? JSON.parse(savedAdjRaw) : {};
+
+      const savedCommRaw = localStorage.getItem('vitas_payroll_cell_comments');
+      const cellComments: Record<string, any> = savedCommRaw ? JSON.parse(savedCommRaw) : {};
+
+      // Aggregate by employee badge in case a badge appears on multiple rows
+      const totalsByBadge = new Map<string, { reward: number; visits: number; dates: string[] }>();
+      rows.forEach((r) => {
+        const bKey = normalizeBadgeKey(r.badgeNo);
+        if (!bKey) return;
+        const cur = totalsByBadge.get(bKey) || { reward: 0, visits: 0, dates: [] };
+        cur.reward += Number(r.rewardAmount) || 0;
+        cur.visits += Number(r.visitsCount) || 0;
+        if (r.visitDates) cur.dates.push(r.visitDates);
+        totalsByBadge.set(bKey, cur);
+      });
+
+      let matchedCount = 0;
+      let unmatchedBadges: string[] = [];
+      let syncedTotal = 0;
+
+      totalsByBadge.forEach((info, bKey) => {
+        const emp = empByBadge.get(bKey);
+        if (!emp) {
+          unmatchedBadges.push(bKey.toUpperCase());
+          return;
+        }
+        const empId = String(emp.id);
+        const curAdj = adjustments[empId] || {};
+        const prevBank = Number(curAdj._bankTransferSynced || 0);
+        const baseIncentives = Math.max(0, Number(curAdj.incentives || 0) - prevBank);
+        const updatedIncentives = baseIncentives + info.reward;
+
+        adjustments[empId] = {
+          ...curAdj,
+          incentives: updatedIncentives,
+          incentivesOverride: updatedIncentives,
+          _bankTransferSynced: info.reward,
+        };
+
+        cellComments[`${empId}_incentives`] = {
+          empId,
+          fieldKey: 'incentives',
+          value: updatedIncentives,
+          note: `حوافز نقل الأموال من المصرف (${info.visits} مراجعة: ${info.dates.join('، ')}) - ${info.reward.toLocaleString('en-US')} د.ع`,
+          author: 'حوافز نقل الأموال',
+          updatedAt: new Date().toISOString(),
+        };
+
+        matchedCount++;
+        syncedTotal += info.reward;
+      });
+
+      localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(adjustments));
+      localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(cellComments));
+      window.dispatchEvent(new Event('vitas_payroll_adjustments_updated'));
+
+      setSyncFeedback({
+        type: 'success',
+        text: isAr
+          ? `تم ترحيل حوافز نقل الأموال لـ ${matchedCount} موظفاً إلى الحوافز المتغيرة في البيرول بإجمالي ${syncedTotal.toLocaleString('en-US')} د.ع.${unmatchedBadges.length > 0 ? ` (لم يتم العثور على البادج: ${unmatchedBadges.join(', ')})` : ''}`
+          : `Synced bank transfer incentives for ${matchedCount} staff to Payroll Variable Incentives (Total: ${syncedTotal.toLocaleString('en-US')} IQD).`,
+      });
+    } catch (err: any) {
+      setSyncFeedback({
+        type: 'error',
+        text: err?.message || (isAr ? 'حدث خطأ أثناء الترحيل' : 'Failed to sync'),
+      });
+    }
+  };
+
+  const handleExportExcel = () => {
+    const exportRows = rows.map((r, idx) => ({
+      'ت': idx + 1,
+      'رقم البادج': r.badgeNo,
+      'اسم الموظف': r.employeeName,
+      'الفرع': r.branch,
+      'تاريخ المراجعة': r.visitDates,
+      'عدد المراجعات': r.visitsCount,
+      'مبلغ المكافأة': r.rewardAmount,
+    }));
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Bank Transfer Incentives');
+    XLSX.writeFile(wb, 'Bank_Cash_Transfer_Incentives.xlsx');
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header Banner */}
+      <div
+        className={`rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${
+          isDark ? 'bg-slate-900/70 border-white/10' : 'bg-slate-50 border-slate-200'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-lg shadow-amber-500/25 shrink-0">
+            <Landmark className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className={`text-base sm:text-lg font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              {isAr ? 'حوافز نقل الأموال من المصرف' : 'Bank Cash Transfer Incentives'}
+            </h2>
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              {isAr
+                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى الحوافز المتغيرة في البيرول برقم البادج'
+                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Variable Incentives by Badge No'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isAr ? 'إضافة موظف' : 'Add Row'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSyncToVariableIncentives}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+            <span>{isAr ? 'ترحيل إلى حوافز البيرول المتغيرة' : 'Sync to Variable Incentives'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModuleId('payroll-mgmt')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>{isAr ? 'معاينة مسير الرواتب' : 'View in Payroll'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              isDark
+                ? 'bg-slate-800 border-white/10 text-slate-200 hover:bg-slate-700'
+                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Download className="w-4 h-4" />
+            <span>{isAr ? 'تصدير Excel' : 'Export Excel'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetDefaults}
+            title={isAr ? 'استعادة البيانات الافتراضية' : 'Reset defaults'}
+            className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              isDark
+                ? 'bg-slate-800 border-white/10 text-slate-300 hover:bg-slate-700'
+                : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Feedback Banner */}
+      {syncFeedback && (
+        <div
+          className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            syncFeedback.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+              : 'bg-red-50 dark:bg-red-950/50 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {syncFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{syncFeedback.text}</span>
+          </div>
+          <button type="button" onClick={() => setSyncFeedback(null)} className="px-2 py-0.5 rounded hover:bg-black/10 cursor-pointer">
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Summary KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`rounded-2xl border p-4 ${isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
+            <span>{isAr ? 'عدد الموظفين في القائمة' : 'Total Staff'}</span>
+            <Users className="w-4 h-4 text-teal-500" />
+          </div>
+          <p className={`text-2xl font-black mt-1 font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{rows.length}</p>
+        </div>
+
+        <div className={`rounded-2xl border p-4 ${isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
+            <span>{isAr ? 'إجمالي عدد المراجعات' : 'Total Visits'}</span>
+            <Calendar className="w-4 h-4 text-amber-500" />
+          </div>
+          <p className="text-2xl font-black mt-1 font-mono text-amber-600 dark:text-amber-400">{totalVisits}</p>
+        </div>
+
+        <div className={`rounded-2xl border p-4 ${isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
+            <span>{isAr ? 'إجمالي مبالغ المكافآت' : 'Total Rewards'}</span>
+            <Hash className="w-4 h-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl font-black mt-1 font-mono text-emerald-600 dark:text-emerald-400">
+            {totalReward.toLocaleString('en-US')} <span className="text-xs font-bold">{isAr ? 'د.ع' : 'IQD'}</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 right-3" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={isAr ? 'بحث برقم البادج، الاسم، الفرع، أو التاريخ...' : 'Search by badge, name, branch, date...'}
+            className={`w-full pr-9 pl-3 py-2 rounded-xl border text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${
+              isDark
+                ? 'bg-slate-900 border-white/10 text-white placeholder:text-slate-500'
+                : 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400'
+            }`}
+          />
+        </div>
+
+        <select
+          value={branchFilter}
+          onChange={(e) => setBranchFilter(e.target.value)}
+          className={`px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none cursor-pointer ${
+            isDark
+              ? 'bg-slate-900 border-white/10 text-white'
+              : 'bg-white border-slate-300 text-slate-800'
+          }`}
+        >
+          <option value="ALL">{isAr ? 'كل الفروع' : 'All Branches'}</option>
+          {branches.map((b) => (
+            <option key={b} value={b}>{b}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Table */}
+      <div className={`overflow-x-auto rounded-2xl border ${isDark ? 'border-white/10' : 'border-slate-300'}`}>
+        <table className="w-full text-xs border-collapse" dir="rtl">
+          <thead className="bg-sky-700 text-white font-bold">
+            <tr>
+              <th className="p-3 text-center border-l border-sky-600/40 w-12">ت</th>
+              <th className="p-3 text-center border-l border-sky-600/40 w-28">رقم البادج</th>
+              <th className="p-3 text-right border-l border-sky-600/40">اسم الموظف</th>
+              <th className="p-3 text-center border-l border-sky-600/40">الفرع</th>
+              <th className="p-3 text-center border-l border-sky-600/40">تاريخ المراجعة</th>
+              <th className="p-3 text-center border-l border-sky-600/40 w-28">عدد المراجعات</th>
+              <th className="p-3 text-center border-l border-sky-600/40 w-36">مبلغ المكافأة</th>
+              <th className="p-3 text-center w-24">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody className={`divide-y ${isDark ? 'divide-white/5 text-slate-200' : 'divide-slate-200 text-slate-900'}`}>
+            {filteredRows.map((row, idx) => (
+              <tr
+                key={row.id}
+                className={
+                  isDark
+                    ? 'hover:bg-slate-800/60'
+                    : idx % 2 === 0
+                      ? 'bg-white hover:bg-slate-50'
+                      : 'bg-slate-50/70 hover:bg-slate-100'
+                }
+              >
+                <td className="p-2.5 text-center font-mono text-slate-500 border-l border-slate-200 dark:border-white/5">{idx + 1}</td>
+                <td className="p-2.5 text-center font-mono font-bold border-l border-slate-200 dark:border-white/5">
+                  <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                    {row.badgeNo}
+                  </span>
+                </td>
+                <td className="p-2.5 font-bold border-l border-slate-200 dark:border-white/5">{row.employeeName}</td>
+                <td className="p-2.5 text-center border-l border-slate-200 dark:border-white/5">{row.branch}</td>
+                <td className="p-2.5 text-center font-mono border-l border-slate-200 dark:border-white/5" dir="ltr">{row.visitDates}</td>
+                <td className="p-2.5 text-center font-mono font-bold border-l border-slate-200 dark:border-white/5">{row.visitsCount}</td>
+                <td className="p-2.5 text-center font-mono font-extrabold text-emerald-700 dark:text-emerald-400 border-l border-slate-200 dark:border-white/5">
+                  {Number(row.rewardAmount || 0).toLocaleString('en-US')}
+                </td>
+                <td className="p-2.5 text-center">
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(row)}
+                      title={isAr ? 'تعديل' : 'Edit'}
+                      className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-500/10 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRow(row)}
+                      title={isAr ? 'حذف' : 'Delete'}
+                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className={`font-extrabold border-t-2 ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-slate-100 border-slate-300 text-slate-900'}`}>
+            <tr>
+              <td colSpan={5} className="p-3 text-center">
+                {isAr ? 'المجموع الكلي' : 'Grand Total'} ({filteredRows.length})
+              </td>
+              <td className="p-3 text-center font-mono">
+                {filteredRows.reduce((s, r) => s + (Number(r.visitsCount) || 0), 0)}
+              </td>
+              <td className="p-3 text-center font-mono text-emerald-700 dark:text-emerald-400">
+                {filteredRows.reduce((s, r) => s + (Number(r.rewardAmount) || 0), 0).toLocaleString('en-US')}
+              </td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* Add / Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className={`rounded-3xl border max-w-md w-full p-6 space-y-4 shadow-2xl ${isDark ? 'bg-[#111827] border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'}`}>
+            <div className={`flex items-center justify-between border-b pb-3 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+              <h3 className="text-base font-bold flex items-center gap-2">
+                <Landmark className="w-5 h-5 text-amber-500" />
+                <span>{editingRowId ? (isAr ? 'تعديل سجل نقل أموال' : 'Edit Entry') : (isAr ? 'إضافة موظف نقل أموال' : 'Add Entry')}</span>
+              </h3>
+              <button type="button" onClick={() => setModalOpen(false)} className="p-1 rounded-lg hover:bg-black/10 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveForm} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold block mb-1">{isAr ? 'رقم البادج *' : 'Badge No *'}</label>
+                <input
+                  type="text"
+                  required
+                  value={formState.badgeNo}
+                  onChange={(e) => handleSelectEmployeeFromDirectory(e.target.value)}
+                  placeholder="V1214"
+                  className={`w-full px-3 py-2 rounded-xl border font-mono ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                />
+              </div>
+
+              <div>
+                <label className="font-bold block mb-1">{isAr ? 'اسم الموظف *' : 'Employee Name *'}</label>
+                <input
+                  type="text"
+                  required
+                  value={formState.employeeName}
+                  onChange={(e) => setFormState((p) => ({ ...p, employeeName: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                />
+              </div>
+
+              <div>
+                <label className="font-bold block mb-1">{isAr ? 'الفرع' : 'Branch'}</label>
+                <input
+                  type="text"
+                  value={formState.branch}
+                  onChange={(e) => setFormState((p) => ({ ...p, branch: e.target.value }))}
+                  className={`w-full px-3 py-2 rounded-xl border ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                />
+              </div>
+
+              <div>
+                <label className="font-bold block mb-1">{isAr ? 'تاريخ المراجعة' : 'Visit Date(s)'}</label>
+                <input
+                  type="text"
+                  value={formState.visitDates}
+                  onChange={(e) => setFormState((p) => ({ ...p, visitDates: e.target.value }))}
+                  placeholder="18/10/2026"
+                  dir="ltr"
+                  className={`w-full px-3 py-2 rounded-xl border font-mono ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold block mb-1">{isAr ? 'عدد المراجعات' : 'Visits Count'}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formState.visitsCount}
+                    onChange={(e) => {
+                      const cnt = Math.max(0, parseInt(e.target.value || '0', 10) || 0);
+                      setFormState((p) => ({ ...p, visitsCount: cnt, rewardAmount: cnt * UNIT_REWARD_IQD }));
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                  />
+                </div>
+                <div>
+                  <label className="font-bold block mb-1">{isAr ? 'مبلغ المكافأة (د.ع)' : 'Reward Amount (IQD)'}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={formState.rewardAmount}
+                    onChange={(e) => setFormState((p) => ({ ...p, rewardAmount: Math.max(0, parseInt(e.target.value || '0', 10) || 0) }))}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
+                  />
+                </div>
+              </div>
+
+              <div className={`flex justify-end gap-2 pt-3 border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className={`px-4 py-2 rounded-xl font-bold cursor-pointer ${isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'}`}
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold shadow-md cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'حفظ' : 'Save'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

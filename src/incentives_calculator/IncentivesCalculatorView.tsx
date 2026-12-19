@@ -11,7 +11,8 @@ import {
   Send,
   CheckCircle2,
   AlertTriangle,
-  Trophy
+  Trophy,
+  Landmark
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -57,6 +58,7 @@ import {
 import { BadgeDirectoryTable } from './components/BadgeDirectoryTable';
 import { OfficesReachedTargetView } from '../incentives_module/components/OfficesReachedTargetView';
 import { EmployeePayoutRecord } from '../incentives_module/types/excelIncentives';
+import { BankTransferIncentivesView } from './components/BankTransferIncentivesView';
 import {
   buildPermanentLookup,
   bulkSavePermanentBadges,
@@ -67,7 +69,7 @@ import {
   PermanentBadgeRecord,
 } from './utils/permanentBadgeStore';
 
-export type CalculatorTab = 'upload' | 'table' | 'report' | 'targets' | 'payments' | 'directory' | 'settings';
+export type CalculatorTab = 'upload' | 'table' | 'report' | 'targets' | 'bank-transfers' | 'payments' | 'directory' | 'settings';
 
 interface IncentivesCalculatorViewProps {
   initialTab?: CalculatorTab;
@@ -199,6 +201,7 @@ const TAB_TO_MODULE_ID: Record<CalculatorTab, string> = {
   table: 'payroll-incentives-module',
   report: 'payroll-incentives-module',
   targets: 'payroll-incentives-module',
+  'bank-transfers': 'payroll-incentives-module',
   payments: 'payroll-incentives-payments',
   directory: 'payroll-incentives-directory',
   settings: 'payroll-incentives-settings',
@@ -822,12 +825,18 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
       label: lang === 'ar' ? 'المكاتب المحققة للهدف' : 'Offices Reached Target',
       icon: Trophy,
     },
+    {
+      id: 'bank-transfers',
+      label: 'حوافز نقل الاموال من المصرف',
+      icon: Landmark,
+    },
   ];
   const isIncentivesGroup =
     activeTab === 'upload' ||
     activeTab === 'table' ||
     activeTab === 'report' ||
-    activeTab === 'targets';
+    activeTab === 'targets' ||
+    activeTab === 'bank-transfers';
 
   const targetViewRecords: EmployeePayoutRecord[] = useMemo(() => {
     const empByBadge = new Map<string, (typeof hrisEmployees)[number]>();
@@ -1082,6 +1091,15 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
             t={(ar, en) => (lang === 'ar' ? ar : en)}
             setActiveModuleId={setActiveModuleId}
             activeFxRate={config.exchangeRateIqd}
+          />
+        )}
+
+        {activeTab === 'bank-transfers' && (
+          <BankTransferIncentivesView
+            lang={lang}
+            isDark={isDark}
+            employees={hrisEmployees}
+            setActiveModuleId={setActiveModuleId}
           />
         )}
 
