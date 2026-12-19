@@ -402,7 +402,10 @@ export async function generatePayrollTemplateExcel(
         commentsMap[`${row.id}_${colDef.key}`] ||
         (row.employee_id ? commentsMap[`${row.employee_id}_${colDef.key}`] : undefined) ||
         (row.badge_no ? commentsMap[`${row.badge_no}_${colDef.key}`] : undefined);
-      const noteText = comment?.note || (colDef.key === 'bonus' ? (row.bonusNote || row.bonus_note) : undefined);
+      const noteText =
+        comment?.note ||
+        (colDef.key === 'bonus' ? (row.bonusNote || row.bonus_note) : undefined) ||
+        (colDef.key === 'absence_days' ? (row.absence_note || row.absenceNote) : undefined);
       if (noteText && String(noteText).trim() !== '') {
         cell.note = {
           texts: [

@@ -971,8 +971,39 @@ interface SalaryHoldRecord {
         (emp.employee_id ? attendanceSummary[String(emp.employee_id)] : undefined) ||
         (emp.badgeNo ? attendanceSummary[String(emp.badgeNo)] : undefined);
 
-      // XAMPP Field: absence_days (1. absence) — Manual HR override takes priority, otherwise auto from biometric attendance
-      const absence_days = adj.absenceDays !== undefined ? adj.absenceDays : (autoAtt ? autoAtt.absenceDays : 0);
+      // Parse hire & exit dates for automatic non-working absence proration (30-day payroll standard)
+      const empHireDateStr = emp.originalStartDate || emp.original_start_date || emp.contract_original_start || emp.joinDate || emp.join_date || emp.hireDate || emp.hire_date || emp.contractStartDate || emp.contract_start_date || null;
+      const empHireParts = parseDateParts(empHireDateStr);
+      const empExitDateStr = emp.exitDate || emp.exit_date || emp.resignationDate || emp.resignation_date || null;
+      const empExitParts = parseDateParts(empExitDateStr);
+
+      const isEmpHireMonth = Boolean(empHireParts && empHireParts.year === selectedYear && empHireParts.month === selectedMonth);
+      const isEmpExitMonth = Boolean(empExitParts && empExitParts.year === selectedYear && empExitParts.month === selectedMonth);
+
+      let nonWorkingAbsenceDays = 0;
+      let nonWorkingAbsenceNote = '';
+      if (isEmpHireMonth || isEmpExitMonth) {
+        const startDay = isEmpHireMonth ? Math.max(1, Math.min(30, empHireParts!.day)) : 1;
+        const endDay = isEmpExitMonth ? Math.max(1, Math.min(30, empExitParts!.day)) : 30;
+        const activeDays = Math.max(0, Math.min(30, endDay - startDay + 1));
+        nonWorkingAbsenceDays = Math.max(0, 30 - activeDays);
+
+        const fmtDateParts = (p: { year: number; month: number; day: number }) =>
+          `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+
+        if (isEmpHireMonth && isEmpExitMonth) {
+          nonWorkingAbsenceNote = `تاريخ المباشرة: ${fmtDateParts(empHireParts!)} | تاريخ الاستقالة: ${fmtDateParts(empExitParts!)} (أيام عدم الدوام: ${nonWorkingAbsenceDays})`;
+        } else if (isEmpHireMonth) {
+          nonWorkingAbsenceNote = `تاريخ المباشرة: ${fmtDateParts(empHireParts!)} (أيام عدم الدوام قبل المباشرة: ${nonWorkingAbsenceDays})`;
+        } else if (isEmpExitMonth) {
+          nonWorkingAbsenceNote = `تاريخ الاستقالة: ${fmtDateParts(empExitParts!)} (أيام عدم الدوام بعد الاستقالة: ${nonWorkingAbsenceDays})`;
+        }
+      }
+
+      // XAMPP Field: absence_days (1. absence) — Manual HR override takes priority, otherwise non-working days (hire/exit) + biometric absence
+      const biometricAbsenceDays = autoAtt ? (Number(autoAtt.absenceDays) || 0) : 0;
+      const auto_absence_days = Math.min(30, nonWorkingAbsenceDays + biometricAbsenceDays);
+      const absence_days = adj.absenceDays !== undefined ? adj.absenceDays : auto_absence_days;
       const calculatedAbsence = Math.round(absence_days * (basic_salary / 30));
       const absenceDeduction = adj.absenceDays !== undefined
         ? calculatedAbsence
@@ -1464,6 +1495,7 @@ interface SalaryHoldRecord {
         loan_payment,
         other_deductions,
         absence_days,
+        absence_note: nonWorkingAbsenceNote || undefined,
         absence_deduction: absenceDeduction,
         total_deductions,
         net_salary,
@@ -2245,7 +2277,13 @@ interface SalaryHoldRecord {
     const activeCommentsSource = (isPeriodLocked && currentArchivedPeriod?.cellComments)
       ? currentArchivedPeriod.cellComments
       : cellComments;
-    const comment = activeCommentsSource[commentKey];
+    const manualComment = activeCommentsSource[commentKey];
+    const autoAbsenceNote = fieldKey === 'absence_days' ? (row.absence_note || undefined) : undefined;
+    const comment = manualComment?.note
+      ? manualComment
+      : autoAbsenceNote
+        ? { author: t('النظام التلقائي', 'Auto Proration'), note: autoAbsenceNote }
+        : undefined;
     const hasComment = Boolean(comment?.note);
 
     const isAbsenceDays = fieldKey === 'absence_days' || fieldKey === 'absence';
