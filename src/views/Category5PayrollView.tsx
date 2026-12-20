@@ -1154,19 +1154,18 @@ interface SalaryHoldRecord {
 
       // XAMPP Allowances Fields (supporting camelCase & snake_case)
       const phone_allowance = adj.phoneAllowance !== undefined ? adj.phoneAllowance : Number(emp.phoneAllowance ?? emp.phone_allowance ?? 0);
-      // Dynamic certificate allowance from graduation degree policy
-      // Equalized for ALL employees (uses the Loan Officer / full rate regardless of Policies 10% tier)
+      // Dynamic certificate allowance from graduation degree policy (role-tiered 10% policy just like Child & Spouse Allowance)
       const deg = emp.graduationDegree || emp.graduation_degree || '';
       const certCurr = appSettings['certificate_allowance_currency'] || 'USD';
       let policyCertVal = 0;
       if (deg === 'Diplome') {
-        const raw = parseFloat(appSettings['certificate_allowance_diplome'] ?? '0');
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0'));
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Bachelar') {
-        const raw = parseFloat(appSettings['certificate_allowance_bachelar'] ?? '10');
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9'));
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       } else if (deg === 'Master') {
-        const raw = parseFloat(appSettings['certificate_allowance_master'] ?? '15');
+        const raw = parseFloat(isLoanOfficer ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '14'));
         policyCertVal = certCurr === 'USD' ? Math.round(raw * fxRate) : raw;
       }
 
