@@ -1111,23 +1111,36 @@ interface SalaryHoldRecord {
         : 0;
       const housing_allowance = Number(emp.housingAllowance ?? emp.housing_allowance ?? 0) || policyDefaultHousing;
 
-      // 3. Fixed & Monthly Bonus (separate dedicated columns)
+      // 3. Overtime (added into Variable Bonus with an automatic cell note when > 0)
+      let autoOvertime = 0;
+      if (isCleanerOrSupervisor(emp)) {
+        const otDays = getCleanerHolidayOvertimeDays(emp);
+        autoOvertime = calculateOvertimeCompensation(basic_salary, otDays);
+      }
+      const overtime = adj.overtime !== undefined
+        ? Number(adj.overtime)
+        : (adj.overtimeAmount > 0 ? Number(adj.overtimeAmount) : autoOvertime);
+      const overtime_bonus_note = overtime > 0
+        ? `إضافي (Overtime): ${Math.round(overtime).toLocaleString('en-US')} د.ع`
+        : '';
+
+      // 4. Fixed & Monthly Bonus (Variable Bonus includes Overtime when > 0)
       const fixed_bonus = adj.fixedBonus !== undefined
         ? Number(adj.fixedBonus)
         : Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
-      const bonus = adj.bonusOverride !== undefined
+      const baseMonthlyBonus = adj.bonusOverride !== undefined
         ? Number(adj.bonusOverride)
         : (adj.bonus !== undefined ? Number(adj.bonus) : (adj.bonusExtra || 0));
+      const bonus = baseMonthlyBonus + overtime;
 
-      // 4. Fixed & Monthly Incentives (separate dedicated columns)
+      // 5. Fixed & Monthly Incentives (separate dedicated columns)
       const fixed_incentives = adj.fixedIncentives !== undefined
         ? Number(adj.fixedIncentives)
         : Number(emp.incentivesFixed ?? emp.fixed_incentives ?? 0);
       const incentives = adj.incentivesOverride !== undefined
         ? Number(adj.incentivesOverride)
         : (adj.incentives !== undefined ? Number(adj.incentives) : Number(emp.incentives ?? 0));
-      // 5. earned_leave
-      const earned_leave = adj.earnedLeave !== undefined ? adj.earnedLeave : Number(emp.earnedLeave ?? emp.earned_leave ?? 0);
+      const earned_leave = 0;
 
       // Family allowance calculation (spouse + children under 18) -> family_allowance
       // Uses the same role tier (isLoanOfficer / General Manager / Authorized Manager) computed above.
@@ -1222,22 +1235,8 @@ interface SalaryHoldRecord {
       const auto_family_allowance = spouseAllow + childAllow;
       const family_allowance = adj.familyAllowance !== undefined ? adj.familyAllowance : auto_family_allowance;
 
-      // XAMPP Field: overtime (6. overtime)
-      // Vitas Policy: Only Cleaners and their direct supervisor are eligible for overtime.
-      // It is calculated ONLY on holidays/weekends, capped at max 2 days per cycle (21st to 20th).
-      // Each overtime day is paid at 1.5 × full daily wage (basic_salary / 30).
-      let autoOvertime = 0;
-      if (isCleanerOrSupervisor(emp)) {
-        const otDays = getCleanerHolidayOvertimeDays(emp);
-        autoOvertime = calculateOvertimeCompensation(basic_salary, otDays);
-      }
-
-      const overtime = adj.overtime !== undefined
-        ? adj.overtime
-        : (adj.overtimeAmount > 0 ? adj.overtimeAmount : autoOvertime);
-
-      // XAMPP Field: allowances_total
-      const allowances_total = phone_allowance + cert_allowance + fixed_transportation + transportation + fixed_bonus + bonus + fixed_incentives + incentives + family_allowance + overtime + earned_leave;
+      // XAMPP Field: allowances_total (bonus already includes overtime)
+      const allowances_total = phone_allowance + cert_allowance + fixed_transportation + transportation + fixed_bonus + bonus + fixed_incentives + incentives + family_allowance;
 
       // XAMPP Field: gross_salary
       const gross_salary = current_month_basic + allowances_total;
@@ -1500,6 +1499,7 @@ interface SalaryHoldRecord {
         fixed_bonus,
         bonus,
         overtime,
+        overtime_bonus_note: overtime_bonus_note || undefined,
         earned_leave,
         allowances_total,
         gross_salary,
@@ -2312,11 +2312,14 @@ interface SalaryHoldRecord {
       : cellComments;
     const manualComment = activeCommentsSource[commentKey];
     const autoAbsenceNote = fieldKey === 'absence_days' ? (row.absence_note || undefined) : undefined;
-    const comment = manualComment?.note
-      ? manualComment
-      : autoAbsenceNote
-        ? { author: t('النظام التلقائي', 'Auto Proration'), note: autoAbsenceNote }
-        : undefined;
+    const autoOvertimeBonusNote = fieldKey === 'bonus' ? (row.overtime_bonus_note || undefined) : undefined;
+    const combinedNoteParts = [manualComment?.note, autoAbsenceNote, autoOvertimeBonusNote].filter(Boolean);
+    const comment = combinedNoteParts.length > 0
+      ? {
+          author: manualComment?.author || t('النظام التلقائي', 'System'),
+          note: combinedNoteParts.join(' | ')
+        }
+      : undefined;
     const hasComment = Boolean(comment?.note);
 
     const isAbsenceDays = fieldKey === 'absence_days' || fieldKey === 'absence';
@@ -2998,8 +3001,7 @@ interface SalaryHoldRecord {
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Other Benefits or Bonus (EOM, Target,…)</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Family Allowance</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Certificate Allowance</th>
-                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Overtime</th>
-                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Earned Leaves</th>
+                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Total Allowances</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Gross Salary</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }} title={t('الضمان الاجتماعي ثابت سنوياً (من 1 كانون الثاني) ولا يتأثر بالغياب أو التغيير خلال السنة', 'Social Security is fixed annually (from Jan 1) and unaffected by absence or mid-year salary changes')}>Social Security</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Income Tax</th>
@@ -3127,11 +3129,10 @@ interface SalaryHoldRecord {
                           {/* 15. Certificate Allowance */}
                           {renderEditableCell(row, 'cert_allowance', 'Certificate Allowance', 'مخصصات الشهادة', row.cert_allowance || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
 
-                          {/* 16. Overtime */}
-                          {renderEditableCell(row, 'overtime', 'Overtime', 'أجر إضافي', row.overtime || 0, isDark ? 'border-white/5 text-emerald-400' : 'border-slate-200 text-emerald-800')}
-
-                          {/* 17. Earned Leaves */}
-                          {renderEditableCell(row, 'earned_leave', 'Earned Leaves', 'إجازات مستحقة', row.earned_leave || 0, isDark ? 'border-white/5 text-emerald-400' : 'border-slate-200 text-emerald-800')}
+                          {/* 16. Total Allowances */}
+                          <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-emerald-200 bg-[#1e293b]' : 'border-slate-200 text-emerald-900 bg-slate-100'}`}>
+                            {(row.allowances_total || 0).toLocaleString('en-US')}
+                          </td>
 
                           {/* 18. Gross Salary */}
                           <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-cyan-200 bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
@@ -3345,8 +3346,7 @@ interface SalaryHoldRecord {
                       {/* 13 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.bonus || 0).toLocaleString('en-US')}</td>
                       {/* 14 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.family_allowance || 0).toLocaleString('en-US')}</td>
                       {/* 15 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.cert_allowance || 0).toLocaleString('en-US')}</td>
-                      {/* 16 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-400' : 'border-slate-300 text-emerald-800'}`}>{(totals.overtime || 0).toLocaleString('en-US')}</td>
-                      {/* 17 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-400' : 'border-slate-300 text-emerald-800'}`}>{(totals.earned_leave || 0).toLocaleString('en-US')}</td>
+                      {/* 16 */} <td className={`p-3 border-r font-mono font-bold ${isDark ? 'border-white/10 text-emerald-200 bg-[#1e293b]' : 'border-slate-300 text-emerald-900 bg-slate-200'}`}>{(totals.allowances || 0).toLocaleString('en-US')}</td>
                       {/* 18 */} <td className={`p-3 border-r font-mono font-black ${isDark ? 'border-white/10 text-cyan-200 bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{(totals.gross || 0).toLocaleString('en-US')} {t('د.ع', 'IQD')}</td>
                       {/* 19 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.social_security)}</td>
                       {/* 20 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.income_tax)}</td>

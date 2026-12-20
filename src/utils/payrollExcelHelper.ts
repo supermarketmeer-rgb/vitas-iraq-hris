@@ -140,8 +140,7 @@ export async function generatePayrollTemplateExcel(
     { header: 'Other Benefits or Bonus (EOM, Target,…)', key: 'bonus', width: 28, align: 'right', isMoney: true },
     { header: 'Family Allowance', key: 'family_allowance', width: 16, align: 'right', isMoney: true },
     { header: 'Certificate Allowance', key: 'cert_allowance', width: 18, align: 'right', isMoney: true },
-    { header: 'Overtime', key: 'overtime', width: 15, align: 'right', isMoney: true },
-    { header: 'Earned Leaves', key: 'earned_leave', width: 15, align: 'right', isMoney: true },
+    { header: 'Total Allowances', key: 'allowances_total', width: 18, align: 'right', isMoney: true, isHighlight: true },
     { header: 'Gross Salary', key: 'gross_salary', width: 18, align: 'right', isMoney: true, isHighlight: true },
     { header: 'Social Security', key: 'social_security', width: 16, align: 'right', isDeduction: true },
     { header: 'Income Tax', key: 'income_tax', width: 15, align: 'right', isDeduction: true },
@@ -265,8 +264,7 @@ export async function generatePayrollTemplateExcel(
       bonus: Number(row.bonus || 0),
       family_allowance: Number(row.family_allowance || 0),
       cert_allowance: Number(row.cert_allowance || 0),
-      overtime: Number(row.overtime || 0),
-      earned_leave: Number(row.earned_leave || 0),
+      allowances_total: Number(row.allowances_total || 0),
       gross_salary: Number(row.gross_salary || 0),
       social_security: Number(row.social_security || 0),
       income_tax: Number(row.income_tax || 0),
@@ -408,10 +406,11 @@ export async function generatePayrollTemplateExcel(
         commentsMap[`${row.id}_${colDef.key}`] ||
         (row.employee_id ? commentsMap[`${row.employee_id}_${colDef.key}`] : undefined) ||
         (row.badge_no ? commentsMap[`${row.badge_no}_${colDef.key}`] : undefined);
-      const noteText =
-        comment?.note ||
-        (colDef.key === 'bonus' ? (row.bonusNote || row.bonus_note) : undefined) ||
-        (colDef.key === 'absence_days' ? (row.absence_note || row.absenceNote) : undefined);
+      const bonusExtraNotes = colDef.key === 'bonus'
+        ? [row.bonusNote || row.bonus_note, row.overtime_bonus_note].filter(Boolean)
+        : [];
+      const absenceExtraNote = colDef.key === 'absence_days' ? (row.absence_note || row.absenceNote) : undefined;
+      const noteText = [comment?.note, ...bonusExtraNotes, absenceExtraNote].filter(Boolean).join(' | ');
       if (noteText && String(noteText).trim() !== '') {
         cell.note = {
           texts: [
@@ -442,7 +441,7 @@ export async function generatePayrollTemplateExcel(
   const summableKeys = new Set([
     'basic_salary', 'current_month_basic', 'phone_allowance',
     'fixed_incentives', 'incentives', 'fixed_transportation', 'transportation', 'fixed_bonus', 'bonus',
-    'family_allowance', 'cert_allowance', 'overtime', 'earned_leave', 'gross_salary',
+    'family_allowance', 'cert_allowance', 'allowances_total', 'gross_salary',
     'social_security', 'income_tax', 'insurance', 'loan_payment', 'absence_days', 'other_deductions',
     'total_deductions', 'net_salary', 'children_count', 'spouse_allowance'
   ]);
