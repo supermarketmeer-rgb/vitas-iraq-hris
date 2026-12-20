@@ -160,6 +160,7 @@ export async function generatePayrollTemplateExcel(
     { header: 'DOB Child 5', key: 'child_dob_5', width: 14, align: 'center' },
     { header: 'DOB Child 6', key: 'child_dob_6', width: 14, align: 'center' },
     { header: 'Marital Status', key: 'marital_status', width: 15, align: 'center' },
+    { header: 'Children Allowance', key: 'children_allowance', width: 18, align: 'right', isMoney: true },
     { header: 'Spouse Allowance', key: 'spouse_allowance', width: 18, align: 'right', isMoney: true },
   ];
 
@@ -285,6 +286,7 @@ export async function generatePayrollTemplateExcel(
       child_dob_5: row.child_dob_5 || '-',
       child_dob_6: row.child_dob_6 || '-',
       marital_status: row.marital_status || 'single',
+      children_allowance: Number(row.children_allowance || 0),
       spouse_allowance: Number(row.spouse_allowance || 0)
     };
 
@@ -445,7 +447,7 @@ export async function generatePayrollTemplateExcel(
     'fixed_incentives', 'incentives', 'fixed_transportation', 'transportation', 'fixed_bonus', 'bonus',
     'family_allowance', 'cert_allowance', 'allowances_total', 'other_addition_non_taxable', 'gross_salary',
     'social_security', 'income_tax', 'insurance', 'loan_payment', 'absence_days', 'other_deductions',
-    'total_deductions', 'net_salary', 'children_count', 'spouse_allowance'
+    'total_deductions', 'net_salary', 'children_count', 'children_allowance', 'spouse_allowance'
   ]);
   columns.forEach((col, colIdx) => {
     if (col.key === 'name_en') {
