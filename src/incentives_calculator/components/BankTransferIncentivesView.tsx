@@ -222,7 +222,7 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
     setRows(DEFAULT_BANK_TRANSFER_ROWS);
   };
 
-  const handleSyncToVariableBonus = () => {
+  const handleSyncToFixedIncentives = () => {
     try {
       const empByBadge = new Map<string, Employee>();
       employees.forEach((emp) => {
@@ -261,34 +261,45 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
         const empId = String(emp.id);
         const curAdj = adjustments[empId] || {};
         const prevBank = Number(curAdj._bankTransferSynced || 0);
-        const prevTarget = curAdj._bankTransferTarget || (prevBank > 0 ? 'incentives' : 'bonus');
+        const prevTarget = curAdj._bankTransferTarget || (prevBank > 0 ? 'bonus' : 'fixed_incentives');
 
-        let updatedIncentives = curAdj.incentives;
-        let updatedIncentivesOverride = curAdj.incentivesOverride;
+        const nextAdj: Record<string, any> = { ...curAdj };
+
+        // Clean up any previous bank-transfer amount/note from incentives or bonus
         if (prevBank > 0 && prevTarget === 'incentives') {
           const cleaned = Math.max(0, Number(curAdj.incentives || 0) - prevBank);
-          updatedIncentives = cleaned;
-          updatedIncentivesOverride = cleaned;
-          delete cellComments[`${empId}_incentives`];
+          nextAdj.incentives = cleaned;
+          nextAdj.incentivesOverride = cleaned;
+          if (cellComments[`${empId}_incentives`]?.author === 'حوافز نقل الأموال') {
+            delete cellComments[`${empId}_incentives`];
+          }
+        } else if (prevBank > 0 && prevTarget === 'bonus') {
+          const cleaned = Math.max(0, Number(curAdj.bonus ?? curAdj.bonusExtra ?? 0) - prevBank);
+          nextAdj.bonus = cleaned;
+          nextAdj.bonusOverride = cleaned;
+          if (cellComments[`${empId}_bonus`]?.author === 'حوافز نقل الأموال') {
+            delete cellComments[`${empId}_bonus`];
+          }
         }
 
-        const prevBonusInBonus = prevTarget === 'bonus' ? prevBank : 0;
-        const baseBonus = Math.max(0, Number(curAdj.bonus ?? curAdj.bonusExtra ?? 0) - prevBonusInBonus);
-        const updatedBonus = baseBonus + info.reward;
+        const prevInFixed = prevTarget === 'fixed_incentives' ? prevBank : 0;
+        const baseFixed = Math.max(
+          0,
+          Number(curAdj.fixedIncentives ?? (emp as any).incentivesFixed ?? (emp as any).fixed_incentives ?? 0) - prevInFixed
+        );
+        const updatedFixedIncentives = baseFixed + info.reward;
 
         adjustments[empId] = {
-          ...curAdj,
-          ...(updatedIncentives !== undefined ? { incentives: updatedIncentives, incentivesOverride: updatedIncentivesOverride } : {}),
-          bonus: updatedBonus,
-          bonusOverride: updatedBonus,
+          ...nextAdj,
+          fixedIncentives: updatedFixedIncentives,
           _bankTransferSynced: info.reward,
-          _bankTransferTarget: 'bonus',
+          _bankTransferTarget: 'fixed_incentives',
         };
 
-        cellComments[`${empId}_bonus`] = {
+        cellComments[`${empId}_fixed_incentives`] = {
           empId,
-          fieldKey: 'bonus',
-          value: updatedBonus,
+          fieldKey: 'fixed_incentives',
+          value: updatedFixedIncentives,
           note: `حوافز نقل الأموال من المصرف (${info.visits} مراجعة: ${info.dates.join('، ')}) - ${info.reward.toLocaleString('en-US')} د.ع`,
           author: 'حوافز نقل الأموال',
           updatedAt: new Date().toISOString(),
@@ -305,8 +316,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
       setSyncFeedback({
         type: 'success',
         text: isAr
-          ? `تم ترحيل مبالغ نقل الأموال لـ ${matchedCount} موظفاً إلى العلاوات المتغيرة في البيرول بإجمالي ${syncedTotal.toLocaleString('en-US')} د.ع.${unmatchedBadges.length > 0 ? ` (لم يتم العثور على البادج: ${unmatchedBadges.join(', ')})` : ''}`
-          : `Synced bank transfer amounts for ${matchedCount} staff to Payroll Variable Bonus (Total: ${syncedTotal.toLocaleString('en-US')} IQD).`,
+          ? `تم ترحيل مبالغ نقل الأموال وملاحظاتها لـ ${matchedCount} موظفاً إلى الحوافز الثابتة في البيرول بإجمالي ${syncedTotal.toLocaleString('en-US')} د.ع.${unmatchedBadges.length > 0 ? ` (لم يتم العثور على البادج: ${unmatchedBadges.join(', ')})` : ''}`
+          : `Synced bank transfer amounts & notes for ${matchedCount} staff to Payroll Fixed Incentives (Total: ${syncedTotal.toLocaleString('en-US')} IQD).`,
       });
     } catch (err: any) {
       setSyncFeedback({
@@ -469,8 +480,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
             </h2>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               {isAr
-                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى العلاوات المتغيرة في البيرول برقم البادج'
-                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Variable Bonus by Badge No'}
+                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى الحوافز الثابتة في البيرول برقم البادج'
+                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Fixed Incentives by Badge No'}
             </p>
           </div>
         </div>
@@ -488,12 +499,12 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
 
           <button
             type="button"
-            onClick={handleSyncToVariableBonus}
+            onClick={handleSyncToFixedIncentives}
             style={{ color: '#ffffff' }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 !text-white text-xs font-bold shadow-md transition-all cursor-pointer"
           >
             <Send className="w-4 h-4" />
-            <span>{isAr ? 'ترحيل إلى العلاوات المتغيرة في البيرول' : 'Sync to Variable Bonus'}</span>
+            <span>{isAr ? 'ترحيل إلى الحوافز الثابتة في البيرول' : 'Sync to Fixed Incentives'}</span>
           </button>
 
           <button
