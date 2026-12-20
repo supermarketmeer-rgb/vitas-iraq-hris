@@ -428,6 +428,92 @@ export const Category5PayrollView: React.FC = () => {
     return () => { cancelled = true; };
   }, [selectedYear, selectedMonth]);
 
+  // Apply November 2026 Mudayna-only Office Target Bonus override (leaves target calculation unchanged for all other months)
+  useEffect(() => {
+    if (selectedYear !== 2026 || selectedMonth !== 11 || employees.length === 0) return;
+    const markerKey = 'vitas_payroll_target_override_2026_11_v1';
+    try {
+      if (localStorage.getItem(markerKey)) return;
+
+      const mudaynaTargets: Record<string, number> = {
+        V343: 112000, // Samir Falih Hasan - Senior Office Manager
+        V310: 112000, // Methaq Abdul Amir Jasim - Senior LOS
+        V798: 75000,  // Muhammed Abdulah AbdulHusein - Senior Credit Assistant
+        V629: 60000,  // Hassan Fadel Ali - Admin Assistant
+      };
+
+      const empById = new Map<string, any>();
+      const empByBadgeUpper = new Map<string, any>();
+      employees.forEach((emp) => {
+        empById.set(String(emp.id), emp);
+        const b = String(emp.badgeNo || emp.badge_no || emp.employeeId || '').trim().toUpperCase();
+        if (b) empByBadgeUpper.set(b, emp);
+      });
+
+      const savedCommentsRaw = localStorage.getItem('vitas_payroll_cell_comments');
+      const nextComments: Record<string, CellCommentItem> = savedCommentsRaw ? JSON.parse(savedCommentsRaw) : {};
+
+      setAdjustments((prev) => {
+        const next: Record<string, PayrollAdjustment> = { ...prev };
+
+        // 1. Remove any prior "Reached Target" bonus from non-Mudayna employees
+        Object.keys(next).forEach((k) => {
+          const cur: any = next[k];
+          if (!cur) return;
+          const emp = empById.get(k);
+          const badgeUpper = String(emp?.badgeNo || emp?.badge_no || k).trim().toUpperCase();
+          const cKey = `${k}_bonus`;
+          const isTargetComment = nextComments[cKey]?.author === 'Offices Target Policy' || cur.bonusNote === 'Reached Target';
+          if (isTargetComment && !mudaynaTargets[badgeUpper]) {
+            const bankPortion = Number(cur._bankTransferTarget === 'bonus' ? (cur._bankTransferSynced || 0) : 0);
+            next[k] = {
+              ...cur,
+              bonus: bankPortion,
+              bonusOverride: bankPortion,
+              bonusExtra: 0,
+              bonusNote: undefined,
+            };
+            if (nextComments[cKey]?.author === 'Offices Target Policy') {
+              delete nextComments[cKey];
+            }
+          }
+        });
+
+        // 2. Apply Mudayna target bonuses
+        Object.entries(mudaynaTargets).forEach(([badge, targetAmt]) => {
+          const emp = empByBadgeUpper.get(badge);
+          if (!emp) return;
+          const empId = String(emp.id);
+          const cur: any = next[empId] || {};
+          const bankPortion = Number(cur._bankTransferTarget === 'bonus' ? (cur._bankTransferSynced || 0) : 0);
+          const totalBonus = bankPortion + targetAmt;
+          next[empId] = {
+            ...cur,
+            bonus: totalBonus,
+            bonusOverride: totalBonus,
+            bonusNote: 'Reached Target',
+          };
+          nextComments[`${empId}_bonus`] = {
+            empId,
+            fieldKey: 'bonus',
+            value: totalBonus,
+            note: 'Reached Target (Mudayna)',
+            author: 'Offices Target Policy',
+            updatedAt: new Date().toISOString(),
+          };
+        });
+
+        return next;
+      });
+
+      setCellComments(nextComments);
+      localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(nextComments));
+      localStorage.setItem(markerKey, '1');
+    } catch (e) {
+      console.warn('Failed to apply 11/2026 Mudayna target override:', e);
+    }
+  }, [selectedYear, selectedMonth, employees]);
+
   // Listen for real-time updates from Incentives Module
   useEffect(() => {
     const reloadAdjustments = () => {
