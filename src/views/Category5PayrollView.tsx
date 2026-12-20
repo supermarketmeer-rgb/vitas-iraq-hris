@@ -1324,8 +1324,13 @@ interface SalaryHoldRecord {
       // XAMPP Field: allowances_total (bonus already includes overtime)
       const allowances_total = phone_allowance + cert_allowance + fixed_transportation + transportation + fixed_bonus + bonus + fixed_incentives + incentives + family_allowance;
 
+      // Non-taxable other additions (added to Gross & Net, excluded from Income Tax / Social Security)
+      const other_addition_non_taxable = adj.otherAdditionNonTaxable !== undefined
+        ? Number(adj.otherAdditionNonTaxable)
+        : Number(emp.otherAdditionNonTaxable ?? emp.other_addition_non_taxable ?? 0);
+
       // XAMPP Field: gross_salary
-      const gross_salary = current_month_basic + allowances_total;
+      const gross_salary = current_month_basic + allowances_total + other_addition_non_taxable;
 
       // Deductions Fields: social_security, income_tax, insurance
       // Central Iraqi Social Security & Income Tax Calculation
@@ -1588,6 +1593,7 @@ interface SalaryHoldRecord {
         overtime_bonus_note: overtime_bonus_note || undefined,
         earned_leave,
         allowances_total,
+        other_addition_non_taxable,
         gross_salary,
         social_security,
         income_tax,
@@ -2149,6 +2155,7 @@ interface SalaryHoldRecord {
       overtime: acc.overtime + (row.overtime || 0),
       earned_leave: acc.earned_leave + (row.earned_leave || 0),
       allowances: acc.allowances + (row.allowances_total || 0),
+      other_addition_non_taxable: (acc.other_addition_non_taxable || 0) + (row.other_addition_non_taxable || 0),
       gross: acc.gross + (row.gross_salary || 0),
       social_security: acc.social_security + (row.social_security || 0),
       income_tax: acc.income_tax + (row.income_tax || 0),
@@ -2306,6 +2313,9 @@ interface SalaryHoldRecord {
           break;
         case 'earned_leave':
           empAdj.earnedLeave = numVal;
+          break;
+        case 'other_addition_non_taxable':
+          empAdj.otherAdditionNonTaxable = numVal;
           break;
         case 'social_security':
           empAdj.socialSecurity = numVal;
@@ -3088,6 +3098,7 @@ interface SalaryHoldRecord {
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Family Allowance</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Certificate Allowance</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Total Allowances</th>
+                      <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Other Addition non taxable</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Gross Salary</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }} title={t('الضمان الاجتماعي ثابت سنوياً (من 1 كانون الثاني) ولا يتأثر بالغياب أو التغيير خلال السنة', 'Social Security is fixed annually (from Jan 1) and unaffected by absence or mid-year salary changes')}>Social Security</th>
                       <th className="p-3 border-r border-sky-600/40 text-white font-bold" style={{ backgroundColor: '#0284c7', color: '#ffffff' }}>Income Tax</th>
@@ -3219,6 +3230,9 @@ interface SalaryHoldRecord {
                           <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-emerald-200 bg-[#1e293b]' : 'border-slate-200 text-emerald-900 bg-slate-100'}`}>
                             {(row.allowances_total || 0).toLocaleString('en-US')}
                           </td>
+
+                          {/* 17. Other Addition non taxable */}
+                          {renderEditableCell(row, 'other_addition_non_taxable', 'Other Addition non taxable', 'إضافات أخرى غير خاضعة للضريبة', row.other_addition_non_taxable || 0, isDark ? 'border-white/5 text-emerald-300' : 'border-slate-200 text-emerald-800')}
 
                           {/* 18. Gross Salary */}
                           <td className={`p-3 border-r whitespace-nowrap font-mono font-bold ${isDark ? 'border-white/5 text-cyan-200 bg-[#1e293b]' : 'border-slate-200 text-slate-900 bg-slate-100'
@@ -3433,6 +3447,7 @@ interface SalaryHoldRecord {
                       {/* 14 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.family_allowance || 0).toLocaleString('en-US')}</td>
                       {/* 15 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.cert_allowance || 0).toLocaleString('en-US')}</td>
                       {/* 16 */} <td className={`p-3 border-r font-mono font-bold ${isDark ? 'border-white/10 text-emerald-200 bg-[#1e293b]' : 'border-slate-300 text-emerald-900 bg-slate-200'}`}>{(totals.allowances || 0).toLocaleString('en-US')}</td>
+                      {/* 17 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.other_addition_non_taxable || 0).toLocaleString('en-US')}</td>
                       {/* 18 */} <td className={`p-3 border-r font-mono font-black ${isDark ? 'border-white/10 text-cyan-200 bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{(totals.gross || 0).toLocaleString('en-US')} {t('د.ع', 'IQD')}</td>
                       {/* 19 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.social_security)}</td>
                       {/* 20 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.income_tax)}</td>

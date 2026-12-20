@@ -141,6 +141,7 @@ export async function generatePayrollTemplateExcel(
     { header: 'Family Allowance', key: 'family_allowance', width: 16, align: 'right', isMoney: true },
     { header: 'Certificate Allowance', key: 'cert_allowance', width: 18, align: 'right', isMoney: true },
     { header: 'Total Allowances', key: 'allowances_total', width: 18, align: 'right', isMoney: true, isHighlight: true },
+    { header: 'Other Addition non taxable', key: 'other_addition_non_taxable', width: 22, align: 'right', isMoney: true },
     { header: 'Gross Salary', key: 'gross_salary', width: 18, align: 'right', isMoney: true, isHighlight: true },
     { header: 'Social Security', key: 'social_security', width: 16, align: 'right', isDeduction: true },
     { header: 'Income Tax', key: 'income_tax', width: 15, align: 'right', isDeduction: true },
@@ -265,6 +266,7 @@ export async function generatePayrollTemplateExcel(
       family_allowance: Number(row.family_allowance || 0),
       cert_allowance: Number(row.cert_allowance || 0),
       allowances_total: Number(row.allowances_total || 0),
+      other_addition_non_taxable: Number(row.other_addition_non_taxable || 0),
       gross_salary: Number(row.gross_salary || 0),
       social_security: Number(row.social_security || 0),
       income_tax: Number(row.income_tax || 0),
@@ -441,7 +443,7 @@ export async function generatePayrollTemplateExcel(
   const summableKeys = new Set([
     'basic_salary', 'current_month_basic', 'phone_allowance',
     'fixed_incentives', 'incentives', 'fixed_transportation', 'transportation', 'fixed_bonus', 'bonus',
-    'family_allowance', 'cert_allowance', 'allowances_total', 'gross_salary',
+    'family_allowance', 'cert_allowance', 'allowances_total', 'other_addition_non_taxable', 'gross_salary',
     'social_security', 'income_tax', 'insurance', 'loan_payment', 'absence_days', 'other_deductions',
     'total_deductions', 'net_salary', 'children_count', 'spouse_allowance'
   ]);
