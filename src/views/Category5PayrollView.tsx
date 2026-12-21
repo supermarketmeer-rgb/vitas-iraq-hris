@@ -2952,18 +2952,18 @@ interface SalaryHoldRecord {
                   type="button"
                   onClick={() => setPayrollAudienceFilter('hods')}
                   title={t('عرض بيرول مدراء الأقسام والمدراء العامين (HODs & MGs) فقط', 'Show Department Heads & General Managers (HODs & MGs) payroll only')}
-                  style={payrollAudienceFilter === 'hods' ? { color: '#ffffff' } : undefined}
+                  style={payrollAudienceFilter === 'hods' ? { color: '#ffffff' } : (!isDark ? { color: '#000000' } : undefined)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     payrollAudienceFilter === 'hods'
                       ? 'bg-gradient-to-r from-amber-500 to-orange-500 !text-white shadow-md'
                       : isDark
                         ? 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
-                        : 'text-amber-800 hover:text-amber-950 hover:bg-amber-100'
+                        : '!text-black hover:!text-black hover:bg-amber-100'
                   }`}
                 >
                   <span className="material-symbols-outlined text-sm">supervisor_account</span>
                   <span>{t('بيرول الـ HODs فقط', 'HODs Only')}</span>
-                  <span className={`px-1.5 py-0.2 rounded-md font-mono text-[10px] ${payrollAudienceFilter === 'hods' ? 'bg-black/25 text-white' : isDark ? 'bg-black/25 text-amber-300' : 'bg-amber-200/80 text-amber-900'}`}>{payrollAudienceCounts.hods}</span>
+                  <span className={`px-1.5 py-0.2 rounded-md font-mono text-[10px] ${payrollAudienceFilter === 'hods' ? 'bg-black/25 text-white' : isDark ? 'bg-black/25 text-amber-300' : 'bg-amber-200/80 !text-black'}`}>{payrollAudienceCounts.hods}</span>
                 </button>
               </div>
             </div>
