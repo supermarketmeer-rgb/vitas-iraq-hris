@@ -923,7 +923,7 @@ export function calculateIncomeTax(
     }
   }
 
-  const monthlyTaxRaw = totalMonthlyTax;
+  const monthlyTaxRaw = Math.min(totalMonthlyTax, 440000);
   const monthlyTax = Math.round(monthlyTaxRaw);
   const annualTax = monthlyTax * periods;
   trace.push(`مجموع استقطاع الضريبة الشهري = ${monthlyTax.toLocaleString()} د.ع.`);
