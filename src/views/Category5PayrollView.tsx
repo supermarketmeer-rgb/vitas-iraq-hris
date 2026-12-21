@@ -1105,11 +1105,7 @@ interface SalaryHoldRecord {
       if (isEmpHireMonth || isEmpExitMonth) {
         const startDay = isEmpHireMonth ? Math.max(1, Math.min(30, empHireParts!.day)) : 1;
         const endDay = isEmpExitMonth ? Math.max(1, Math.min(30, empExitParts!.day)) : 30;
-        const activeDays = isEmpHireMonth && isEmpExitMonth
-          ? Math.max(0, Math.min(30, startDay === 1 && endDay === 30 ? 30 : endDay - startDay))
-          : isEmpHireMonth
-            ? (startDay === 1 ? 30 : Math.max(0, 30 - startDay))
-            : Math.max(0, Math.min(30, endDay));
+        const activeDays = Math.max(0, Math.min(30, endDay - startDay + 1));
         nonWorkingAbsenceDays = Math.max(0, 30 - activeDays);
 
         const fmtDateParts = (p: { year: number; month: number; day: number }) =>
@@ -1457,13 +1453,9 @@ interface SalaryHoldRecord {
         const startDay = isHireMonth ? Math.max(1, Math.min(30, hireParts!.day)) : 1;
         const endDay = isExitMonth ? Math.max(1, Math.min(30, exitParts!.day)) : 30;
 
-        activeInsuredDays = isHireMonth && isExitMonth
-          ? Math.max(0, Math.min(30, startDay === 1 && endDay === 30 ? 30 : endDay - startDay))
-          : isHireMonth
-            ? (startDay === 1 ? 30 : Math.max(0, 30 - startDay))
-            : isExitMonth
-              ? Math.max(0, Math.min(30, endDay))
-              : 30;
+        activeInsuredDays = (isHireMonth || isExitMonth)
+          ? Math.max(0, Math.min(30, endDay - startDay + 1))
+          : 30;
 
         if (isHireMonth && isExitMonth) {
           insuranceNote = `تعيين واستقالة في نفس الشهر (${activeInsuredDays} يوم من أصل 30: من يوم ${startDay} إلى ${endDay})`;
