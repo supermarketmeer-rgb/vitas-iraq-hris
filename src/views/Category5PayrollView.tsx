@@ -266,7 +266,7 @@ export const Category5PayrollView: React.FC = () => {
   const [isTraceModalOpen, setIsTraceModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    const capMarkerKey = 'vitas_tax_brackets_cap_440k_v1';
+    const capMarkerKey = 'vitas_tax_brackets_cap_440k_v2';
     const normalizeBrackets = (arr: TaxBracketConfig[]) =>
       arr.map(b =>
         Number(b.bracket_order) === 4 && Number(b.min_income) >= 2000000 && (b.max_income === null || b.max_income === undefined)
@@ -284,6 +284,16 @@ export const Category5PayrollView: React.FC = () => {
         const freshDefaults = getDefaultTaxBrackets();
         setTaxBrackets(freshDefaults);
         localStorage.setItem('iraq_tax_brackets', JSON.stringify(freshDefaults));
+        // Clear any stale cached manual incomeTax overrides so the 440,000 cap recalculates live
+        setAdjustments(prev => {
+          const next: Record<string, PayrollAdjustment> = {};
+          Object.entries(prev).forEach(([k, val]) => {
+            if (!val) return;
+            const { incomeTax: _it, income_tax: _it2, ...rest } = val as any;
+            next[k] = rest;
+          });
+          return next;
+        });
         localStorage.setItem(capMarkerKey, '1');
       } else {
         const cachedBrackets = localStorage.getItem('iraq_tax_brackets');
