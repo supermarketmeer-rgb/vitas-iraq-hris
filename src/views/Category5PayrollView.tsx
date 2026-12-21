@@ -453,10 +453,8 @@ export const Category5PayrollView: React.FC = () => {
   // Apply November 2026 Mudayna-only Office Target Bonus override (leaves target calculation unchanged for all other months)
   useEffect(() => {
     if (selectedYear !== 2026 || selectedMonth !== 11 || employees.length === 0) return;
-    const markerKey = 'vitas_payroll_target_override_2026_11_v1';
+    const markerKey = 'vitas_payroll_target_override_2026_11_v2';
     try {
-      if (localStorage.getItem(markerKey)) return;
-
       const mudaynaTargets: Record<string, number> = {
         V343: 112000, // Samir Falih Hasan - Senior Office Manager
         V310: 112000, // Methaq Abdul Amir Jasim - Senior LOS
@@ -471,6 +469,17 @@ export const Category5PayrollView: React.FC = () => {
         const b = String(emp.badgeNo || emp.badge_no || emp.employeeId || '').trim().toUpperCase();
         if (b) empByBadgeUpper.set(b, emp);
       });
+
+      const savedAdjRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
+      const savedAdj: Record<string, any> = savedAdjRaw ? JSON.parse(savedAdjRaw) : {};
+      const allMudaynaPresent = Object.keys(mudaynaTargets).every((badge) => {
+        const emp = empByBadgeUpper.get(badge);
+        if (!emp) return true;
+        const cur = savedAdj[String(emp.id)];
+        return cur && (cur.bonus !== undefined || cur.bonusOverride !== undefined);
+      });
+
+      if (localStorage.getItem(markerKey) && allMudaynaPresent) return;
 
       const savedCommentsRaw = localStorage.getItem('vitas_payroll_cell_comments');
       const nextComments: Record<string, CellCommentItem> = savedCommentsRaw ? JSON.parse(savedCommentsRaw) : {};
