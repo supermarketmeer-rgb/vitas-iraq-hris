@@ -833,8 +833,14 @@ export function calculateIncomeTax(
   // 30% exempt allowance on basic salary (Leaves 70% of basic)
   const baseAfter30PercentExemption = (basicSalary * 0.7) - empSS;
 
-  // Personal Allowance (Default: 416,667 IQD/month, or settings / 12)
-  const monthlyPersonalAllowance = Math.round((settings.tax_personal_allowance || 5000000) / 12);
+  // Personal Allowance (Default: 416,667 IQD/month; 533,333 IQD/month for divorced/widowed per Oct.26 sheet & Iraqi Law)
+  const mStatLower = String(employee.marital_status || '').toLowerCase().trim();
+  const isDivorcedOrWidowed =
+    mStatLower === 'divorced' || mStatLower === 'widow' || mStatLower === 'widowed' ||
+    mStatLower.includes('مطلق') || mStatLower.includes('أرمل') || mStatLower.includes('ارمل');
+  const monthlyPersonalAllowance = isDivorcedOrWidowed
+    ? 533333
+    : Math.round((settings.tax_personal_allowance || 5000000) / 12);
 
   // In Iraqi Income Tax Law (Article 12):
   // A married female employee receives only her personal statutory allowance (416,667 IQD/month).
