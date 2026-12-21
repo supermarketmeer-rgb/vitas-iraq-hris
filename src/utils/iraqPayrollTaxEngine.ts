@@ -889,7 +889,10 @@ export function calculateIncomeTax(
 
   for (const b of activeBrackets) {
     const min = Number(b.min_income || 0);
-    const max = (b.max_income !== null && b.max_income !== undefined && String(b.max_income) !== '') ? Number(b.max_income) : null;
+    const rawMax = (b.max_income !== null && b.max_income !== undefined && String(b.max_income) !== '') ? Number(b.max_income) : null;
+    const max = rawMax !== null
+      ? rawMax
+      : (Number(b.bracket_order) === 4 && min >= 2000000 ? 4000000 : null);
     const rate = Number(b.tax_rate || 0) / 100;
 
     let bracketIncome = 0;
@@ -923,7 +926,7 @@ export function calculateIncomeTax(
     }
   }
 
-  const monthlyTaxRaw = totalMonthlyTax;
+  const monthlyTaxRaw = Math.min(totalMonthlyTax, 440000);
   const monthlyTax = Math.round(monthlyTaxRaw);
   const annualTax = monthlyTax * periods;
   trace.push(`مجموع استقطاع الضريبة الشهري = ${monthlyTax.toLocaleString()} د.ع.`);
