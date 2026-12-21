@@ -354,10 +354,10 @@ export function getDefaultTaxBrackets(): TaxBracketConfig[] {
     {
       id: 'brk_4',
       bracket_order: 4,
-      name_ar: 'الشريحة الرابعة (ما زاد عن 2,000,000 د.ع)',
-      name_en: 'Fourth Tier (Above 2M IQD)',
+      name_ar: 'الشريحة الرابعة (2,000,001 - 4,000,000 د.ع)',
+      name_en: 'Fourth Tier (2M - 4M IQD)',
       min_income: 2000000,
-      max_income: null,
+      max_income: 4000000,
       tax_rate: 15.0,
       fixed_tax: 0,
       calculation_method: 'PROGRESSIVE_TIER',
