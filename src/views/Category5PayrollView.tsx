@@ -266,40 +266,31 @@ export const Category5PayrollView: React.FC = () => {
   const [isTraceModalOpen, setIsTraceModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    const capMarkerKey = 'vitas_tax_brackets_cap_440k_v2';
-    const normalizeBrackets = (arr: TaxBracketConfig[]) =>
-      arr.map(b =>
-        Number(b.bracket_order) === 4 && Number(b.min_income) >= 2000000 && (b.max_income === null || b.max_income === undefined)
-          ? { ...b, max_income: 4000000, name_ar: 'الشريحة الرابعة (2,000,001 - 4,000,000 د.ع)', name_en: 'Fourth Tier (2M - 4M IQD)' }
-          : b
-      );
-
     try {
-      const cachedSettings = localStorage.getItem('iraq_payroll_legal_settings');
+      const cachedSettings =
+        localStorage.getItem('vitas_payroll_legal_settings') ||
+        localStorage.getItem('iraq_payroll_legal_settings');
       if (cachedSettings) {
         const parsed = JSON.parse(cachedSettings);
         if (parsed && typeof parsed === 'object') setLegalSettings(parsed);
       }
-      if (!localStorage.getItem(capMarkerKey)) {
-        const freshDefaults = getDefaultTaxBrackets();
-        setTaxBrackets(freshDefaults);
-        localStorage.setItem('iraq_tax_brackets', JSON.stringify(freshDefaults));
-        // Clear any stale cached manual incomeTax overrides so the 440,000 cap recalculates live
-        setAdjustments(prev => {
-          const next: Record<string, PayrollAdjustment> = {};
-          Object.entries(prev).forEach(([k, val]) => {
-            if (!val) return;
-            const { incomeTax: _it, income_tax: _it2, ...rest } = val as any;
-            next[k] = rest;
-          });
-          return next;
-        });
-        localStorage.setItem(capMarkerKey, '1');
-      } else {
-        const cachedBrackets = localStorage.getItem('iraq_tax_brackets');
-        if (cachedBrackets) {
-          const parsedB = JSON.parse(cachedBrackets);
-          if (Array.isArray(parsedB) && parsedB.length > 0) setTaxBrackets(normalizeBrackets(parsedB));
+
+      const cachedBrackets =
+        localStorage.getItem('vitas_tax_brackets') ||
+        localStorage.getItem('iraq_tax_brackets');
+      if (cachedBrackets) {
+        const parsedB = JSON.parse(cachedBrackets);
+        if (Array.isArray(parsedB) && parsedB.length > 0) {
+          const freshDefaults = getDefaultTaxBrackets();
+          // If old localStorage had the temporary 4M cap forced, reset to Iraqi Law default unless user saved in Policies
+          const wasForcedCap = localStorage.getItem('vitas_tax_brackets_cap_440k_v2') && !localStorage.getItem('vitas_tax_brackets');
+          if (wasForcedCap) {
+            setTaxBrackets(freshDefaults);
+            localStorage.setItem('vitas_tax_brackets', JSON.stringify(freshDefaults));
+            localStorage.setItem('iraq_tax_brackets', JSON.stringify(freshDefaults));
+          } else {
+            setTaxBrackets(parsedB);
+          }
         }
       }
     } catch (e) {
@@ -311,7 +302,10 @@ export const Category5PayrollView: React.FC = () => {
       .then(d => {
         if (d?.active) {
           setLegalSettings(d.active);
-          try { localStorage.setItem('iraq_payroll_legal_settings', JSON.stringify(d.active)); } catch (e) { }
+          try {
+            localStorage.setItem('vitas_payroll_legal_settings', JSON.stringify(d.active));
+            localStorage.setItem('iraq_payroll_legal_settings', JSON.stringify(d.active));
+          } catch (e) { }
         }
       })
       .catch(() => { });
@@ -319,9 +313,11 @@ export const Category5PayrollView: React.FC = () => {
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (Array.isArray(d) && d.length > 0) {
-          const normalized = normalizeBrackets(d);
-          setTaxBrackets(normalized);
-          try { localStorage.setItem('iraq_tax_brackets', JSON.stringify(normalized)); } catch (e) { }
+          setTaxBrackets(d);
+          try {
+            localStorage.setItem('vitas_tax_brackets', JSON.stringify(d));
+            localStorage.setItem('iraq_tax_brackets', JSON.stringify(d));
+          } catch (e) { }
         }
       })
       .catch(() => { });

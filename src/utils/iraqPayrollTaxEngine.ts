@@ -354,10 +354,10 @@ export function getDefaultTaxBrackets(): TaxBracketConfig[] {
     {
       id: 'brk_4',
       bracket_order: 4,
-      name_ar: 'الشريحة الرابعة (2,000,001 - 4,000,000 د.ع)',
-      name_en: 'Fourth Tier (2M - 4M IQD)',
+      name_ar: 'الشريحة الرابعة (ما زاد عن 2,000,000 د.ع)',
+      name_en: 'Fourth Tier (Above 2M IQD)',
       min_income: 2000000,
-      max_income: 4000000,
+      max_income: null,
       tax_rate: 15.0,
       fixed_tax: 0,
       calculation_method: 'PROGRESSIVE_TIER',
@@ -889,10 +889,7 @@ export function calculateIncomeTax(
 
   for (const b of activeBrackets) {
     const min = Number(b.min_income || 0);
-    const rawMax = (b.max_income !== null && b.max_income !== undefined && String(b.max_income) !== '') ? Number(b.max_income) : null;
-    const max = rawMax !== null
-      ? rawMax
-      : (Number(b.bracket_order) === 4 && min >= 2000000 ? 4000000 : null);
+    const max = (b.max_income !== null && b.max_income !== undefined && String(b.max_income) !== '') ? Number(b.max_income) : null;
     const rate = Number(b.tax_rate || 0) / 100;
 
     let bracketIncome = 0;
@@ -926,7 +923,7 @@ export function calculateIncomeTax(
     }
   }
 
-  const monthlyTaxRaw = Math.min(totalMonthlyTax, 440000);
+  const monthlyTaxRaw = totalMonthlyTax;
   const monthlyTax = Math.round(monthlyTaxRaw);
   const annualTax = monthlyTax * periods;
   trace.push(`مجموع استقطاع الضريبة الشهري = ${monthlyTax.toLocaleString()} د.ع.`);
