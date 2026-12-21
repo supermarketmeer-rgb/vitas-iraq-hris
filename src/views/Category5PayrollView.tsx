@@ -2957,8 +2957,8 @@ interface SalaryHoldRecord {
                     payrollAudienceFilter === 'hods'
                       ? 'bg-gradient-to-r from-amber-500 to-orange-500 !text-white shadow-md'
                       : isDark
-                        ? 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
-                        : '!text-black hover:!text-black hover:bg-amber-100'
+                        ? 'text-amber-300 hover:text-amber-200 hover:bg-white/5'
+                        : '!text-black hover:!text-black hover:bg-slate-200/70'
                   }`}
                 >
                   <span className="material-symbols-outlined text-sm">supervisor_account</span>
