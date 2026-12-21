@@ -18,6 +18,8 @@ interface IncentiveReportViewProps {
   rows: IncentiveRow[];
   onExportExcel: () => void;
   onBackToTable: () => void;
+  onToggleBranchTarget?: (branch: string, currentAchieved: boolean) => void;
+  targetFeedback?: string | null;
 }
 
 export const IncentiveReportView: React.FC<IncentiveReportViewProps> = ({
@@ -26,6 +28,8 @@ export const IncentiveReportView: React.FC<IncentiveReportViewProps> = ({
   rows,
   onExportExcel,
   onBackToTable,
+  onToggleBranchTarget,
+  targetFeedback,
 }) => {
   const [loFilter, setLoFilter] = useState('');
   const t = TRANSLATIONS[lang].report;
@@ -310,6 +314,11 @@ export const IncentiveReportView: React.FC<IncentiveReportViewProps> = ({
             {t.sec3Rule}
           </span>
         </div>
+        {targetFeedback && (
+          <div className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-200 text-center print:hidden">
+            {targetFeedback}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse" dir={tableDir}>
             <thead className="bg-[#FCE4D6] dark:bg-orange-950/40 print:bg-[#FCE4D6] border-b-2 border-[#F4B084] dark:border-orange-800 print:border-[#F4B084] text-xs text-[#7C2D12] dark:text-orange-200 print:text-[#7C2D12]">
@@ -343,17 +352,32 @@ export const IncentiveReportView: React.FC<IncentiveReportViewProps> = ({
                         : 'bg-[#FCE4D6] dark:bg-red-950/40 print:bg-[#FCE4D6] text-[#991B1B] dark:text-red-300 print:text-[#991B1B]'
                     }`}
                   >
-                    {bt.achieved ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t.sec3Achieved}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-                        <XCircle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t.sec3NotAchieved}</span>
-                      </span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => onToggleBranchTarget?.(bt.branch, bt.achieved)}
+                      title={
+                        lang === 'ar'
+                          ? 'اضغط لتبديل حالة التاركت (Achieved / Not Achieved) وإضافة أو حذف علاوات المكتب في البيرول تلقائياً'
+                          : 'Click to toggle Achieved / Not Achieved and automatically add or remove office target bonuses in Payroll'
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 shadow-2xs print:shadow-none print:bg-transparent print:border-0 ${
+                        bt.achieved
+                          ? 'bg-emerald-600/15 hover:bg-emerald-600/25 text-[#166534] dark:text-emerald-300 border border-emerald-600/30'
+                          : 'bg-rose-600/15 hover:bg-rose-600/25 text-[#991B1B] dark:text-red-300 border border-rose-600/30'
+                      }`}
+                    >
+                      {bt.achieved ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{lang === 'ar' ? 'Achieved (حققت التاركت)' : 'Achieved'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{lang === 'ar' ? 'Not Achieved (لم تحقق)' : 'Not Achieved'}</span>
+                        </>
+                      )}
+                    </button>
                   </td>
                   <td className="px-4 py-1.5 text-center font-mono-num font-bold" dir="ltr">
                     {formatPct(bt.achievementPct)}

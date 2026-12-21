@@ -43,7 +43,8 @@ import {
   applyBadgeAssignmentsToLoanPayments,
   parseLoanPaymentsWorkbook,
 } from './utils/loanPaymentsParser';
-import { normalizeBadgeKey } from './utils/badgeRegistry';
+import { extractParentOfficeName, normalizeBadgeKey } from './utils/badgeRegistry';
+import { isEmployeeInBranch } from '../utils/branchHelper';
 import { formatAmount2, formatIqd } from './utils/formatters';
 import { AppLang, TRANSLATIONS } from './utils/i18n';
 import { UploadWorkspace } from './components/UploadWorkspace';
@@ -56,7 +57,10 @@ import {
   BadgeAssignmentModal,
 } from './components/BadgeAssignmentModal';
 import { BadgeDirectoryTable } from './components/BadgeDirectoryTable';
-import { OfficesReachedTargetView } from '../incentives_module/components/OfficesReachedTargetView';
+import {
+  matchTargetBeneficiaryRole,
+  OfficesReachedTargetView,
+} from '../incentives_module/components/OfficesReachedTargetView';
 import { EmployeePayoutRecord } from '../incentives_module/types/excelIncentives';
 import { BankTransferIncentivesView } from './components/BankTransferIncentivesView';
 import {
@@ -81,6 +85,16 @@ const STORAGE_CONFIG_KEY = 'hris_incentives_config_v2';
 const STORAGE_META_KEY = 'hris_incentives_meta_v2';
 const STORAGE_PAYMENTS_KEY = 'hris_loan_payments_v1';
 const STORAGE_PAYMENTS_META_KEY = 'hris_loan_payments_meta_v1';
+const STORAGE_TARGET_OVERRIDES_KEY = 'vitas_incentive_branch_target_overrides';
+
+function loadBranchTargetOverrides(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(STORAGE_TARGET_OVERRIDES_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
 
 interface StoredMeta {
   fileName: string | null;
@@ -314,10 +328,167 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
     try { localStorage.setItem(STORAGE_PAYMENTS_META_KEY, JSON.stringify(loanPaymentsMeta)); } catch {}
   }, [loanPaymentsMeta]);
 
-  const report = useMemo(
-    () => buildIncentiveReport(rows, config.targetAchieverMetric, lang),
-    [rows, config.targetAchieverMetric, lang]
+  const [branchTargetOverrides, setBranchTargetOverrides] = useState<Record<string, boolean>>(
+    loadBranchTargetOverrides
   );
+  const [targetFeedback, setTargetFeedback] = useState<string | null>(null);
+
+  // Keep Table 3 and branch target status synced automatically on storage / custom events
+  useEffect(() => {
+    const syncOverrides = () => setBranchTargetOverrides(loadBranchTargetOverrides());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_TARGET_OVERRIDES_KEY) syncOverrides();
+      if (e.key === STORAGE_ROWS_KEY && e.newValue) {
+        try { setRows(JSON.parse(e.newValue)); } catch {}
+      }
+    };
+    window.addEventListener('vitas_branch_target_overrides_updated', syncOverrides);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('vitas_branch_target_overrides_updated', syncOverrides);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const report = useMemo(
+    () => buildIncentiveReport(rows, config.targetAchieverMetric, lang, branchTargetOverrides),
+    [rows, config.targetAchieverMetric, lang, branchTargetOverrides]
+  );
+
+  const handleToggleBranchTarget = (branch: string, currentAchieved: boolean) => {
+    const nextAchieved = !currentAchieved;
+
+    const nextOverrides: Record<string, boolean> = {
+      ...branchTargetOverrides,
+      [branch]: nextAchieved,
+    };
+    setBranchTargetOverrides(nextOverrides);
+    try {
+      localStorage.setItem(STORAGE_TARGET_OVERRIDES_KEY, JSON.stringify(nextOverrides));
+      window.dispatchEvent(new CustomEvent('vitas_branch_target_overrides_updated', { detail: nextOverrides }));
+    } catch {}
+
+    // Automatically add or remove target bonuses in Payroll for this office's eligible admin staff
+    try {
+      const savedAdjRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
+      const adjustments: Record<string, any> = savedAdjRaw ? JSON.parse(savedAdjRaw) : {};
+      const savedCommentsRaw = localStorage.getItem('vitas_payroll_cell_comments');
+      const cellComments: Record<string, any> = savedCommentsRaw ? JSON.parse(savedCommentsRaw) : {};
+
+      const branchLower = branch.trim().toLowerCase();
+      const matchesOffice = (empOrRow: any): boolean => {
+        if (isEmployeeInBranch(empOrRow, branch)) return true;
+        const bStr = String(empOrRow.branch || empOrRow.branch_en || empOrRow.office || '').trim();
+        return extractParentOfficeName(bStr).toLowerCase() === branchLower;
+      };
+
+      const seenIds = new Set<string>();
+      const beneficiaries: Array<{ empId: string; bonusAmount: number }> = [];
+
+      for (const emp of hrisEmployees || []) {
+        const statusStr = String((emp as any).status || '').trim().toLowerCase();
+        if (statusStr === 'inactive' || statusStr === 'resigned' || statusStr === 'terminated') continue;
+        if (!matchesOffice(emp)) continue;
+        const roleRule = matchTargetBeneficiaryRole(emp);
+        if (!roleRule) continue;
+        const empId = String((emp as any).id);
+        if (!seenIds.has(empId)) {
+          seenIds.add(empId);
+          beneficiaries.push({ empId, bonusAmount: roleRule.bonusAmount });
+        }
+      }
+
+      // Also match any row in the incentive sheet if linked to an HRIS employee
+      const empByBadge = new Map<string, any>();
+      for (const emp of hrisEmployees || []) {
+        const bKey = normalizeBadgeKey(String((emp as any).badgeNo || (emp as any).badge_no || (emp as any).employeeId || ''));
+        if (bKey) empByBadge.set(bKey, emp);
+      }
+      for (const r of rows) {
+        if (!matchesOffice(r)) continue;
+        const roleRule = matchTargetBeneficiaryRole(r);
+        if (!roleRule) continue;
+        const linked = empByBadge.get(normalizeBadgeKey(r.badgeNo || ''));
+        const empId = linked ? String(linked.id) : '';
+        if (empId && !seenIds.has(empId)) {
+          seenIds.add(empId);
+          beneficiaries.push({ empId, bonusAmount: roleRule.bonusAmount });
+        }
+      }
+
+      let affected = 0;
+      if (nextAchieved) {
+        for (const b of beneficiaries) {
+          const cur = adjustments[b.empId] || {};
+          const prevTargetAmt = Number(cur._targetBonusAmount || 0);
+          const curBonus = Number(cur.bonusOverride !== undefined ? cur.bonusOverride : (cur.bonus || 0));
+          const baseBonus = Math.max(0, curBonus - prevTargetAmt);
+          const nextBonus = baseBonus + b.bonusAmount;
+          adjustments[b.empId] = {
+            ...cur,
+            bonus: nextBonus,
+            bonusOverride: nextBonus,
+            _targetBonusAmount: b.bonusAmount,
+            _targetBonusOffice: branch,
+            bonusNote: 'Reached Target',
+          };
+          cellComments[`${b.empId}_bonus`] = {
+            empId: b.empId,
+            fieldKey: 'bonus',
+            value: nextBonus,
+            note: `Reached Target (${branch})`,
+            author: 'Offices Target Policy',
+            updatedAt: new Date().toISOString(),
+          };
+          affected++;
+        }
+      } else {
+        const targetIds = new Set(beneficiaries.map((b) => b.empId));
+        const bonusById = new Map(beneficiaries.map((b) => [b.empId, b.bonusAmount]));
+        Object.keys(adjustments).forEach((empId) => {
+          const cur = adjustments[empId];
+          if (!cur) return;
+          const isOfficeTarget =
+            cur._targetBonusOffice === branch ||
+            (targetIds.has(empId) && (cur.bonusNote === 'Reached Target' || cellComments[`${empId}_bonus`]?.author === 'Offices Target Policy'));
+          if (!isOfficeTarget) return;
+
+          const removeAmt = Number(cur._targetBonusAmount || bonusById.get(empId) || 0);
+          const curBonus = Number(cur.bonusOverride !== undefined ? cur.bonusOverride : (cur.bonus || 0));
+          const nextBonus = Math.max(0, curBonus - removeAmt);
+          adjustments[empId] = {
+            ...cur,
+            bonus: nextBonus,
+            bonusOverride: nextBonus,
+            _targetBonusAmount: 0,
+            _targetBonusOffice: undefined,
+            bonusNote: undefined,
+          };
+          if (cellComments[`${empId}_bonus`]?.author === 'Offices Target Policy') {
+            delete cellComments[`${empId}_bonus`];
+          }
+          affected++;
+        });
+      }
+
+      localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(adjustments));
+      localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(cellComments));
+      window.dispatchEvent(new CustomEvent('vitas_payroll_adjustments_updated', { detail: adjustments }));
+
+      setTargetFeedback(
+        lang === 'ar'
+          ? nextAchieved
+            ? `تم تفعيل التاركت لمكتب ${branch} (Achieved) وإضافة علاوة الهدف لـ ${affected} موظفاً في البيرول تلقائياً.`
+            : `تم إلغاء التاركت لمكتب ${branch} (Not Achieved) وحذف علاوة الهدف المضافة لـ ${affected} موظفاً في البيرول تلقائياً.`
+          : nextAchieved
+            ? `${branch} marked as Achieved — target bonuses added for ${affected} staff in Payroll.`
+            : `${branch} marked as Not Achieved — target bonuses removed for ${affected} staff in Payroll.`
+      );
+      setTimeout(() => setTargetFeedback(null), 6000);
+    } catch (err) {
+      console.warn('Failed to toggle branch target bonuses:', err);
+    }
+  };
 
   const roleCounts = useMemo<Record<EmployeeRole, number>>(() => {
     const counts: Record<EmployeeRole, number> = { LO: 0, LOS: 0, CO: 0, SUPPORT: 0 };
@@ -1078,6 +1249,8 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
             rows={rows}
             onExportExcel={handleExportExcel}
             onBackToTable={() => handleSelectTab('table')}
+            onToggleBranchTarget={handleToggleBranchTarget}
+            targetFeedback={targetFeedback}
           />
         )}
 

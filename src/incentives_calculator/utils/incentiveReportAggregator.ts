@@ -36,7 +36,8 @@ const ROLE_META: Array<{ role: EmployeeRole; arLabel: string; enLabel: string }>
 export function buildIncentiveReport(
   rows: IncentiveRow[],
   targetAchieverMetric: 'bonus' | 'incentive' = 'bonus',
-  lang: AppLang = 'ar'
+  lang: AppLang = 'ar',
+  branchTargetOverrides?: Record<string, boolean>
 ): IncentiveReportData {
   let totalIncentivesIqd = 0;
   let totalTransportationIqd = 0;
@@ -123,8 +124,12 @@ export function buildIncentiveReport(
         targetAchieverMetric === 'incentive'
           ? incentiveAchievers
           : bonusAchievers;
-      const achieved =
+      const autoAchieved =
         threshold > 0 ? metricAchievers >= threshold : metricAchievers > 0;
+      const achieved =
+        branchTargetOverrides && Object.prototype.hasOwnProperty.call(branchTargetOverrides, branch)
+          ? Boolean(branchTargetOverrides[branch])
+          : autoAchieved;
       const achievementPct =
         threshold > 0
           ? (metricAchievers / threshold) * 100
