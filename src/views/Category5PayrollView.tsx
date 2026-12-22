@@ -683,6 +683,24 @@ export const Category5PayrollView: React.FC = () => {
     }
   }, [cellComments]);
 
+  // Persistent Employee Name Notes (remains fixed across months & resets until edited/deleted)
+  const [employeeNameNotes, setEmployeeNameNotes] = useState<Record<string, { note: string; author: string; updatedAt: string }>>(() => {
+    try {
+      const saved = localStorage.getItem('vitas_payroll_employee_name_notes');
+      return saved ? JSON.parse(saved) : {};
+    } catch (e) {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('vitas_payroll_employee_name_notes', JSON.stringify(employeeNameNotes));
+    } catch (e) {
+      console.warn('Failed to persist employee name notes to localStorage', e);
+    }
+  }, [employeeNameNotes]);
+
   // Finalized Periods Archive state (persisted in localStorage + MySQL /api/payroll/finalized-periods)
   const [finalizedPeriods, setFinalizedPeriods] = useState<FinalizedPeriod[]>(() => {
     try {
@@ -2330,9 +2348,61 @@ interface SalaryHoldRecord {
     setCellNoteInput(existingComment?.note || '');
   };
 
+  const handleEmployeeNameDoubleClick = (row: any) => {
+    const idKey = String(row.id);
+    const badgeKey = row.badge_no ? String(row.badge_no) : '';
+    const existing = employeeNameNotes[idKey] || (badgeKey ? employeeNameNotes[badgeKey] : undefined);
+
+    setEditingCell({
+      empId: idKey,
+      empName: language === 'en' ? (row.employee_name_en || row.employee_name_ar) : (row.employee_name_ar || row.employee_name_en),
+      badgeNo: row.badge_no,
+      fieldKey: 'employee_name_note',
+      fieldLabel: 'Permanent Employee Note',
+      fieldLabelAr: 'ملاحظة دائمة على الموظف',
+      currentValue: 0,
+      currentNote: existing?.note || '',
+      existingAuthor: existing?.author,
+      existingDate: existing?.updatedAt
+    });
+    setCellValueInput('0');
+    setCellNoteInput(existing?.note || '');
+  };
+
   // Save edited cell value and note
   const handleSaveCellEdit = () => {
     if (!editingCell) return;
+
+    const authorName = currentUser?.name || currentUser?.username || 'مستخدم النظام (HR)';
+    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+
+    if (editingCell.fieldKey === 'employee_name_note') {
+      setEmployeeNameNotes(prev => {
+        const next = { ...prev };
+        if (cellNoteInput.trim()) {
+          const entry = {
+            note: cellNoteInput.trim(),
+            author: authorName,
+            updatedAt: nowStr
+          };
+          next[editingCell.empId] = entry;
+          if (editingCell.badgeNo) next[String(editingCell.badgeNo)] = entry;
+        } else {
+          delete next[editingCell.empId];
+          if (editingCell.badgeNo) delete next[String(editingCell.badgeNo)];
+        }
+        return next;
+      });
+      setEditingCell(null);
+      setActionMessage(
+        cellNoteInput.trim()
+          ? t('تم حفظ الملاحظة الدائمة على اسم الموظف بنجاح!', 'Permanent note on employee name saved successfully!')
+          : t('تم حذف الملاحظة الدائمة من اسم الموظف.', 'Permanent note removed from employee name.')
+      );
+      setTimeout(() => setActionMessage(null), 3500);
+      return;
+    }
+
     if (isPeriodLocked) {
       setEditingCell(null);
       return;
@@ -2341,8 +2411,6 @@ interface SalaryHoldRecord {
     const cleanVal = String(cellValueInput).replace(/,/g, '').replace(/[()]/g, '').trim();
     const numVal = isNaN(parseFloat(cleanVal)) ? 0 : parseFloat(cleanVal);
     const commentKey = `${editingCell.empId}_${editingCell.fieldKey}`;
-    const authorName = currentUser?.name || currentUser?.username || 'مستخدم النظام (HR)';
-    const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
 
     // 1. Update Adjustments state
     setAdjustments(prev => {
@@ -2688,7 +2756,14 @@ interface SalaryHoldRecord {
       const activeCommentsSource = (isPeriodLocked && currentArchivedPeriod?.cellComments)
         ? currentArchivedPeriod.cellComments
         : cellComments;
-      const res = await generatePayrollTemplateExcel(filteredPayrollRows, selectedYear, selectedMonth, activeCommentsSource);
+      const mergedComments: Record<string, any> = { ...activeCommentsSource };
+      filteredPayrollRows.forEach((r: any) => {
+        const nameNote = employeeNameNotes[String(r.id)] || (r.badge_no ? employeeNameNotes[String(r.badge_no)] : undefined);
+        if (nameNote?.note) {
+          mergedComments[`${r.id}_name_en`] = nameNote;
+        }
+      });
+      const res = await generatePayrollTemplateExcel(filteredPayrollRows, selectedYear, selectedMonth, mergedComments);
       if (res.success) {
         setActionMessage(t(`تم إنشاء وتنزيل قالب مسير الرواتب والبدلات لشهر ${selectedMonth}/${selectedYear} بنجاح!`, `Payroll template for ${selectedMonth}/${selectedYear} exported successfully!`));
         setTimeout(() => setActionMessage(null), 4000);
@@ -3246,33 +3321,65 @@ interface SalaryHoldRecord {
                             }`}>{language === 'en' ? (row.location_en || row.branch) : (row.location_ar || row.branch)}</td>
 
                           {/* 4. Employee Name_En */}
-                          <td className={`p-3 border-r whitespace-nowrap font-semibold ${isDark ? 'border-white/5 text-white bg-[#1e293b]/60' : 'border-slate-200 text-slate-900 bg-slate-50'
-                            }`}>
-                            <div className="flex items-center gap-1.5">
-                              <span>{row.employee_name_en || row.employee_name_ar}</span>
-                              {(() => {
-                                const mgrFlags = getRowManagerFlags(row);
-                                if (!mgrFlags.isManagerGroup) return null;
-                                const label = mgrFlags.isMg && mgrFlags.isHod ? 'MG / HOD' : mgrFlags.isMg ? 'MG' : 'HOD';
-                                return (
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-500 dark:text-amber-300 font-bold border border-amber-500/40">
-                                    {label}
-                                  </span>
-                                );
-                              })()}
-                              {row.is_on_hold && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 flex items-center gap-0.5">
-                                  <span className="material-symbols-outlined text-[10px]">front_hand</span>
-                                  <span>On Hold</span>
-                                </span>
-                              )}
-                              {Number(row.is_ss_tax_exempt) === 1 && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
-                                  Exempt
-                                </span>
-                              )}
-                            </div>
-                          </td>
+                          {(() => {
+                            const nameNote = employeeNameNotes[String(row.id)] || (row.badge_no ? employeeNameNotes[String(row.badge_no)] : undefined);
+                            const hasNameNote = Boolean(nameNote?.note);
+                            return (
+                              <td
+                                onDoubleClick={() => handleEmployeeNameDoubleClick(row)}
+                                title={
+                                  hasNameNote
+                                    ? `${nameNote!.author}: ${nameNote!.note}`
+                                    : t('نقر مزدوج لإضافة ملاحظة دائمة على الموظف', 'Double click to add a permanent note on this employee')
+                                }
+                                className={`p-3 border-r whitespace-nowrap font-semibold relative select-none group cursor-pointer transition-all hover:bg-teal-500/10 hover:ring-1 hover:ring-teal-400/50 ${isDark ? 'border-white/5 text-white bg-[#1e293b]/60' : 'border-slate-200 text-slate-900 bg-slate-50'
+                                  }`}
+                              >
+                                {hasNameNote && (
+                                  <div
+                                    className="absolute top-0 right-0 w-0 h-0 border-t-[8px] border-t-rose-500 border-l-[8px] border-l-transparent z-10"
+                                    title={`${nameNote!.author}: ${nameNote!.note}`}
+                                  />
+                                )}
+                                <div className="flex items-center gap-1.5">
+                                  <span>{row.employee_name_en || row.employee_name_ar}</span>
+                                  {(() => {
+                                    const mgrFlags = getRowManagerFlags(row);
+                                    if (!mgrFlags.isManagerGroup) return null;
+                                    const label = mgrFlags.isMg && mgrFlags.isHod ? 'MG / HOD' : mgrFlags.isMg ? 'MG' : 'HOD';
+                                    return (
+                                      <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-500 dark:text-amber-300 font-bold border border-amber-500/40">
+                                        {label}
+                                      </span>
+                                    );
+                                  })()}
+                                  {row.is_on_hold && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30 flex items-center gap-0.5">
+                                      <span className="material-symbols-outlined text-[10px]">front_hand</span>
+                                      <span>On Hold</span>
+                                    </span>
+                                  )}
+                                  {Number(row.is_ss_tax_exempt) === 1 && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
+                                      Exempt
+                                    </span>
+                                  )}
+                                </div>
+                                {hasNameNote && (
+                                  <div className="absolute z-30 hidden group-hover:block top-full right-0 min-w-[220px] max-w-[300px] p-2.5 rounded-xl bg-slate-900/95 dark:bg-[#1e293b]/95 text-white border border-rose-500/40 shadow-2xl backdrop-blur-sm pointer-events-none text-right font-sans whitespace-normal">
+                                    <div className="flex items-center justify-between border-b border-white/10 pb-1 mb-1.5 text-[10px]">
+                                      <span className="font-bold text-amber-400 flex items-center gap-1">
+                                        <span className="material-symbols-outlined text-[12px] text-rose-400">comment</span>
+                                        {nameNote!.author}
+                                      </span>
+                                      <span className="text-slate-400 text-[9px]">{nameNote!.updatedAt}</span>
+                                    </div>
+                                    <p className="text-[11px] leading-relaxed text-slate-100">{nameNote!.note}</p>
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          })()}
 
                           {/* 5. Position */}
                           <td className={`p-3 border-r whitespace-nowrap text-xs ${isDark ? 'border-white/5 text-purple-200' : 'border-slate-200 text-slate-800'
@@ -4844,31 +4951,33 @@ interface SalaryHoldRecord {
               </button>
             </div>
 
-            {/* Cell Value Input */}
-            <div className="flex items-center gap-2">
-              <label className={`font-bold text-xs sm:text-sm shrink-0 ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-                {editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction'
-                  ? t('أيام الغياب:', 'Absence Days:')
-                  : t('القيمة:', 'Value:')}
-              </label>
-              <input
-                type="number"
-                step={editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction' ? '0.5' : '1000'}
-                value={cellValueInput}
-                onChange={e => setCellValueInput(e.target.value)}
-                className={`flex-1 rounded px-2.5 py-1 text-xs sm:text-sm font-mono font-bold focus:outline-none shadow-xs border ${isDark
-                  ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
-                  : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
-                  }`}
-                placeholder="0"
-                autoFocus
-              />
-              <span className={`text-xs sm:text-sm font-bold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-800'}`}>
-                {editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction'
-                  ? t('يوم', 'Days')
-                  : t('د.ع', 'IQD')}
-              </span>
-            </div>
+            {/* Cell Value Input (hidden for permanent employee name note) */}
+            {editingCell.fieldKey !== 'employee_name_note' && (
+              <div className="flex items-center gap-2">
+                <label className={`font-bold text-xs sm:text-sm shrink-0 ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
+                  {editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction'
+                    ? t('أيام الغياب:', 'Absence Days:')
+                    : t('القيمة:', 'Value:')}
+                </label>
+                <input
+                  type="number"
+                  step={editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction' ? '0.5' : '1000'}
+                  value={cellValueInput}
+                  onChange={e => setCellValueInput(e.target.value)}
+                  className={`flex-1 rounded px-2.5 py-1 text-xs sm:text-sm font-mono font-bold focus:outline-none shadow-xs border ${isDark
+                    ? 'bg-[#0a0c10] border-white/20 text-white focus:border-teal-400'
+                    : 'bg-white border-[#c9bd78] text-slate-900 focus:border-slate-700'
+                    }`}
+                  placeholder="0"
+                  autoFocus
+                />
+                <span className={`text-xs sm:text-sm font-bold shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-800'}`}>
+                  {editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction'
+                    ? t('يوم', 'Days')
+                    : t('د.ع', 'IQD')}
+                </span>
+              </div>
+            )}
 
             {(editingCell.fieldKey === 'absence_days' || editingCell.fieldKey === 'absence' || editingCell.fieldKey === 'absence_deduction') && (
               <div className={`p-2 rounded text-[11px] leading-relaxed border ${isDark ? 'bg-amber-950/30 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-300 text-amber-900'
