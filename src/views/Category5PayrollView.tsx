@@ -545,6 +545,55 @@ export const Category5PayrollView: React.FC = () => {
     }
   }, [selectedYear, selectedMonth, employees]);
 
+  // Move any previously synced Bank Cash Transfer amounts from fixed_incentives -> bonus (Variable Allowances)
+  useEffect(() => {
+    try {
+      const savedAdjRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
+      if (!savedAdjRaw) return;
+      const parsedAdj: Record<string, any> = JSON.parse(savedAdjRaw);
+      const savedCommRaw = localStorage.getItem('vitas_payroll_cell_comments');
+      const parsedComm: Record<string, any> = savedCommRaw ? JSON.parse(savedCommRaw) : {};
+
+      let changed = false;
+      Object.keys(parsedAdj).forEach((empId) => {
+        const cur = parsedAdj[empId];
+        if (!cur || cur._bankTransferTarget !== 'fixed_incentives' || !Number(cur._bankTransferSynced)) return;
+        const bankAmt = Number(cur._bankTransferSynced) || 0;
+        const cleanedFixed = Math.max(0, Number(cur.fixedIncentives || 0) - bankAmt);
+        const curBonus = Number(cur.bonusOverride !== undefined ? cur.bonusOverride : (cur.bonus ?? cur.bonusExtra ?? 0));
+        const nextBonus = curBonus + bankAmt;
+
+        parsedAdj[empId] = {
+          ...cur,
+          fixedIncentives: cleanedFixed,
+          bonus: nextBonus,
+          bonusOverride: nextBonus,
+          _bankTransferTarget: 'bonus',
+        };
+
+        const oldComm = parsedComm[`${empId}_fixed_incentives`];
+        if (oldComm?.author === 'حوافز نقل الأموال') {
+          parsedComm[`${empId}_bonus`] = {
+            ...oldComm,
+            fieldKey: 'bonus',
+            value: nextBonus,
+          };
+          delete parsedComm[`${empId}_fixed_incentives`];
+        }
+        changed = true;
+      });
+
+      if (changed) {
+        setAdjustments(parsedAdj);
+        setCellComments(parsedComm);
+        localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(parsedAdj));
+        localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(parsedComm));
+      }
+    } catch (e) {
+      console.warn('Failed to migrate bank transfer bonus to variable allowances:', e);
+    }
+  }, []);
+
   // Listen for real-time updates from Incentives Module
   useEffect(() => {
     const reloadAdjustments = () => {

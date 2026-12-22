@@ -998,7 +998,7 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
     },
     {
       id: 'bank-transfers',
-      label: lang === 'ar' ? 'حوافز نقل الاموال من المصرف' : 'Bank Cash Transfer Incentives',
+      label: lang === 'ar' ? 'مكافآت نقل الاموال من المصرف' : 'Bank Cash Transfer Bonus',
       icon: Landmark,
     },
   ];
