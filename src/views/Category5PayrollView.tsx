@@ -1349,8 +1349,12 @@ interface SalaryHoldRecord {
       const childAllowanceVal = childAllowanceDefault;
       const spouseAllowanceVal = spouseAllowanceDefault;
 
-      // Check if spouse works at same institution - if yes, no spouse allowance
+      // When spouse_employed_here is active, withhold BOTH spouse and children allowances ONLY for Female employees
+      // (her husband works at the same institution and receives the family allowances).
       const spouseWorksHere = emp.spouseEmployedHere === true || emp.spouse_employed_here === true || String(emp.spouse_employed_here) === '1' || String(emp.spouseEmployedHere) === '1';
+      const empGenderLower = String(emp.gender || '').toLowerCase().trim();
+      const isFemaleEmployee = empGenderLower === 'female' || empGenderLower === 'أنثى' || empGenderLower === 'انثى' || empGenderLower === 'f';
+      const blockFamilyForFemaleSpouseAtCompany = spouseWorksHere && isFemaleEmployee;
 
       // Determine if employee is married
       const mStatus = String(emp.maritalStatus || emp.marital_status || '').toLowerCase().trim();
@@ -1363,7 +1367,7 @@ interface SalaryHoldRecord {
       );
 
       let spouseAllow = 0;
-      if (isMarried && !spouseWorksHere) {
+      if (isMarried && !blockFamilyForFemaleSpouseAtCompany) {
         spouseAllow = spouseAllowanceVal;
       }
 
@@ -1408,8 +1412,10 @@ interface SalaryHoldRecord {
         return refDate >= eighteenthBday;
       };
 
-      // Count children under 18 years old (including newborns age 0)
-      const childrenUnder18 = validChildren.filter((child: any) => !isChildOver18(child));
+      // Count children under 18 years old (withheld when female employee has spouse_employed_here)
+      const childrenUnder18 = blockFamilyForFemaleSpouseAtCompany
+        ? []
+        : validChildren.filter((child: any) => !isChildOver18(child));
 
       const childCount = childrenUnder18.length;
       const childAllow = childCount * childAllowanceVal;
