@@ -162,10 +162,12 @@ async function computeLiveHrisPayrollRows(
 
   return activeEmps.map((emp) => {
     const adj =
+      adjustments[String(emp.id)] ||
       adjustments[emp.id] ||
       (emp.badgeNo ? adjustments[emp.badgeNo] : undefined) ||
       (emp.badge_no ? adjustments[emp.badge_no] : undefined) ||
       (emp.employeeId ? adjustments[emp.employeeId] : undefined) ||
+      (emp.employee_id ? adjustments[emp.employee_id] : undefined) ||
       {};
 
     const basic_salary =
@@ -348,8 +350,14 @@ async function computeLiveHrisPayrollRows(
     const activeInsuredDays = isHireMonth || isExitMonth ? 30 - nonWorkingAbsenceDays : 30;
     const autoInsurance = isExemptFromSsTax ? 0 : activeInsuredDays >= 30 ? baseInsurance : Math.round((baseInsurance / 30) * activeInsuredDays);
     const insurance = adj.insurance !== undefined ? Number(adj.insurance) : autoInsurance;
-    const loan_payment = Number(adj.loanPayment ?? adj.loan_payment ?? 0);
-    const other_deductions = Number(adj.otherDeductions ?? adj.other_deductions ?? 0);
+    const loan_payment =
+      adj.loanPayment !== undefined || adj.loan_payment !== undefined
+        ? Number(adj.loanPayment !== undefined ? adj.loanPayment : adj.loan_payment)
+        : Number(emp.loanPayment ?? emp.loan_payment ?? 0);
+    const other_deductions =
+      adj.otherDeductions !== undefined || adj.other_deductions !== undefined
+        ? Number(adj.otherDeductions !== undefined ? adj.otherDeductions : adj.other_deductions)
+        : Number(emp.otherDeductions ?? emp.other_deductions ?? 0);
     const total_deductions = social_security + income_tax + insurance + loan_payment + other_deductions;
     const rawNet = Math.max(0, gross_salary - total_deductions);
     const net_salary = roundToNearest1000(rawNet);
@@ -472,12 +480,17 @@ export async function buildHrisSystemPayrollFile(
   let isFinalized = false;
 
   try {
-    const finRes = await fetch('/api/payroll/finalized-periods');
-    if (finRes.ok) {
-      const periods = await finRes.json();
-      if (Array.isArray(periods)) {
-        const match = periods.find(
-          (p: any) => Number(p.year) === selectedYear && Number(p.month) === selectedMonth && Array.isArray(p.rows) && p.rows.length > 0
+    const savedFin = localStorage.getItem('vitas_payroll_finalized_periods');
+    if (savedFin) {
+      const localPeriods = JSON.parse(savedFin);
+      if (Array.isArray(localPeriods)) {
+        const match = localPeriods.find(
+          (p: any) =>
+            Number(p.year) === selectedYear &&
+            Number(p.month) === selectedMonth &&
+            p.isLocked !== false &&
+            Array.isArray(p.rows) &&
+            p.rows.length > 0
         );
         if (match) {
           rows = match.rows;
@@ -485,7 +498,31 @@ export async function buildHrisSystemPayrollFile(
         }
       }
     }
-  } catch { /* fallback to live computation */ }
+  } catch { /* ignore */ }
+
+  if (rows.length === 0) {
+    try {
+      const finRes = await fetch('/api/payroll/finalized-periods');
+      if (finRes.ok) {
+        const data = await finRes.json();
+        const periods = Array.isArray(data) ? data : data?.periods;
+        if (Array.isArray(periods)) {
+          const match = periods.find(
+            (p: any) =>
+              Number(p.year) === selectedYear &&
+              Number(p.month) === selectedMonth &&
+              p.isLocked !== false &&
+              Array.isArray(p.rows) &&
+              p.rows.length > 0
+          );
+          if (match) {
+            rows = match.rows;
+            isFinalized = true;
+          }
+        }
+      }
+    } catch { /* fallback to live computation */ }
+  }
 
   if (rows.length === 0) {
     rows = await computeLiveHrisPayrollRows(employees, selectedYear, selectedMonth);

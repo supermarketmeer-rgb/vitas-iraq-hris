@@ -160,13 +160,20 @@ export const PayrollComparisonModuleView: React.FC = () => {
     }
   };
 
-  // Auto-load HRIS Payroll on mount if not yet loaded
+  // Auto-load HRIS Payroll on mount and refresh whenever Payroll adjustments change
   useEffect(() => {
     if (!hrFile && (employees || []).length > 0) {
       loadHrPayroll(selectedYear, selectedMonth);
     }
+    const onAdjUpdate = () => {
+      if ((employees || []).length > 0) {
+        loadHrPayroll(selectedYear, selectedMonth);
+      }
+    };
+    window.addEventListener('vitas_payroll_adjustments_updated', onAdjUpdate);
+    return () => window.removeEventListener('vitas_payroll_adjustments_updated', onAdjUpdate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employees?.length]);
+  }, [employees?.length, selectedYear, selectedMonth]);
 
   const duplicateWarnings = useMemo(() => {
     if (!manualFile || !hrFile || !mapping) return [];
