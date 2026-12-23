@@ -333,6 +333,56 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     ]
   },
   {
+    id: 'cat-payroll-comparison',
+    title: 'payroll-comparison',
+    titleEn: 'payroll-comparison',
+    icon: 'compare_arrows',
+    modules: [
+      {
+        id: 'payroll-comp-upload',
+        title: 'رفع الإكسل والمقارنة',
+        titleEn: 'Upload & Compare',
+        icon: 'upload_file',
+        description: 'رفع كشف البيرول اليدوي ومقارنته مع بيرول النظام الحالي'
+      },
+      {
+        id: 'payroll-comp-mapping',
+        title: 'ربط الأعمدة',
+        titleEn: 'Column Mapping',
+        icon: 'tune',
+        description: 'مراجعة وتعديل ربط أعمدة الإكسل اليدوي مع أعمدة النظام'
+      },
+      {
+        id: 'payroll-comp-summary',
+        title: 'ملخص المقارنة',
+        titleEn: 'Comparison Summary',
+        icon: 'analytics',
+        description: 'ملخص نتائج المقارنة والمؤشرات وتصدير تقرير الإكسل'
+      },
+      {
+        id: 'payroll-comp-matrix',
+        title: 'مصفوفة الموظفين',
+        titleEn: 'Employee Matrix',
+        icon: 'table_chart',
+        description: 'مقارنة شاملة لجميع الموظفين والأعمدة مع تفاصيل الفروقات'
+      },
+      {
+        id: 'payroll-comp-columns',
+        title: 'فروقات الأعمدة',
+        titleEn: 'Column Diffs',
+        icon: 'view_column',
+        description: 'تحليل الفروقات حسب كل عمود مالي أو إداري'
+      },
+      {
+        id: 'payroll-comp-missing',
+        title: 'الموظفون المفقودون',
+        titleEn: 'Missing Employees',
+        icon: 'person_search',
+        description: 'الموظفون الموجودون في أحد الكشفين فقط'
+      }
+    ]
+  },
+  {
     id: 'cat-drivers',
     title: 'إدارة السائقين والرحلات',
     titleEn: 'Drivers Management',

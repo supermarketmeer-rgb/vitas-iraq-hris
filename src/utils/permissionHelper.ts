@@ -626,6 +626,14 @@ export const MODULE_CATEGORY_MAP: Record<string, { catId: string; alias: string 
   'pay-dashboard': { catId: 'cat-5-payroll', alias: 'payroll' },
   'payroll-mgmt': { catId: 'cat-5-payroll', alias: 'payroll' },
 
+  // Payroll Comparison
+  'payroll-comp-upload': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+  'payroll-comp-mapping': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+  'payroll-comp-summary': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+  'payroll-comp-matrix': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+  'payroll-comp-columns': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+  'payroll-comp-missing': { catId: 'cat-payroll-comparison', alias: 'payroll' },
+
   // Category Drivers
   'drivers-list': { catId: 'cat-drivers', alias: 'drivers' },
   'drivers-assignments': { catId: 'cat-drivers', alias: 'drivers' },

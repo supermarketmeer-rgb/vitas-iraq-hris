@@ -43,6 +43,7 @@ import { DriversModuleView } from './views/DriversModuleView';
 import { IncentivesModuleView } from './incentives_module/IncentivesModuleView';
 import { IncentivesCalculatorView } from './incentives_calculator/IncentivesCalculatorView';
 import { LebanonRegionalView } from './regional_module/LebanonRegionalView';
+import { PayrollComparisonModuleView } from './payroll_comparison/PayrollComparisonModuleView';
 import { DynamicReportBuilder } from './components/DynamicReportBuilder';
 import { MonthlyReportsView } from './monthly_reports/MonthlyReportsView';
 import { CandidatePortal } from './components/recruitment/CandidatePortal';
@@ -266,6 +267,15 @@ function AppContent() {
       case 'pay-benefits':
       case 'pay-reimbursement':
         return <Category5PayrollView />;
+
+      // Payroll Comparison Module
+      case 'payroll-comp-upload':
+      case 'payroll-comp-mapping':
+      case 'payroll-comp-summary':
+      case 'payroll-comp-matrix':
+      case 'payroll-comp-columns':
+      case 'payroll-comp-missing':
+        return <PayrollComparisonModuleView />;
 
       // Category 6: Recruitment
       case 'recruit-dash':
