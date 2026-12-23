@@ -1355,10 +1355,11 @@ export const Category3EmployeeView: React.FC = () => {
     setGrade(emp.grade || 'G-4 الدرجة الرابعة');
 
     setGender(emp.gender === 'أنثى' || emp.gender === 'female' || emp.gender === 'Female' ? 'أنثى' : 'ذكر');
+    const rawMarital = String(emp.maritalStatus || emp.marital_status || '').trim().toLowerCase();
     setMaritalStatus(
-      emp.maritalStatus === 'متأهل' || emp.marital_status === 'married' ? 'متأهل' :
-        emp.maritalStatus === 'مطلق' || emp.marital_status === 'divorced' ? 'مطلق' :
-          emp.maritalStatus === 'أرمل' || emp.marital_status === 'widow' ? 'أرمل' : 'أعزب'
+      rawMarital === 'متأهل' || rawMarital === 'متزوج' || rawMarital === 'married' ? 'متأهل' :
+        rawMarital === 'مطلق' || rawMarital === 'divorced' ? 'مطلق' :
+          rawMarital === 'أرمل' || rawMarital === 'ارمل' || rawMarital === 'widow' || rawMarital === 'widowed' ? 'أرمل' : 'أعزب'
     );
     setNationality(clean(emp.nationality) || 'عراقي');
     setGraduationDegree(clean(emp.graduationDegree || emp.graduation_degree) as any || '');
@@ -1479,8 +1480,6 @@ export const Category3EmployeeView: React.FC = () => {
     } else {
       setCertificateAllowance(0);
     }
-    setSpouseAllowance(Number(emp.spouseAllowance || emp.spouse_allowance || 0));
-    setChildAllowance(Number(emp.childAllowance || emp.child_allowance || 0));
 
     setPhotoUrl(clean(emp.photoUrl || emp.photo_url || emp.photo));
     setActiveTab(1);
