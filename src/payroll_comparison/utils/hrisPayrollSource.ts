@@ -85,14 +85,17 @@ function roundToNearest1000(val: number): number {
 async function computeLiveHrisPayrollRows(
   employees: any[],
   selectedYear: number,
-  selectedMonth: number
+  selectedMonth: number,
+  contextAppSettings?: Record<string, string>
 ): Promise<any[]> {
-  let appSettings: Record<string, string> = {};
+  let appSettings: Record<string, string> = { ...(contextAppSettings || {}) };
   let attendanceSummary: Record<string, any> = {};
   let taxBrackets: any[] = [];
 
   const [settingsRes, attRes, bracketsRes] = await Promise.allSettled([
-    fetch('/api/settings').then((r) => (r.ok ? r.json() : null)),
+    Object.keys(appSettings).length === 0
+      ? fetch('/api/settings').then((r) => (r.ok ? r.json() : null))
+      : Promise.resolve(null),
     fetch(`/api/payroll/attendance-summary?year=${selectedYear}&month=${selectedMonth}`).then((r) =>
       r.ok ? r.json() : null
     ),
@@ -100,13 +103,13 @@ async function computeLiveHrisPayrollRows(
   ]);
 
   if (settingsRes.status === 'fulfilled' && settingsRes.value) {
-    const s = settingsRes.value;
+    const s = settingsRes.value?.settings ?? settingsRes.value;
     if (Array.isArray(s)) {
       s.forEach((item: any) => {
         if (item?.setting_key) appSettings[item.setting_key] = String(item.setting_value ?? '');
       });
     } else if (typeof s === 'object') {
-      appSettings = s;
+      appSettings = { ...appSettings, ...s };
     }
   }
   if (attRes.status === 'fulfilled' && attRes.value?.summary) {
@@ -269,18 +272,18 @@ async function computeLiveHrisPayrollRows(
       adj.bonusOverride !== undefined ? Number(adj.bonusOverride) : Number(adj.bonus ?? adj.bonusExtra ?? 0);
     const bonus = baseBonus + overtime;
 
-    // Certificate allowance (respect USD/IQD currency setting)
+    // Certificate allowance (respect USD/IQD currency setting & exact defaults from PayrollView)
     const degree = String(emp.graduationDegree || emp.graduation_degree || '').toLowerCase().trim();
     const certCurr = appSettings['certificate_allowance_currency'] || 'USD';
     let rawCert = 0;
     if (degree.includes('master') || degree.includes('ماجستير')) {
       rawCert = isLoanOfficer
-        ? parseFloat(appSettings['certificate_allowance_master'] ?? '0')
-        : parseFloat(appSettings['certificate_allowance_master_other'] ?? '0');
+        ? parseFloat(appSettings['certificate_allowance_master'] ?? '15')
+        : parseFloat(appSettings['certificate_allowance_master_other'] ?? '14');
     } else if (degree.includes('bachel') || degree.includes('بكالوريوس')) {
       rawCert = isLoanOfficer
-        ? parseFloat(appSettings['certificate_allowance_bachelar'] ?? '0')
-        : parseFloat(appSettings['certificate_allowance_bachelar_other'] ?? '0');
+        ? parseFloat(appSettings['certificate_allowance_bachelar'] ?? '10')
+        : parseFloat(appSettings['certificate_allowance_bachelar_other'] ?? '9');
     } else if (degree.includes('diplom') || degree.includes('دبلوم')) {
       rawCert = isLoanOfficer
         ? parseFloat(appSettings['certificate_allowance_diplome'] ?? '0')
@@ -360,6 +363,7 @@ async function computeLiveHrisPayrollRows(
       full_name_ar: emp.fullNameAr || emp.full_name_ar || emp.fullName || '',
       full_name_en: emp.fullNameEn || emp.full_name_en || emp.name || '',
       basic_salary: current_month_basic,
+      ss_base_salary: Number(emp.ssBaseSalary ?? emp.ss_base_salary ?? basic_salary),
       gender: isFemaleEmployee ? 'female' : 'male',
       marital_status: isMarried ? 'married' : mStatus || 'single',
       children_count: validChildren.length,
@@ -368,17 +372,30 @@ async function computeLiveHrisPayrollRows(
       branch: emp.branch || emp.branch_en || emp.location_en || '',
       allowances: {
         phone: phone_allowance,
+        cert: cert_allowance,
         certificate: cert_allowance,
+        overtime,
         transportation: fixed_transportation + transportation,
-        bonus: fixed_bonus + bonus,
+        bonus,
         incentives: fixed_incentives + incentives,
         family: family_allowance,
       },
     };
 
-    const taxRes = calculateCombinedPayrollTaxAndSecurity(taxInput, legalSettings, taxBrackets);
-    const social_security = adj.socialSecurity !== undefined ? Number(adj.socialSecurity) : isExemptFromSsTax ? 0 : taxRes.socialSecurityEmployee;
-    const income_tax = adj.incomeTax !== undefined ? Number(adj.incomeTax) : isExemptFromSsTax ? 0 : taxRes.incomeTax;
+    const combinedCalc = calculateCombinedPayrollTaxAndSecurity(taxInput, legalSettings, taxBrackets);
+    const social_security =
+      adj.socialSecurity !== undefined
+        ? Number(adj.socialSecurity)
+        : isExemptFromSsTax
+          ? 0
+          : Number(combinedCalc.item_5_employee_ss_amount || 0);
+    const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
+    const auto_income_tax = isExemptFromSsTax
+      ? 0
+      : !isNaN(customTaxRate) && customTaxRate > 0
+        ? Math.round(basic_salary * (customTaxRate / 100))
+        : Number(combinedCalc.item_16_monthly_tax || 0);
+    const income_tax = adj.incomeTax !== undefined ? Number(adj.incomeTax) : auto_income_tax;
     const baseInsurance = Number(appSettings['insurance_deduction_default']) || 10700;
     const activeInsuredDays = isHireMonth || isExitMonth ? 30 - nonWorkingAbsenceDays : 30;
     const autoInsurance = isExemptFromSsTax ? 0 : activeInsuredDays >= 30 ? baseInsurance : Math.round((baseInsurance / 30) * activeInsuredDays);
@@ -507,7 +524,8 @@ function buildParsedSheetFromRows(rows: any[], sheetName: string): ParsedSheet {
 export async function buildHrisSystemPayrollFile(
   employees: any[],
   selectedYear: number,
-  selectedMonth: number
+  selectedMonth: number,
+  contextAppSettings?: Record<string, string>
 ): Promise<{ file: UploadedPayrollFile; isFinalized: boolean; employeeCount: number }> {
   let rows: any[] = [];
   let isFinalized = false;
@@ -558,7 +576,7 @@ export async function buildHrisSystemPayrollFile(
   }
 
   if (rows.length === 0) {
-    rows = await computeLiveHrisPayrollRows(employees, selectedYear, selectedMonth);
+    rows = await computeLiveHrisPayrollRows(employees, selectedYear, selectedMonth, contextAppSettings);
   }
 
   const sheetName = `HRIS_${selectedYear}_${String(selectedMonth).padStart(2, '0')}`;

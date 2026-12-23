@@ -70,7 +70,7 @@ const sessionStore: ComparisonSessionState = {
 };
 
 export const PayrollComparisonModuleView: React.FC = () => {
-  const { activeModuleId, setActiveModuleId, theme, language, employees } = useApp();
+  const { activeModuleId, setActiveModuleId, theme, language, employees, appSettings } = useApp();
   const isDark = theme === 'dark';
   const lang: Language = language === 'en' ? 'en' : 'ar';
   const activeView: AppView = MODULE_TO_VIEW[activeModuleId] || 'upload';
@@ -144,7 +144,7 @@ export const PayrollComparisonModuleView: React.FC = () => {
     setIsLoadingHr(true);
     setErrorHr(null);
     try {
-      const { file, isFinalized } = await buildHrisSystemPayrollFile(employees || [], year, month);
+      const { file, isFinalized } = await buildHrisSystemPayrollFile(employees || [], year, month, appSettings);
       sessionStore.hrFile = file;
       sessionStore.hrIsFinalized = isFinalized;
       setHrFile(file);
