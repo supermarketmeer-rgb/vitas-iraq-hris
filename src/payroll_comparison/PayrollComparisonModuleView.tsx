@@ -261,9 +261,16 @@ export const PayrollComparisonModuleView: React.FC = () => {
     if (duplicateWarnings.length > 0 && !duplicatesAcknowledged) return;
 
     const res = runPayrollComparison(manualFile, hrFile, mapping);
-    setResult(res);
     const firstDiffCol = res.columnReports.find((r) => r.diffCount > 0);
-    setSelectedColumnId(firstDiffCol?.mappingId ?? null);
+    const nextColId = firstDiffCol?.mappingId ?? null;
+
+    // Write synchronously to sessionStore before switching module view
+    sessionStore.result = res;
+    sessionStore.selectedColumnId = nextColId;
+    sessionStore.selectedEmployeeId = null;
+
+    setResult(res);
+    setSelectedColumnId(nextColId);
     setSelectedEmployeeId(null);
     setActiveModuleId(VIEW_TO_MODULE.summary);
   };
@@ -279,6 +286,7 @@ export const PayrollComparisonModuleView: React.FC = () => {
   };
 
   const handleOpenColumnReport = (mappingId: string) => {
+    sessionStore.selectedColumnId = mappingId;
     setSelectedColumnId(mappingId);
     setActiveModuleId(VIEW_TO_MODULE.columns);
   };
