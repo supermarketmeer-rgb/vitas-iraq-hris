@@ -255,6 +255,18 @@ export const ALLOWED_COMPARISON_FIELDS: CanonicalDefinition[] = [
       'حسومات اخرى', 'حسومات أخرى', 'حسم اخر', 'حسم آخر',
     ],
   },
+  {
+    key: 'absence_days',
+    labelEn: 'Absence Days',
+    labelAr: 'Absence Days',
+    defaultType: 'number',
+    matchPriority: 20,
+    aliases: [
+      'absence days', 'absence (days)', 'absence day', 'absence',
+      'absent days', 'days absent', 'no of absence days',
+      'ايام الغياب', 'أيام الغياب', 'عدد ايام الغياب', 'الغياب', 'غياب',
+    ],
+  },
 ];
 
 export const CANONICAL_FIELDS: CanonicalDefinition[] = [
