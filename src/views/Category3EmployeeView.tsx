@@ -3494,7 +3494,24 @@ export const Category3EmployeeView: React.FC = () => {
                             </label>
                             <select
                               value={allowanceDeduction10}
-                              onChange={e => setAllowanceDeduction10(e.target.value === 'N' ? 'N' : 'Y')}
+                              onChange={e => {
+                                const nextYn: 'Y' | 'N' = e.target.value === 'N' ? 'N' : 'Y';
+                                setAllowanceDeduction10(nextYn);
+                                if (graduationDegree) {
+                                  const fx = parseFloat(appSettings['usd_to_iqd_rate'] || '1500') || 1500;
+                                  const curr = appSettings['certificate_allowance_currency'] || 'USD';
+                                  const isHigher = nextYn === 'N';
+                                  let rawVal = 0;
+                                  if (graduationDegree === 'Diplome') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_diplome'] ?? '0') : (appSettings['certificate_allowance_diplome_other'] ?? '0')) || 0;
+                                  } else if (graduationDegree === 'Bachelar') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_bachelar'] ?? '10') : (appSettings['certificate_allowance_bachelar_other'] ?? '9')) || 0;
+                                  } else if (graduationDegree === 'Master') {
+                                    rawVal = parseFloat(isHigher ? (appSettings['certificate_allowance_master'] ?? '15') : (appSettings['certificate_allowance_master_other'] ?? '13.5')) || 0;
+                                  }
+                                  setCertificateAllowance(curr === 'USD' ? Math.round(rawVal * fx) : rawVal);
+                                }
+                              }}
                               className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-amber-300 font-semibold focus:outline-none focus:border-amber-400"
                             >
                               <option value="N">{t('N — بدون استقطاع 10% (النسبة الكاملة: N / L)', 'N — No 10% Deduction (Full Policy Rate: N / L)')}</option>
@@ -4314,14 +4331,18 @@ export const Category3EmployeeView: React.FC = () => {
                           </div>
 
                           <div>
-                            <label className="block text-black font-semibold text-[11px] mb-1">{t('مخصصات الشهادة', 'Certificate Allowance')}</label>
+                            <label className="block text-black font-semibold text-[11px] mb-1 flex items-center gap-1.5">
+                              {t('مخصصات الشهادة', 'Certificate Allowance')}
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{t('تلقائي', 'Auto')}</span>
+                            </label>
                             <input
                               type="text"
                               inputMode="numeric"
-                              value={certificateAllowance > 0 ? formatWithCommas(certificateAllowance) : ''}
-                              onChange={e => setCertificateAllowance(parseFormatted(e.target.value))}
-                              placeholder="0"
-                              className="w-full bg-[#0a0c10] border border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500 placeholder:text-slate-500"
+                              readOnly
+                              disabled
+                              value={certificateAllowance > 0 ? formatWithCommas(certificateAllowance) : '0'}
+                              title={t('يُحتسب تلقائياً حسب الدرجة العلمية وفئة (N/Y) وفق سياسة المؤسسة (التعديل الشهري متاح في شاشة البيرول)', 'Auto-calculated by Graduation Degree & (N/Y) policy (monthly override available in Payroll)')}
+                              className="w-full bg-slate-100 dark:bg-[#0a0c10]/60 border border-slate-300 dark:border-white/10 rounded-lg px-3 py-1.5 sm:py-2 text-xs text-slate-700 dark:text-slate-300 font-mono cursor-not-allowed opacity-90"
                             />
                           </div>
 
