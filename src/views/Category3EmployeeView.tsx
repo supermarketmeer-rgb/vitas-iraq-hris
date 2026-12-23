@@ -960,21 +960,33 @@ export const Category3EmployeeView: React.FC = () => {
 
     const policyChildAllowance = isFullAllowanceTier ? loChildAllowance : otherChildAllowance;
 
-    const isMarried = maritalStatus === 'متأهل' || maritalStatus === 'متزوج' || maritalStatus === 'married';
+    const mStatLower = String(maritalStatus || '').toLowerCase().trim();
+    const isMarried = mStatLower === 'متأهل' || mStatLower === 'متزوج' || mStatLower === 'married';
+    const gLower = String(gender || '').toLowerCase().trim();
+    const isFemaleEmp = gLower === 'female' || gLower === 'أنثى' || gLower === 'انثى' || gLower === 'f';
+    const blockFamilyForFemaleSpouse = Boolean(spouseEmployedHere) && isFemaleEmp;
 
-    // If married and spouse does NOT work at institution -> set spouseAllowance from policy settings
-    // If spouse works at institution or not married -> 0
-    if (isMarried && !spouseEmployedHere) {
+    // If married and NOT blocked (female whose spouse works here) -> set spouseAllowance from policy settings
+    if (isMarried && !blockFamilyForFemaleSpouse) {
       setSpouseAllowance(policySpouseAllowance);
     } else {
       setSpouseAllowance(0);
     }
 
-    setChildAllowance(policyChildAllowance);
-  }, [maritalStatus, spouseEmployedHere, allowanceDeduction10, jobTitle, jobTitleEn, grade, appSettings]);
+    setChildAllowance(blockFamilyForFemaleSpouse ? 0 : policyChildAllowance);
+  }, [selectedEmpId, gender, maritalStatus, spouseEmployedHere, allowanceDeduction10, jobTitle, jobTitleEn, grade, appSettings]);
 
   // Calculate family allowance: spouse allowance + (children under 18 * child allowance)
   useEffect(() => {
+    const gLower = String(gender || '').toLowerCase().trim();
+    const isFemaleEmp = gLower === 'female' || gLower === 'أنثى' || gLower === 'انثى' || gLower === 'f';
+    const blockFamilyForFemaleSpouse = Boolean(spouseEmployedHere) && isFemaleEmp;
+
+    if (blockFamilyForFemaleSpouse) {
+      setFamilyAllowance(0);
+      return;
+    }
+
     const childrenUnder18 = childrenList.filter(child => {
       const age = child.dob ? calcAge(child.dob) : (child.age || 0);
       return age < 18;
@@ -983,14 +995,7 @@ export const Category3EmployeeView: React.FC = () => {
     const totalChildAllowance = childrenUnder18.length * childAllowance;
     const totalFamilyAllowance = spouseAllowance + totalChildAllowance;
     setFamilyAllowance(totalFamilyAllowance);
-  }, [childrenList, spouseAllowance, childAllowance]);
-
-  // Auto-change marital status to Single if spouse works at same institution
-  useEffect(() => {
-    if (spouseEmployedHere && maritalStatus === 'متأهل') {
-      setMaritalStatus('أعزب');
-    }
-  }, [spouseEmployedHere]);
+  }, [childrenList, spouseAllowance, childAllowance, gender, spouseEmployedHere]);
 
   const handleSaveChild = () => {
     const defaultName = newChildRelation === 'بنت' ? 'طفلة' : 'طفل';
