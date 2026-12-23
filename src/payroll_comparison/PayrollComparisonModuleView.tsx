@@ -140,14 +140,19 @@ export const PayrollComparisonModuleView: React.FC = () => {
     }
   };
 
-  const loadHrPayroll = async (year: number, month: number) => {
+  const loadHrPayroll = async (year: number, month: number, preserveMapping = false) => {
     setIsLoadingHr(true);
     setErrorHr(null);
     try {
       const { file, isFinalized } = await buildHrisSystemPayrollFile(employees || [], year, month);
+      sessionStore.hrFile = file;
+      sessionStore.hrIsFinalized = isFinalized;
       setHrFile(file);
       setHrIsFinalized(isFinalized);
-      rebuildMapping(manualFile, file);
+      if (!preserveMapping || !mapping) {
+        rebuildMapping(manualFile, file);
+      }
+      return file;
     } catch (err: any) {
       setErrorHr(
         err?.message ||
@@ -155,19 +160,20 @@ export const PayrollComparisonModuleView: React.FC = () => {
             ? 'تعذر تحميل بيانات البيرول من النظام.'
             : 'Failed to load HRIS system payroll.')
       );
+      return null;
     } finally {
       setIsLoadingHr(false);
     }
   };
 
-  // Auto-load HRIS Payroll on mount and refresh whenever Payroll adjustments change
+  // Always refresh HRIS Payroll on mount (so edits made in Payroll screen reflect immediately)
   useEffect(() => {
-    if (!hrFile && (employees || []).length > 0) {
-      loadHrPayroll(selectedYear, selectedMonth);
+    if ((employees || []).length > 0) {
+      loadHrPayroll(selectedYear, selectedMonth, Boolean(mapping));
     }
     const onAdjUpdate = () => {
       if ((employees || []).length > 0) {
-        loadHrPayroll(selectedYear, selectedMonth);
+        loadHrPayroll(selectedYear, selectedMonth, Boolean(mapping));
       }
     };
     window.addEventListener('vitas_payroll_adjustments_updated', onAdjUpdate);
@@ -259,15 +265,19 @@ export const PayrollComparisonModuleView: React.FC = () => {
     setDuplicatesAcknowledged(false);
   };
 
-  const handleCompare = () => {
-    if (!manualFile || !hrFile || !mapping) return;
+  const handleCompare = async () => {
+    if (!manualFile || !mapping) return;
     if (mapping.manualIdColIndex === null || mapping.hrIdColIndex === null) {
       setActiveModuleId(VIEW_TO_MODULE.mapping);
       return;
     }
     if (duplicateWarnings.length > 0 && !duplicatesAcknowledged) return;
 
-    const res = runPayrollComparison(manualFile, hrFile, mapping);
+    // Always rebuild fresh HRIS Payroll data right before comparing so any recent Payroll edits are included
+    const freshHr = (await loadHrPayroll(selectedYear, selectedMonth, true)) || hrFile;
+    if (!freshHr) return;
+
+    const res = runPayrollComparison(manualFile, freshHr, mapping);
     const firstDiffCol = res.columnReports.find((r) => r.diffCount > 0);
     const nextColId = firstDiffCol?.mappingId ?? null;
 
