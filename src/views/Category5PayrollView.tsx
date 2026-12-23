@@ -636,13 +636,79 @@ export const Category5PayrollView: React.FC = () => {
     }
   }, [employees]);
 
+  const serverHydratedRef = React.useRef(false);
+  const userEditedPayrollRef = React.useRef(false);
+
+  const persistPayrollKeyToServer = React.useCallback((key: string, data: any) => {
+    fetch(`/api/settings/app/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ setting_value: JSON.stringify(data) })
+    }).catch(() => { });
+  }, []);
+
+  // Hydrate adjustments, cellComments, and employeeNameNotes from MySQL on mount
+  useEffect(() => {
+    let cancelled = false;
+    const loadKey = async (key: string) => {
+      try {
+        const res = await fetch(`/api/settings/app/${encodeURIComponent(key)}`);
+        if (!res.ok) return null;
+        const row = await res.json();
+        if (row?.setting_value) {
+          const parsed = JSON.parse(row.setting_value);
+          return parsed && typeof parsed === 'object' ? parsed : null;
+        }
+      } catch { }
+      return null;
+    };
+
+    Promise.all([
+      loadKey('vitas_payroll_manual_adjustments'),
+      loadKey('vitas_payroll_cell_comments'),
+      loadKey('vitas_payroll_employee_name_notes')
+    ]).then(([srvAdj, srvComm, srvNameNotes]) => {
+      if (cancelled || userEditedPayrollRef.current) {
+        serverHydratedRef.current = true;
+        return;
+      }
+      if (srvAdj && Object.keys(srvAdj).length > 0) {
+        setAdjustments(prev => {
+          const merged = Object.keys(prev).length === 0 ? srvAdj : { ...srvAdj, ...prev };
+          try { localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(merged)); } catch { }
+          return merged;
+        });
+      }
+      if (srvComm && Object.keys(srvComm).length > 0) {
+        setCellComments(prev => {
+          const merged = Object.keys(prev).length === 0 ? srvComm : { ...srvComm, ...prev };
+          try { localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(merged)); } catch { }
+          return merged;
+        });
+      }
+      if (srvNameNotes && Object.keys(srvNameNotes).length > 0) {
+        setEmployeeNameNotes(prev => {
+          const merged = Object.keys(prev).length === 0 ? srvNameNotes : { ...srvNameNotes, ...prev };
+          try { localStorage.setItem('vitas_payroll_employee_name_notes', JSON.stringify(merged)); } catch { }
+          return merged;
+        });
+      }
+      serverHydratedRef.current = true;
+    });
+
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(adjustments));
     } catch (e) {
       console.warn('Failed to persist adjustments to localStorage', e);
     }
-  }, [adjustments]);
+    if (!serverHydratedRef.current) return;
+    const timer = setTimeout(() => persistPayrollKeyToServer('vitas_payroll_manual_adjustments', adjustments), 400);
+    return () => clearTimeout(timer);
+  }, [adjustments, persistPayrollKeyToServer]);
 
   // Adjustment Modal state
   const [editingEmpId, setEditingEmpId] = useState<string | null>(null);
@@ -681,7 +747,10 @@ export const Category5PayrollView: React.FC = () => {
     } catch (e) {
       console.warn('Failed to persist cell comments to localStorage', e);
     }
-  }, [cellComments]);
+    if (!serverHydratedRef.current) return;
+    const timer = setTimeout(() => persistPayrollKeyToServer('vitas_payroll_cell_comments', cellComments), 400);
+    return () => clearTimeout(timer);
+  }, [cellComments, persistPayrollKeyToServer]);
 
   // Persistent Employee Name Notes (remains fixed across months & resets until edited/deleted)
   const [employeeNameNotes, setEmployeeNameNotes] = useState<Record<string, { note: string; author: string; updatedAt: string }>>(() => {
@@ -699,7 +768,10 @@ export const Category5PayrollView: React.FC = () => {
     } catch (e) {
       console.warn('Failed to persist employee name notes to localStorage', e);
     }
-  }, [employeeNameNotes]);
+    if (!serverHydratedRef.current) return;
+    const timer = setTimeout(() => persistPayrollKeyToServer('vitas_payroll_employee_name_notes', employeeNameNotes), 400);
+    return () => clearTimeout(timer);
+  }, [employeeNameNotes, persistPayrollKeyToServer]);
 
   // Finalized Periods Archive state (persisted in localStorage + MySQL /api/payroll/finalized-periods)
   const [finalizedPeriods, setFinalizedPeriods] = useState<FinalizedPeriod[]>(() => {
@@ -2309,12 +2381,18 @@ interface SalaryHoldRecord {
   // Save adjustment
   const handleSaveAdjustment = () => {
     if (!editingEmpId) return;
-    setAdjustments(prev => ({
-      ...prev,
-      [editingEmpId]: adjForm
-    }));
+    userEditedPayrollRef.current = true;
+    setAdjustments(prev => {
+      const next = {
+        ...prev,
+        [editingEmpId]: adjForm
+      };
+      try { localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(next)); } catch { }
+      persistPayrollKeyToServer('vitas_payroll_manual_adjustments', next);
+      return next;
+    });
     setEditingEmpId(null);
-    setActionMessage(t('تم تحديث تعديلات واستقطاعات الموظف بنجاح في قاعدة البيانات XAMPP!', 'Employee adjustments saved to XAMPP database!'));
+    setActionMessage(t('تم تحديث تعديلات واستقطاعات الموظف بنجاح في قاعدة البيانات!', 'Employee adjustments saved to database!'));
     setTimeout(() => setActionMessage(null), 3500);
   };
 
@@ -2383,6 +2461,7 @@ interface SalaryHoldRecord {
     const nowStr = new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
 
     if (editingCell.fieldKey === 'employee_name_note') {
+      userEditedPayrollRef.current = true;
       setEmployeeNameNotes(prev => {
         const next = { ...prev };
         if (cellNoteInput.trim()) {
@@ -2397,6 +2476,8 @@ interface SalaryHoldRecord {
           delete next[editingCell.empId];
           if (editingCell.badgeNo) delete next[String(editingCell.badgeNo)];
         }
+        try { localStorage.setItem('vitas_payroll_employee_name_notes', JSON.stringify(next)); } catch { }
+        persistPayrollKeyToServer('vitas_payroll_employee_name_notes', next);
         return next;
       });
       setEditingCell(null);
@@ -2414,6 +2495,7 @@ interface SalaryHoldRecord {
       return;
     }
 
+    userEditedPayrollRef.current = true;
     const cleanVal = String(cellValueInput).replace(/,/g, '').replace(/[()]/g, '').trim();
     const numVal = isNaN(parseFloat(cleanVal)) ? 0 : parseFloat(cleanVal);
     const commentKey = `${editingCell.empId}_${editingCell.fieldKey}`;
@@ -2517,6 +2599,7 @@ interface SalaryHoldRecord {
       try {
         localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(next));
       } catch (e) { }
+      persistPayrollKeyToServer('vitas_payroll_manual_adjustments', next);
 
       return next;
     });
@@ -2536,6 +2619,8 @@ interface SalaryHoldRecord {
       } else {
         delete next[commentKey];
       }
+      try { localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(next)); } catch { }
+      persistPayrollKeyToServer('vitas_payroll_cell_comments', next);
       return next;
     });
 

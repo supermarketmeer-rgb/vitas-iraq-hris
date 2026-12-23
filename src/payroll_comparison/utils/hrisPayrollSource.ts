@@ -124,6 +124,18 @@ async function computeLiveHrisPayrollRows(
     const saved = localStorage.getItem('vitas_payroll_manual_adjustments');
     if (saved) adjustments = JSON.parse(saved);
   } catch { /* ignore */ }
+  if (Object.keys(adjustments).length === 0) {
+    try {
+      const srvRes = await fetch('/api/settings/app/vitas_payroll_manual_adjustments');
+      if (srvRes.ok) {
+        const row = await srvRes.json();
+        if (row?.setting_value) {
+          const parsed = JSON.parse(row.setting_value);
+          if (parsed && typeof parsed === 'object') adjustments = parsed;
+        }
+      }
+    } catch { /* ignore */ }
+  }
 
   const fxRate = Number(appSettings['usd_to_iqd_rate']) || 1310;
   const periodEndDate = new Date(selectedYear, selectedMonth, 0);
