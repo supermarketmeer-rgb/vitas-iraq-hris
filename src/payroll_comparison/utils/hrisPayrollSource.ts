@@ -7,6 +7,11 @@ import type {
   UploadedPayrollFile,
 } from '../types/payroll';
 import { calculateCombinedPayrollTaxAndSecurity } from '../../utils/iraqPayrollTaxEngine';
+import {
+  isCleanerOrSupervisor,
+  getCleanerHolidayOvertimeDays,
+  calculateOvertimeCompensation,
+} from '../../utils/overtimePolicy';
 
 function normalizeHeader(h: string): string {
   return String(h || '').trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -161,14 +166,16 @@ async function computeLiveHrisPayrollRows(
   };
 
   return activeEmps.map((emp) => {
-    const adj =
-      adjustments[String(emp.id)] ||
-      adjustments[emp.id] ||
-      (emp.badgeNo ? adjustments[emp.badgeNo] : undefined) ||
-      (emp.badge_no ? adjustments[emp.badge_no] : undefined) ||
-      (emp.employeeId ? adjustments[emp.employeeId] : undefined) ||
-      (emp.employee_id ? adjustments[emp.employee_id] : undefined) ||
-      {};
+    // Merge all matching adjustment keys (so an empty {} on one key never shadows another key)
+    const adj: Record<string, any> = Object.assign(
+      {},
+      emp.employee_id ? adjustments[String(emp.employee_id)] : undefined,
+      emp.employeeId ? adjustments[String(emp.employeeId)] : undefined,
+      emp.badge_no ? adjustments[String(emp.badge_no)] : undefined,
+      emp.badgeNo ? adjustments[String(emp.badgeNo)] : undefined,
+      adjustments[emp.id],
+      adjustments[String(emp.id)]
+    );
 
     const basic_salary =
       adj.basicSalary !== undefined ? Number(adj.basicSalary) : Number(emp.basicSalary ?? emp.basic_salary ?? 0);
@@ -229,47 +236,73 @@ async function computeLiveHrisPayrollRows(
     const incentives =
       adj.incentivesOverride !== undefined
         ? Number(adj.incentivesOverride)
-        : Number(adj.incentives ?? adj.incentivesExtra ?? 0);
+        : Number(adj.incentives ?? adj.incentivesExtra ?? emp.incentives ?? 0);
+    const rawPolicyTrans = parseFloat(appSettings['transportation_allowance_default'] ?? '0');
+    const policyDefaultTrans =
+      !isNaN(rawPolicyTrans) && rawPolicyTrans > 0
+        ? appSettings['transportation_allowance_currency'] === 'USD'
+          ? Math.round(rawPolicyTrans * fxRate)
+          : rawPolicyTrans
+        : 0;
     const fixed_transportation =
       adj.fixedTransportation !== undefined
         ? Number(adj.fixedTransportation)
-        : Number(emp.transportationAllowance ?? emp.fixed_transportation ?? 0);
+        : Number(emp.transportationFixed ?? emp.transportation_fixed ?? emp.transportationAllowance ?? emp.fixed_transportation ?? 0) || policyDefaultTrans;
     const transportation =
       adj.transportationOverride !== undefined
         ? Number(adj.transportationOverride)
         : Number(adj.transportation ?? adj.transportationExtra ?? 0);
     const fixed_bonus =
       adj.fixedBonus !== undefined ? Number(adj.fixedBonus) : Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
-    const overtime = Number(adj.overtimeAmount ?? adj.overtime ?? 0);
+    let autoOvertime = 0;
+    if (isCleanerOrSupervisor(emp)) {
+      const otDays = getCleanerHolidayOvertimeDays(emp);
+      autoOvertime = calculateOvertimeCompensation(basic_salary, otDays);
+    }
+    const overtime =
+      adj.overtime !== undefined
+        ? Number(adj.overtime)
+        : Number(adj.overtimeAmount || 0) > 0
+          ? Number(adj.overtimeAmount)
+          : autoOvertime;
     const baseBonus =
       adj.bonusOverride !== undefined ? Number(adj.bonusOverride) : Number(adj.bonus ?? adj.bonusExtra ?? 0);
     const bonus = baseBonus + overtime;
 
-    // Certificate allowance
+    // Certificate allowance (respect USD/IQD currency setting)
     const degree = String(emp.graduationDegree || emp.graduation_degree || '').toLowerCase().trim();
-    let baseCert = 0;
+    const certCurr = appSettings['certificate_allowance_currency'] || 'USD';
+    let rawCert = 0;
     if (degree.includes('master') || degree.includes('ماجستير')) {
-      baseCert = isLoanOfficer
-        ? Number(appSettings['certificate_allowance_master']) || 45000
-        : Number(appSettings['certificate_allowance_master_other']) || 40500;
+      rawCert = isLoanOfficer
+        ? parseFloat(appSettings['certificate_allowance_master'] ?? '0')
+        : parseFloat(appSettings['certificate_allowance_master_other'] ?? '0');
     } else if (degree.includes('bachel') || degree.includes('بكالوريوس')) {
-      baseCert = isLoanOfficer
-        ? Number(appSettings['certificate_allowance_bachelar']) || 30000
-        : Number(appSettings['certificate_allowance_bachelar_other']) || 27000;
+      rawCert = isLoanOfficer
+        ? parseFloat(appSettings['certificate_allowance_bachelar'] ?? '0')
+        : parseFloat(appSettings['certificate_allowance_bachelar_other'] ?? '0');
     } else if (degree.includes('diplom') || degree.includes('دبلوم')) {
-      baseCert = isLoanOfficer
-        ? Number(appSettings['certificate_allowance_diplome']) || 15000
-        : Number(appSettings['certificate_allowance_diplome_other']) || 13500;
+      rawCert = isLoanOfficer
+        ? parseFloat(appSettings['certificate_allowance_diplome'] ?? '0')
+        : parseFloat(appSettings['certificate_allowance_diplome_other'] ?? '0');
     }
-    const cert_allowance = adj.certAllowance !== undefined ? Number(adj.certAllowance) : baseCert;
+    const baseCert = !isNaN(rawCert) && rawCert > 0 ? (certCurr === 'USD' ? Math.round(rawCert * fxRate) : rawCert) : 0;
+    const cert_allowance = adj.certAllowance !== undefined ? Number(adj.certAllowance) : (degree ? baseCert : Number(emp.certificateAllowance ?? emp.certificate_allowance ?? 0));
 
-    // Family allowance
-    const rawSpouseFull = Number(appSettings['marriage_allowance_default']) || 15000;
-    const rawSpouseOther = Number(appSettings['marriage_allowance_other_default']) || 13500;
-    const spouseAllowanceDefault = isLoanOfficer ? rawSpouseFull : rawSpouseOther;
-    const rawChildFull = Number(appSettings['child_allowance_loan_officer_default']) || 7500;
-    const rawChildOther = Number(appSettings['child_allowance_default']) || 6750;
-    const childAllowanceDefault = isLoanOfficer ? rawChildFull : rawChildOther;
+    // Family allowance (respect USD/IQD currency settings)
+    const rawSpouseFull = parseFloat(appSettings['marriage_allowance_default'] || '15000');
+    const rawSpouseOther = parseFloat(appSettings['marriage_allowance_other_default'] || String(rawSpouseFull * 0.9));
+    const spouseCurr = appSettings['marriage_allowance_currency'] || 'USD';
+    const rawSpouse = isLoanOfficer ? rawSpouseFull : rawSpouseOther;
+    const spouseAllowanceDefault = spouseCurr === 'USD' ? Math.round(rawSpouse * fxRate) : rawSpouse;
+
+    const loChildRaw = parseFloat(appSettings['child_allowance_loan_officer_default'] || '5');
+    const loChildCurr = appSettings['child_allowance_loan_officer_currency'] || 'USD';
+    const loChildAllow = loChildCurr === 'USD' ? Math.round(loChildRaw * fxRate) : loChildRaw;
+    const otherChildRaw = parseFloat(appSettings['child_allowance_default'] || '4');
+    const otherChildCurr = appSettings['child_allowance_currency'] || 'USD';
+    const otherChildAllow = otherChildCurr === 'USD' ? Math.round(otherChildRaw * fxRate) : otherChildRaw;
+    const childAllowanceDefault = isLoanOfficer ? loChildAllow : otherChildAllow;
 
     const spouseWorksHere =
       emp.spouseEmployedHere === true ||
