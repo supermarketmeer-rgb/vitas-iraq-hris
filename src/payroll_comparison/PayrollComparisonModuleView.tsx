@@ -151,6 +151,15 @@ export const PayrollComparisonModuleView: React.FC = () => {
       setHrIsFinalized(isFinalized);
       if (!preserveMapping || !mapping) {
         rebuildMapping(manualFile, file);
+      } else if (
+        sessionStore.result &&
+        manualFile &&
+        mapping.manualIdColIndex !== null &&
+        mapping.hrIdColIndex !== null
+      ) {
+        const refreshedResult = runPayrollComparison(manualFile, file, mapping);
+        sessionStore.result = refreshedResult;
+        setResult(refreshedResult);
       }
       return file;
     } catch (err: any) {
