@@ -2464,6 +2464,8 @@ interface SalaryHoldRecord {
         case 'bonus':
           empAdj.bonus = numVal;
           empAdj.bonusOverride = numVal;
+          empAdj.overtime = 0;
+          empAdj.overtimeAmount = 0;
           break;
         case 'overtime':
           empAdj.overtime = numVal;
