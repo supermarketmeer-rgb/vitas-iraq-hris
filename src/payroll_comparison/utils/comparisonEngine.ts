@@ -136,14 +136,29 @@ function compareNormalizedCell(
   let numericDiff: number | null = null;
   let percentDiff: number | null = null;
 
+  // For numeric columns, treat Blank as 0 before comparing
+  if (mapping.dataType === 'number') {
+    if (manual.isBlank) {
+      manual.isBlank = false;
+      manual.kind = 'number';
+      manual.numberValue = 0;
+      manual.displayValue = '0';
+    }
+    if (hr.isBlank) {
+      hr.isBlank = false;
+      hr.kind = 'number';
+      hr.numberValue = 0;
+      hr.displayValue = '0';
+    }
+  }
+
   // Case 1: Both blank => matched
   if (manual.isBlank && hr.isBlank) {
     isDifferent = false;
     status = 'matched';
   }
-  // Case 2: One blank, one non-blank => ALWAYS a difference!
+  // Case 2: One blank, one non-blank
   else if (manual.isBlank !== hr.isBlank) {
-    isDifferent = true;
     const present = manual.isBlank ? hr : manual;
     const presentRaw = manual.isBlank ? hrRaw : manualRaw;
     const parsedPresentNum =
@@ -156,22 +171,33 @@ function compareNormalizedCell(
     if (parsedPresentNum !== null) {
       const safeNum = applyDecimalMode(parsedPresentNum, ignoreDecimals);
       if (manual.isBlank) {
+        manual.isBlank = false;
+        manual.kind = 'number';
+        manual.numberValue = 0;
+        manual.displayValue = '0';
         hr.numberValue = safeNum;
         hr.displayValue = formatNumber(safeNum, maxFrac);
       } else {
+        hr.isBlank = false;
+        hr.kind = 'number';
+        hr.numberValue = 0;
+        hr.displayValue = '0';
         manual.numberValue = safeNum;
         manual.displayValue = formatNumber(safeNum, maxFrac);
       }
-      if (safeNum === 0) {
-        status = 'blank_vs_zero';
+      if (Math.abs(safeNum) <= numericTolerance) {
+        isDifferent = false;
+        status = 'matched';
         numericDiff = 0;
       } else {
-        status = 'blank_vs_value';
-        const mVal = manual.isBlank ? 0 : safeNum;
-        const hVal = hr.isBlank ? 0 : safeNum;
+        isDifferent = true;
+        status = 'numeric_diff';
+        const mVal = manual.numberValue ?? 0;
+        const hVal = hr.numberValue ?? 0;
         numericDiff = applyDecimalMode(mVal - hVal, ignoreDecimals);
       }
     } else {
+      isDifferent = true;
       status = 'blank_vs_value';
     }
   }
