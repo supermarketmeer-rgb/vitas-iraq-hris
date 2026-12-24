@@ -580,13 +580,21 @@ export function calculateSocialSecurity(
 
   if (region === 'KURDISTAN') {
     // -------------------------------------------------------------
-    // KURDISTAN SOCIAL SECURITY (صورة 5: ضمان كردستان العراق)
-    // Base = Basic Insured Salary + Fixed Allowances (No statutory cap applied)
-    // Employee SS 5% = Round((Basic + Allowances) * 5%)
-    // Employer SS 12% = Round((Basic + Allowances) * 12%)
+    // KURDISTAN SOCIAL SECURITY (ضمان إقليم كردستان العراق)
+    // Base = Basic Insured Salary + Fixed Allowances Only (excluding variable incentives, variable transport, bonus, overtime)
+    // Employee SS 5% = Round(InsuredBase * 5%)
+    // Employer SS 12% = Round(InsuredBase * 12%)
     // Total SS = Employee SS + Employer SS
     // -------------------------------------------------------------
-    const insuredBase = ssBasic + fixedAllowancesSum;
+    const kurdFixedAllowances =
+      (Number(allowances.housing) || 0) +
+      (Number((allowances as any).fixed_transport) || 0) +
+      (Number((allowances as any).fixed_bonus) || 0) +
+      (Number((allowances as any).fixed_incentives) || 0) +
+      (Number(allowances.phone) || 0) +
+      (Number(allowances.cert) || 0) +
+      (Number(allowances.family) || 0);
+    const insuredBase = ssBasic + kurdFixedAllowances;
     const empRate = Number(settings.ss_employee_rate) || 5;
     const emprRate = Number(settings.ss_employer_rate) || 12;
 
@@ -595,7 +603,7 @@ export function calculateSocialSecurity(
     const totalInsurance = employeeInsurance + employerInsurance;
 
     trace.push(`[ضمان إقليم كردستان] الراتب الأساسي الخاضع للضمان (ثابت سنوياً) = ${ssBasic.toLocaleString()} د.ع.`);
-    trace.push(`[ضمان إقليم كردستان] المخصصات الثابتة = ${fixedAllowancesSum.toLocaleString()} د.ع.`);
+    trace.push(`[ضمان إقليم كردستان] المخصصات الثابتة = ${kurdFixedAllowances.toLocaleString()} د.ع.`);
     trace.push(`[ضمان إقليم كردستان] وعاء الضمان (الأساسي + المخصصات) = ${insuredBase.toLocaleString()} د.ع.`);
     trace.push(`حصة الموظف (${empRate}%) = ${insuredBase.toLocaleString()} × ${empRate}% = ${employeeInsurance.toLocaleString()} د.ع.`);
     trace.push(`حصة المؤسسة (${emprRate}%) = ${insuredBase.toLocaleString()} × ${emprRate}% = ${employerInsurance.toLocaleString()} د.ع.`);
@@ -761,19 +769,30 @@ export function calculateIncomeTax(
   if (region === 'KURDISTAN') {
     const grossMonthly = employee.basic_salary + fixedAllowancesSum;
     const kurdExemption = 1000000;
-    const empSS = employee.is_retired ? 0 : (employeeInsurance > 0 ? employeeInsurance : Math.round((employee.basic_salary + fixedAllowancesSum) * 0.05));
-    const totalDeductions = kurdExemption + empSS + fixedAllowancesSum;
+    const kurdExemptAllowances =
+      (Number(allowances.family) || 0) +
+      (Number(allowances.cert) || 0) +
+      (Number(allowances.phone) || 0);
+    const kurdFixedForFallback =
+      (Number(allowances.housing) || 0) +
+      (Number((allowances as any).fixed_transport) || 0) +
+      (Number((allowances as any).fixed_bonus) || 0) +
+      (Number((allowances as any).fixed_incentives) || 0) +
+      kurdExemptAllowances;
+    const empSS = employee.is_retired ? 0 : (employeeInsurance > 0 ? employeeInsurance : Math.round((employee.basic_salary + kurdFixedForFallback) * 0.05));
+    const totalDeductions = kurdExemption + empSS + kurdExemptAllowances;
     const taxableBaseMonthly = Math.max(0, grossMonthly - totalDeductions);
     const monthlyTax = Math.round(taxableBaseMonthly * 0.05);
     const annualTax = monthlyTax * periods;
 
     trace.push(`[ضريبة إقليم كردستان] الراتب الأساسي = ${employee.basic_salary.toLocaleString()} د.ع.`);
-    trace.push(`[ضريبة إقليم كردستان] المخصصات = ${fixedAllowancesSum.toLocaleString()} د.ع.`);
+    trace.push(`[ضريبة إقليم كردستان] مجموع المخصصات والحوافز = ${fixedAllowancesSum.toLocaleString()} د.ع.`);
     trace.push(`[ضريبة إقليم كردستان] إجمالي الراتب الشهري = ${grossMonthly.toLocaleString()} د.ع.`);
     trace.push(`[ضريبة إقليم كردستان] حصة الضمان الاجتماعي (5%) = ${empSS.toLocaleString()} د.ع.`);
     trace.push(`[ضريبة إقليم كردستان] السماح القانوني للإقليم = ${kurdExemption.toLocaleString()} د.ع.`);
-    trace.push(`[ضريبة إقليم كردستان] مجموع التنزيلات والاستقطاعات (سماح 1م + الضمان + المخصصات) = ${totalDeductions.toLocaleString()} د.ع.`);
-    trace.push(`[ضريبة إقليم كردستان] الوعاء الخاضع للضريبة (به رباج كه وتوو) = ${taxableBaseMonthly.toLocaleString()} د.ع.`);
+    trace.push(`[ضريبة إقليم كردستان] المخصصات المعفاة (عائلية + شهادة + هاتف) = ${kurdExemptAllowances.toLocaleString()} د.ع.`);
+    trace.push(`[ضريبة إقليم كردستان] مجموع التنزيلات والاستقطاعات (سماح 1م + الضمان + المخصصات المعفاة) = ${totalDeductions.toLocaleString()} د.ع.`);
+    trace.push(`[ضريبة إقليم كردستان] الوعاء الخاضع للضريبة = ${taxableBaseMonthly.toLocaleString()} د.ع.`);
     trace.push(`[ضريبة إقليم كردستان] ضريبة الدخل الشهرية (5% مقطوعة) = ${taxableBaseMonthly.toLocaleString()} × 5% = ${monthlyTax.toLocaleString()} د.ع.`);
 
     const breakdown: BracketCalculationDetail[] = [
@@ -871,15 +890,11 @@ export function calculateIncomeTax(
     spouseReason = 'الموظف غير متزوج';
   }
 
-  // Children Allowance (Default: 33,333 IQD/month per child, max 4)
+  // Children Allowance (Default: 33,333 IQD/month per child, open for > 4 children)
   // Under Iraqi Tax Law: married female employees do not receive child tax relief unless unmarried/sole provider
   const canClaimChildrenTaxExemption = !isFemale || (employee.marital_status !== 'married' && employee.marital_status !== 'متزوج' && employee.marital_status !== 'متأهل');
   const actualChildren = canClaimChildrenTaxExemption ? Math.max(0, Number(employee.children_count) || 0) : 0;
-  // Legal limit per Iraqi Income Tax Law No. 113 of 1982 (Article 12): Max 4 children
-  const maxEligibleChildren = (settings.tax_eligible_children_limit !== undefined && settings.tax_eligible_children_limit !== null)
-    ? Math.min(Number(settings.tax_eligible_children_limit) || 4, 4)
-    : 4;
-  const eligibleChildren = Math.min(actualChildren, maxEligibleChildren);
+  const eligibleChildren = actualChildren;
   const monthlyChildAllowanceRate = Math.round((settings.tax_child_allowance || 400000) / 12);
   const monthlyChildrenAllowanceTotal = eligibleChildren * monthlyChildAllowanceRate;
 

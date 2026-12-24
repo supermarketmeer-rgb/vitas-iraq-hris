@@ -1555,11 +1555,14 @@ interface SalaryHoldRecord {
           region: isKurdistan ? 'KURDISTAN' : 'IRAQ',
           allowances: {
             housing: housing_allowance,
+            fixed_transport: fixed_transportation,
             transport: transportation,
             phone: phone_allowance,
             cert: cert_allowance,
             overtime,
+            fixed_bonus: fixed_bonus,
             bonus,
+            fixed_incentives: fixed_incentives,
             incentives,
             family: family_allowance
           }
