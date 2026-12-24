@@ -840,6 +840,7 @@ export const Category3EmployeeView: React.FC = () => {
   const [iban, setIban] = useState('');
   const [selectedPolicy, setSelectedPolicy] = useState('');
   const [isSsTaxExempt, setIsSsTaxExempt] = useState(false);
+  const [isRetired, setIsRetired] = useState(false);
   const [ssTaxExemptionReason, setSsTaxExemptionReason] = useState('');
 
   // Tab 5: Documents & ID
@@ -1442,6 +1443,7 @@ export const Category3EmployeeView: React.FC = () => {
     setIban(clean(emp.iban));
 
     setIsSsTaxExempt(Boolean(Number(emp.isSsTaxExempt ?? emp.is_ss_tax_exempt ?? 0) === 1));
+    setIsRetired(Boolean(Number(emp.isRetired ?? emp.is_retired ?? 0) === 1));
     setSsTaxExemptionReason(clean(emp.ssTaxExemptionReason || emp.ss_tax_exemption_reason));
     setTransportationFixed(Number(emp.transportationFixed || emp.transportation_fixed || 0));
     setFixedBonus(Number(emp.fixedBonus || emp.fixed_bonus || 0));
@@ -1580,6 +1582,7 @@ export const Category3EmployeeView: React.FC = () => {
     setChildAllowance(0);
     setFamilyAllowance(0);
     setIsSsTaxExempt(false);
+    setIsRetired(false);
     setSsTaxExemptionReason('');
     setPhotoUrl('');
     if (photoFileInputRef.current) photoFileInputRef.current.value = '';
@@ -2116,6 +2119,7 @@ export const Category3EmployeeView: React.FC = () => {
           : (terminationReason || 'استقالة اختيارية'))
         : null,
       is_ss_tax_exempt: isSsTaxExempt ? 1 : 0,
+      is_retired: isRetired ? 1 : 0,
       ss_tax_exemption_reason: ssTaxExemptionReason || null,
       years_of_employment: yearsOfEmployment,
       years_in_position: yearsInPosition,
@@ -2249,6 +2253,7 @@ export const Category3EmployeeView: React.FC = () => {
       trainingsRecord,
       warningsRecord,
       isSsTaxExempt,
+      isRetired,
       ssTaxExemptionReason,
       status,
     };
@@ -4462,57 +4467,95 @@ export const Category3EmployeeView: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className={`flex flex-col gap-2 rounded-2xl border p-3.5 ${isSsTaxExempt
-                            ? 'bg-amber-500/10 border-amber-500/30'
-                            : 'bg-slate-900/60 border-white/10'
-                          }`}>
-                          <label className="flex items-center gap-3 cursor-pointer select-none" dir="rtl">
-                            <div className="relative">
-                              <input
-                                type="checkbox"
-                                checked={isSsTaxExempt}
-                                onChange={e => {
-                                  setIsSsTaxExempt(e.target.checked);
-                                  if (!e.target.checked) setSsTaxExemptionReason('');
-                                }}
-                                className="sr-only peer"
-                              />
-                              <div className={`w-10 h-5 rounded-full transition-colors ${isSsTaxExempt ? 'bg-amber-500' : 'bg-emerald-500'
-                                } relative`}>
-                                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${isSsTaxExempt ? 'right-0.5' : 'left-0.5'
-                                  }`} />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className={`flex flex-col gap-2 rounded-2xl border p-3.5 ${isSsTaxExempt
+                              ? 'bg-amber-500/10 border-amber-500/30'
+                              : 'bg-slate-900/60 border-white/10'
+                            }`}>
+                            <label className="flex items-center gap-3 cursor-pointer select-none" dir="rtl">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  checked={isSsTaxExempt}
+                                  onChange={e => {
+                                    setIsSsTaxExempt(e.target.checked);
+                                    if (!e.target.checked) setSsTaxExemptionReason('');
+                                  }}
+                                  className="sr-only peer"
+                                />
+                                <div className={`w-10 h-5 rounded-full transition-colors ${isSsTaxExempt ? 'bg-amber-500' : 'bg-emerald-500'
+                                  } relative`}>
+                                  <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${isSsTaxExempt ? 'right-0.5' : 'left-0.5'
+                                    }`} />
+                                </div>
                               </div>
-                            </div>
-                            <div className="flex flex-col">
-                              <span className={`text-sm font-bold ${isSsTaxExempt ? 'text-amber-400' : 'text-emerald-400'
-                                }`}>
-                                {isSsTaxExempt
-                                  ? t('معفى من الضمان الاجتماعي وضريبة الدخل', 'Exempt from SS & Income Tax')
-                                  : t('خاضع للضمان الاجتماعي وضريبة الدخل (الوضع الافتراضي)', 'Subject to SS & Income Tax (Default)')
-                                }
-                              </span>
-                              <span className="text-[10px] text-slate-400">
-                                {isSsTaxExempt
-                                  ? t('لن يظهر هذا الموظف في احتسابات الضمان والضريبة', 'Employee excluded from SS/Tax calculations')
-                                  : t('يحتسب الضمان (5%) والضريبة وفق القانون 18 و113', 'SS (5%) and Tax calculated per Law 18 & 113')
-                                }
-                              </span>
-                            </div>
-                          </label>
-                          {isSsTaxExempt && (
-                            <div className="mt-1">
-                              <label className="block text-xs text-amber-400 font-medium mb-1">
-                                {t('سبب الإعفاء من الضمان والضريبة *', 'Exemption Reason *')}
-                              </label>
-                              <textarea
-                                value={ssTaxExemptionReason}
-                                onChange={e => setSsTaxExemptionReason(e.target.value)}
-                                rows={2}
-                                placeholder={t('مثال: موظف متعاقد / أجنبي / مشمول بعقد خاص...', 'e.g. Contracted employee / Foreigner / Special contract...')}
-                                className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 text-sm placeholder:text-slate-600 focus:outline-none resize-none"
-                              />
-                            </div>
-                          )}
+                              <div className="flex flex-col">
+                                <span className={`text-sm font-bold ${isSsTaxExempt ? 'text-amber-400' : 'text-emerald-400'
+                                  }`}>
+                                  {isSsTaxExempt
+                                    ? t('معفى من الضمان الاجتماعي وضريبة الدخل', 'Exempt from SS & Income Tax')
+                                    : t('خاضع للضمان الاجتماعي وضريبة الدخل (الوضع الافتراضي)', 'Subject to SS & Income Tax (Default)')
+                                  }
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {isSsTaxExempt
+                                    ? t('لن يظهر هذا الموظف في احتسابات الضمان والضريبة', 'Employee excluded from SS/Tax calculations')
+                                    : t('يحتسب الضمان (5%) والضريبة وفق القانون 18 و113', 'SS (5%) and Tax calculated per Law 18 & 113')
+                                  }
+                                </span>
+                              </div>
+                            </label>
+                            {isSsTaxExempt && (
+                              <div className="mt-1">
+                                <label className="block text-xs text-amber-400 font-medium mb-1">
+                                  {t('سبب الإعفاء من الضمان والضريبة *', 'Exemption Reason *')}
+                                </label>
+                                <textarea
+                                  value={ssTaxExemptionReason}
+                                  onChange={e => setSsTaxExemptionReason(e.target.value)}
+                                  rows={2}
+                                  placeholder={t('مثال: موظف متعاقد / أجنبي / مشمول بعقد خاص...', 'e.g. Contracted employee / Foreigner / Special contract...')}
+                                  className="w-full bg-[#0a0c10] border border-amber-500/30 rounded-xl px-3 py-2 text-amber-300 text-sm placeholder:text-slate-600 focus:outline-none resize-none"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={`flex flex-col justify-center gap-2 rounded-2xl border p-3.5 ${isRetired
+                              ? 'bg-sky-500/10 border-sky-500/30'
+                              : 'bg-slate-900/60 border-white/10'
+                            }`}>
+                            <label className="flex items-center gap-3 cursor-pointer select-none" dir="rtl">
+                              <div className="relative">
+                                <input
+                                  type="checkbox"
+                                  checked={isRetired}
+                                  onChange={e => setIsRetired(e.target.checked)}
+                                  className="sr-only peer"
+                                />
+                                <div className={`w-10 h-5 rounded-full transition-colors ${isRetired ? 'bg-sky-500' : 'bg-slate-500'
+                                  } relative`}>
+                                  <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${isRetired ? 'right-0.5' : 'left-0.5'
+                                    }`} />
+                                </div>
+                              </div>
+                              <div className="flex flex-col">
+                                <span className={`text-sm font-bold ${isRetired ? 'text-sky-400' : 'text-slate-300'
+                                  }`}>
+                                  {isRetired
+                                    ? t('متقاعد — معفى من الضمان الاجتماعي فقط', 'Retired — Exempt from SS Only')
+                                    : t('موظف متقاعد (إلغاء الضمان فقط)', 'Retired Employee (Cancel SS Only)')
+                                  }
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {isRetired
+                                    ? t('يلغي الضمان الاجتماعي (5% و12%) وتبقى ضريبة الدخل فعّالة', 'Social Security (5% & 12%) cancelled; Income Tax still applies')
+                                    : t('عند التفعيل يُلغى الضمان الاجتماعي فقط وتحتسب ضريبة الدخل', 'When enabled, cancels SS only while keeping Income Tax')
+                                  }
+                                </span>
+                              </div>
+                            </label>
+                          </div>
                         </div>
 
                         <div className="p-3.5 rounded-2xl bg-teal-600/10 border border-blue-500/20 flex items-center justify-between font-mono">

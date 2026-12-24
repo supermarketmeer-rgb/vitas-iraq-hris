@@ -167,6 +167,7 @@ export interface EmployeeInputForCalculation {
   children_count?: number;
   spouse_has_income?: boolean; // false = non-working spouse (eligible for allowance)
   is_ss_tax_exempt?: boolean;
+  is_retired?: boolean;
   exemption_reason?: string;
   allowances?: EmployeeAllowanceBreakdown;
   other_deductions?: number;
@@ -516,6 +517,7 @@ export function normalizeEmployeeInput(
     children_count: childrenCount,
     spouse_has_income: spouseHasIncome,
     is_ss_tax_exempt: Boolean(emp.is_ss_tax_exempt ?? emp.isSsTaxExempt ?? false),
+    is_retired: Boolean(emp.is_retired ?? emp.isRetired ?? false),
     exemption_reason: emp.exemption_reason ?? emp.exemptionReason ?? '',
     allowances,
     other_deductions: Number(emp.other_deductions ?? emp.otherDeductions ?? 0),
@@ -534,8 +536,12 @@ export function calculateSocialSecurity(
   const trace: string[] = [];
   const region: TaxRegion = employee.region || resolveEmployeeTaxRegion(employee, branchJurisdictionsMap);
 
-  if (employee.is_ss_tax_exempt) {
-    trace.push(`الموظف معفى من استقطاع الضمان الاجتماعي (${employee.exemption_reason || 'إعفاء قانوني'}).`);
+  if (employee.is_ss_tax_exempt || employee.is_retired) {
+    trace.push(
+      employee.is_ss_tax_exempt
+        ? `الموظف معفى من استقطاع الضمان الاجتماعي (${employee.exemption_reason || 'إعفاء قانوني'}).`
+        : 'الموظف متقاعد — معفى من استقطاع الضمان الاجتماعي فقط (يخضع لضريبة الدخل).'
+    );
     return {
       region,
       nominal_salary: employee.basic_salary,

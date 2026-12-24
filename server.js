@@ -1643,12 +1643,14 @@ const loadEmployeeColumns = async () => {
     await query("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
     await query("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
     await query("ALTER TABLE employees ADD COLUMN allowance_deduction_10 VARCHAR(10) DEFAULT 'Y'").catch(() => { });
+    await query("ALTER TABLE employees ADD COLUMN is_retired TINYINT(1) DEFAULT 0").catch(() => { });
     executeCloudQuery("ALTER TABLE employees MODIFY COLUMN status VARCHAR(50) DEFAULT 'Active'").catch(() => { });
     executeCloudQuery("ALTER TABLE employees MODIFY COLUMN perf_rating DECIMAL(5,2) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN department_en VARCHAR(150) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN admin_supervisor_name VARCHAR(255) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN work_location VARCHAR(255) DEFAULT NULL").catch(() => { });
     executeCloudQuery("ALTER TABLE employees ADD COLUMN allowance_deduction_10 VARCHAR(10) DEFAULT 'Y'").catch(() => { });
+    executeCloudQuery("ALTER TABLE employees ADD COLUMN is_retired TINYINT(1) DEFAULT 0").catch(() => { });
 
     await query("ALTER TABLE payroll_finalized_rows ADD COLUMN employer_social_security_12 DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
     await query("ALTER TABLE payroll_finalized_rows ADD COLUMN family_allowance DECIMAL(15,2) DEFAULT 0.00").catch(() => { });
@@ -1968,6 +1970,8 @@ const formatEmployeeRow = (row) => {
     warningsRecord: row.warnings_record || '',
     isSsTaxExempt: Boolean(row.is_ss_tax_exempt),
     is_ss_tax_exempt: row.is_ss_tax_exempt,
+    isRetired: Boolean(row.is_retired),
+    is_retired: row.is_retired,
     ssTaxExemptionReason: row.ss_tax_exemption_reason || '',
     ss_tax_exemption_reason: row.ss_tax_exemption_reason || '',
     managementTier: row.management_tier || 'Non Management',
@@ -2296,6 +2300,7 @@ function buildEmployeeCandidateData(data, sMap = {}) {
     second_citizenship: data.second_citizenship || data.secondCitizenship || null,
     termination_reason: data.termination_reason || data.terminationReason || data.reason || null,
     is_ss_tax_exempt: (data.is_ss_tax_exempt === 1 || data.is_ss_tax_exempt === '1' || data.is_ss_tax_exempt === true || data.isSsTaxExempt === true) ? 1 : 0,
+    is_retired: (data.is_retired === 1 || data.is_retired === '1' || data.is_retired === true || data.isRetired === true) ? 1 : 0,
     ss_tax_exemption_reason: data.ss_tax_exemption_reason || data.ssTaxExemptionReason || null,
     status: statusVal
   };
@@ -2545,6 +2550,7 @@ app.post('/api/employees', async (req, res) => {
       second_citizenship: data.second_citizenship || data.secondCitizenship || null,
       termination_reason: data.termination_reason || data.terminationReason || data.reason || null,
       is_ss_tax_exempt: (data.is_ss_tax_exempt === 1 || data.is_ss_tax_exempt === '1' || data.is_ss_tax_exempt === true || data.isSsTaxExempt === true) ? 1 : 0,
+      is_retired: (data.is_retired === 1 || data.is_retired === '1' || data.is_retired === true || data.isRetired === true) ? 1 : 0,
       ss_tax_exemption_reason: data.ss_tax_exemption_reason || data.ssTaxExemptionReason || null,
       status: statusVal
     };
@@ -3023,7 +3029,7 @@ app.post('/api/employees/batch-import', async (req, res) => {
       'gender', 'marital_status', 'nationality', 'graduation_degree', 'department', 'department_en', 'position_ar', 'position_en',
       'branch', 'branch_en', 'supervisor_name', 'admin_supervisor_name', 'work_location', 'work_scope', 'salary', 'basic_salary',
       'transportation_fixed', 'fixed_bonus', 'phone_allowance', 'certificate_allowance', 'allowance_deduction_10',
-      'written_basic_salary_ar', 'bank_name', 'iban', 'is_ss_tax_exempt', 'ss_tax_exemption_reason',
+      'written_basic_salary_ar', 'bank_name', 'iban', 'is_ss_tax_exempt', 'is_retired', 'ss_tax_exemption_reason',
       'national_id', 'passport_no', 'passport_expiry',
       'spouse_name', 'spouse_employed_here', 'children_details', 'original_start_date',
       'contract_start_date', 'contract_end_date', 'probation_end_date', 'term_of_contract', 'grade',

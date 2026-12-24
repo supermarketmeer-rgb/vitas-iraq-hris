@@ -337,6 +337,7 @@ export const Category5PayrollView: React.FC = () => {
       children_count: row.children_count || 0,
       spouse_has_income: Boolean((row as any).spouse_employed_here || (row as any).spouse_has_income || (row as any).spouseEmployedHere),
       is_ss_tax_exempt: Number(row.is_ss_tax_exempt) === 1,
+      is_retired: Number((row as any).is_retired) === 1,
       exemption_reason: row.ss_tax_exemption_reason,
       branch: branchName,
       location: locationName,
@@ -1230,8 +1231,9 @@ interface SalaryHoldRecord {
 
       // XAMPP Field: basic_salary
       const basic_salary = adj.basicSalary !== undefined ? adj.basicSalary : Number(emp.basicSalary ?? emp.basic_salary ?? emp.salary ?? 1250000);
-      // SS/Tax exemption flag (from DB column is_ss_tax_exempt)
+      // SS/Tax exemption flag (from DB column is_ss_tax_exempt) & Retired flag (SS-only exempt)
       const isExemptFromSsTax = Number(emp.isSsTaxExempt ?? emp.is_ss_tax_exempt ?? 0) === 1;
+      const isRetired = Number(emp.isRetired ?? emp.is_retired ?? 0) === 1;
 
       // Live biometric attendance absence (missing check-in or check-out, excluding approved leaves & supervisor corrections)
       const autoAtt = attendanceSummary[String(emp.id)] ||
@@ -1546,6 +1548,7 @@ interface SalaryHoldRecord {
           children_count: validChildren.length,
           spouse_has_income: Boolean(emp.spouse_employed_here || emp.spouse_has_income || emp.spouseEmployedHere),
           is_ss_tax_exempt: isExemptFromSsTax,
+          is_retired: isRetired,
           exemption_reason: emp.ss_tax_exemption_reason,
           branch: empBranch,
           location: empLocation,
@@ -1565,7 +1568,7 @@ interface SalaryHoldRecord {
         taxBrackets
       );
 
-      const auto_social_security = isExemptFromSsTax ? 0 : combinedCalc.item_5_employee_ss_amount;
+      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : combinedCalc.item_5_employee_ss_amount;
       const social_security = adj.socialSecurity !== undefined ? adj.socialSecurity : auto_social_security;
 
       // Health and Life Insurance deduction calculation (live from Policies settings, supports IQD & USD)
@@ -1780,6 +1783,7 @@ interface SalaryHoldRecord {
         insurance_note: insuranceNote,
         is_insurance_prorated: activeInsuredDays < 30 && activeInsuredDays > 0,
         is_ss_tax_exempt: isExemptFromSsTax ? 1 : 0,
+        is_retired: isRetired ? 1 : 0,
         ss_tax_exemption_reason: emp.ssTaxExemptionReason || emp.ss_tax_exemption_reason || null,
         deductions_calc,
         loan_payment,
