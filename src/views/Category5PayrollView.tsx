@@ -1464,10 +1464,10 @@ interface SalaryHoldRecord {
         const match = dobStr.match(/^(\d{4})/);
         if (match) {
           const y = parseInt(match[1], 10);
-          if (isNaN(y) || y <= 1999) return false;
+          if (isNaN(y) || y <= 1950) return false;
         }
         const birth = new Date(dobStr);
-        if (!isNaN(birth.getTime()) && birth.getFullYear() <= 1999) return false;
+        if (!isNaN(birth.getTime()) && birth.getFullYear() <= 1950) return false;
         return true;
       };
 

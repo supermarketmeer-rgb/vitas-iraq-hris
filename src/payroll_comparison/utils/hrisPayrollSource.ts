@@ -344,7 +344,7 @@ async function computeLiveHrisPayrollRows(
     const validChildren = (Array.isArray(rawChildren) ? rawChildren : []).filter((c) => {
       if (!c || !c.dob) return false;
       const dt = new Date(String(c.dob));
-      return !isNaN(dt.getTime()) && dt.getFullYear() > 1999;
+      return !isNaN(dt.getTime()) && dt.getFullYear() > 1950;
     });
     const under18 = blockFamily
       ? []
