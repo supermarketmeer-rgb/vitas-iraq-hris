@@ -71,8 +71,13 @@ export const BRANCH_NAMES_MAP: Record<string, { ar: string; en: string }> = {
   'كربلا': { ar: 'كربلاء', en: 'Karbala' },
   'Karbala': { ar: 'كربلاء', en: 'Karbala' },
   'Kerbala': { ar: 'كربلاء', en: 'Karbala' },
-  'كربلاء_الهندية': { ar: 'كربلاء - الهندية', en: 'Karbala - Hindia' },
-  'Hindia': { ar: 'كربلاء - الهندية', en: 'Karbala - Hindia' },
+  'كربلاء_الهندية': { ar: 'الهندية', en: 'Hindia' },
+  'كربلاء - الهندية': { ar: 'الهندية', en: 'Hindia' },
+  'كربلاء-الهندية': { ar: 'الهندية', en: 'Hindia' },
+  'Karbala-Hindia': { ar: 'الهندية', en: 'Hindia' },
+  'Karbala - Hindia': { ar: 'الهندية', en: 'Hindia' },
+  'Hindia': { ar: 'الهندية', en: 'Hindia' },
+  'الهندية': { ar: 'الهندية', en: 'Hindia' },
 
   // Babylon / Babil
   'بابل_الحلة': { ar: 'بابل - الحلة', en: 'Babylon - Hilla' },
