@@ -520,7 +520,8 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                     setShowHolidayDetails(true);
                   }}
                   title={language === 'ar' ? 'انقر لعرض أو تعديل أو حذف العطلة' : 'Click to view, edit, or delete holiday'}
-                  className={`text-xs text-red-600 mb-1 truncate cursor-pointer px-1 py-0.5 rounded hover:bg-red-100/80 dark:hover:bg-red-900/30 transition-colors`}
+                  style={{ color: isDark ? '#f87171' : '#dc2626' }}
+                  className="text-xs font-medium mb-1 truncate cursor-pointer px-1 py-0.5 rounded hover:underline transition-colors"
                 >
                   {language === 'ar' ? holiday.name_ar : holiday.name_en}
                   {holiday.is_emergency && (
@@ -536,6 +537,7 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                   <div
                     key={event.id}
                     className={`text-xs px-1 py-0.5 rounded truncate border ${getEventTypeColor(event.event_type)}`}
+                    style={!isDark && event.event_type === 'holiday' ? { color: '#b91c1c' } : undefined}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedEvent(event);

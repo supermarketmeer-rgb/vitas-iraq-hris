@@ -2168,8 +2168,8 @@ html.light button [class*="bg-red"],
 html.light .bg-rose-600,
 html.light .bg-rose-500,
 html.light .bg-red-600,
-html.light [class*="bg-rose"],
-html.light [class*="bg-red"] {
+html.light [class*="bg-rose"]:not([class*="-50"]):not([class*="-100"]):not([class*="hover:bg-"]),
+html.light [class*="bg-red"]:not([class*="-50"]):not([class*="-100"]):not([class*="hover:bg-"]) {
   color: #ffffff !important;
 }
 
