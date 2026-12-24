@@ -135,6 +135,31 @@ const InnerTaxView: React.FC = () => {
         </div>
       </div>
 
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              style={isActive ? { color: '#ffffff' } : undefined}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-teal-600 !text-white shadow-md shadow-teal-600/20'
+                  : isDark
+                    ? 'bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <span className="material-symbols-outlined text-sm">{tab.icon}</span>
+              <span>{isEn ? tab.labelEn : tab.labelAr}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main Active Tab Content View */}
       <div className="min-h-[500px]">
         {loading ? (
