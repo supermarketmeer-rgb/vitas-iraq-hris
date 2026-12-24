@@ -1554,6 +1554,7 @@ const syncSettingsFromEmployees = async () => {
 
 const ensureCandidateColumns = async () => {
   try {
+    await query("ALTER TABLE company_profile MODIFY COLUMN logo_url LONGTEXT NULL").catch(() => { });
     await query("ALTER TABLE candidates MODIFY COLUMN stage VARCHAR(255) DEFAULT 'استلام الطلبات'").catch(() => { });
     await query("ALTER TABLE candidates MODIFY COLUMN resume_url LONGTEXT").catch(() => { });
     await query("ALTER TABLE candidates MODIFY COLUMN photo_url LONGTEXT").catch(() => { });
@@ -5160,10 +5161,9 @@ app.get('/api/company-profile', async (req, res) => {
 });
 
 app.post('/api/company-profile', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const id = body.id || 'COMP-001';
-    await query(`
+  const body = req.body || {};
+  const id = body.id || 'COMP-001';
+  const sql = `
       INSERT INTO company_profile (id, company_name, company_name_en, logo_url, address, city, country, phone, email, website, tax_id, registration_number, established_date, description)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
@@ -5180,22 +5180,34 @@ app.post('/api/company-profile', async (req, res) => {
         registration_number = VALUES(registration_number),
         established_date = VALUES(established_date),
         description = VALUES(description)
-    `, [
-      id,
-      body.company_name || 'فيتاس العراق',
-      body.company_name_en || 'VITAS Iraq',
-      body.logo_url || null,
-      body.address || null,
-      body.city || null,
-      body.country || 'Iraq',
-      body.phone || null,
-      body.email || null,
-      body.website || null,
-      body.tax_id || null,
-      body.registration_number || null,
-      body.established_date || null,
-      body.description || null
-    ]);
+    `;
+  const params = [
+    id,
+    body.company_name || 'فيتاس العراق',
+    body.company_name_en || 'VITAS Iraq',
+    body.logo_url || null,
+    body.address || null,
+    body.city || null,
+    body.country || 'Iraq',
+    body.phone || null,
+    body.email || null,
+    body.website || null,
+    body.tax_id || null,
+    body.registration_number || null,
+    body.established_date || null,
+    body.description || null
+  ];
+  try {
+    try {
+      await query(sql, params);
+    } catch (innerErr) {
+      if (String(innerErr?.message || '').includes('logo_url')) {
+        await query('ALTER TABLE company_profile MODIFY COLUMN logo_url LONGTEXT NULL');
+        await query(sql, params);
+      } else {
+        throw innerErr;
+      }
+    }
     const rows = await query('SELECT * FROM company_profile WHERE id = ?', [id]);
     res.json(rows[0]);
   } catch (err) {
@@ -5204,10 +5216,9 @@ app.post('/api/company-profile', async (req, res) => {
 });
 
 app.put('/api/company-profile/:id', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const body = req.body || {};
-    await query(`
+  const { id } = req.params;
+  const body = req.body || {};
+  const sql = `
       UPDATE company_profile SET
         company_name = COALESCE(?, company_name),
         company_name_en = COALESCE(?, company_name_en),
@@ -5223,22 +5234,34 @@ app.put('/api/company-profile/:id', async (req, res) => {
         established_date = COALESCE(?, established_date),
         description = COALESCE(?, description)
       WHERE id = ?
-    `, [
-      body.company_name || null,
-      body.company_name_en || null,
-      body.logo_url || null,
-      body.address || null,
-      body.city || null,
-      body.country || null,
-      body.phone || null,
-      body.email || null,
-      body.website || null,
-      body.tax_id || null,
-      body.registration_number || null,
-      body.established_date || null,
-      body.description || null,
-      id
-    ]);
+    `;
+  const params = [
+    body.company_name || null,
+    body.company_name_en || null,
+    body.logo_url || null,
+    body.address || null,
+    body.city || null,
+    body.country || null,
+    body.phone || null,
+    body.email || null,
+    body.website || null,
+    body.tax_id || null,
+    body.registration_number || null,
+    body.established_date || null,
+    body.description || null,
+    id
+  ];
+  try {
+    try {
+      await query(sql, params);
+    } catch (innerErr) {
+      if (String(innerErr?.message || '').includes('logo_url')) {
+        await query('ALTER TABLE company_profile MODIFY COLUMN logo_url LONGTEXT NULL');
+        await query(sql, params);
+      } else {
+        throw innerErr;
+      }
+    }
     const rows = await query('SELECT * FROM company_profile WHERE id = ?', [id]);
     res.json(rows[0] || body);
   } catch (err) {
