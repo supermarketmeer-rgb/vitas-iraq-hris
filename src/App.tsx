@@ -44,6 +44,27 @@ import { IncentivesModuleView } from './incentives_module/IncentivesModuleView';
 import { IncentivesCalculatorView } from './incentives_calculator/IncentivesCalculatorView';
 import { LebanonRegionalView } from './regional_module/LebanonRegionalView';
 import { PayrollComparisonModuleView } from './payroll_comparison/PayrollComparisonModuleView';
+import { PoliciesSection } from './components/PoliciesSection';
+
+const ContractPolicyIssuanceView: React.FC = () => {
+  const { appSettings, updateAppSetting, refreshAllData, language, t, employees } = useApp();
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6">
+      <PoliciesSection
+        appSettings={appSettings}
+        onSettingChange={(key, value) => {
+          if (updateAppSetting) updateAppSetting(key, value);
+        }}
+        onSaveAll={async () => {
+          if (refreshAllData) await refreshAllData();
+        }}
+        language={language}
+        t={t}
+        employees={employees}
+      />
+    </div>
+  );
+};
 import { DynamicReportBuilder } from './components/DynamicReportBuilder';
 import { MonthlyReportsView } from './monthly_reports/MonthlyReportsView';
 import { CandidatePortal } from './components/recruitment/CandidatePortal';
@@ -204,6 +225,8 @@ function AppContent() {
       case 'emp-news':
       case 'emp-management-tables':
         return <Category3EmployeeView />;
+      case 'emp-contract-policy':
+        return <ContractPolicyIssuanceView />;
 
       case 'emp-regional-lebanon':
         return <LebanonRegionalView />;

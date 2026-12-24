@@ -164,6 +164,13 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
         titleEn: 'Company News',
         icon: 'newspaper',
         description: 'الإعلانات الداخلية والأخبار الرسمية لمؤسسة فيتاس العراق'
+      },
+      {
+        id: 'emp-contract-policy',
+        title: 'سياسة العقود وإصدارها',
+        titleEn: 'Contract Policy & Issuance',
+        icon: 'gavel',
+        description: 'إدارة سياسة عقود العمل، تعديل التواريخ دفعة واحدة، وتوجيه وإرسال العقود للتوقيع حسب المكاتب'
       }
     ]
   },
