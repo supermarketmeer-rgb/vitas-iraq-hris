@@ -13,6 +13,7 @@ export interface PoliciesSectionProps {
   t?: (ar: string, en: string) => string;
   isSaving?: boolean;
   employees?: Employee[];
+  contractModeOnly?: boolean;
 }
 
 export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
@@ -23,12 +24,15 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
   t: propT,
   isSaving: propIsSaving,
   employees,
+  contractModeOnly = false,
 }) => {
   const isAr = language === 'ar';
   const t = propT || ((ar: string, en: string) => (isAr ? ar : en));
 
   // Active section tab for logical organization
-  const [activeTab, setActiveTab] = useState<'all' | 'fx' | 'allowances' | 'leaves' | 'deductions' | 'schedule'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'fx' | 'allowances' | 'leaves' | 'deductions' | 'schedule'>(
+    contractModeOnly ? 'schedule' : 'all'
+  );
 
   // Internal state for self-contained usage
   const [internalSettings, setInternalSettings] = useState<Record<string, string>>(() => {
@@ -463,68 +467,72 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
       {/* =========================================================================
           HEADER BAR & SAVE BUTTON (WHITE THEME)
           ========================================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b-2 border-gray-200 bg-white">
-        <div>
-          <h2 className="text-lg sm:text-xl  text-black flex items-center gap-2.5 font-bold">
-            <span className="material-symbols-outlined text-black text-2xl">admin_panel_settings</span>
-            <span>{t('لوحة السياسات التنظيمية واللوائح المعتمدة', 'Enterprise HR Policies & Governance Regulations')}</span>
-          </h2>
-          <p className="text-xs text-black mt-1 font-normal">
-            {t(
-              'إدارة وتخصيص سعر تصريف العملة، البدلات، لائحة الإجازات، الضمان والضرائب وساعات الدوام',
-              'Manage exchange rates, allowances, leave entitlements, social security, and work hours'
-            )}
-          </p>
-        </div>
+      {!contractModeOnly && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b-2 border-gray-200 bg-white">
+          <div>
+            <h2 className="text-lg sm:text-xl  text-black flex items-center gap-2.5 font-bold">
+              <span className="material-symbols-outlined text-black text-2xl">admin_panel_settings</span>
+              <span>{t('لوحة السياسات التنظيمية واللوائح المعتمدة', 'Enterprise HR Policies & Governance Regulations')}</span>
+            </h2>
+            <p className="text-xs text-black mt-1 font-normal">
+              {t(
+                'إدارة وتخصيص سعر تصريف العملة، البدلات، لائحة الإجازات، الضمان والضرائب وساعات الدوام',
+                'Manage exchange rates, allowances, leave entitlements, social security, and work hours'
+              )}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleSaveAll}
-            disabled={isSaving}
-            className="px-6 py-2.5 rounded-xl bg-black hover:bg-gray-800 disabled:opacity-50 text-white font-normal text-xs shadow transition-all flex items-center gap-2 cursor-pointer border border-black active:scale-95"
-          >
-            {isSaving ? (
-              <>
-                <span className="material-symbols-outlined text-sm animate-spin text-white">sync</span>
-                <span>{t('جاري الحفظ...', 'Saving...')}</span>
-              </>
-            ) : (
-              <>
-                <span className="material-symbols-outlined text-sm text-white">save</span>
-                <span>{t('حفظ جميع التغييرات في السياسات', 'Save All Policies')}</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSaveAll}
+              disabled={isSaving}
+              className="px-6 py-2.5 rounded-xl bg-black hover:bg-gray-800 disabled:opacity-50 text-white font-normal text-xs shadow transition-all flex items-center gap-2 cursor-pointer border border-black active:scale-95"
+            >
+              {isSaving ? (
+                <>
+                  <span className="material-symbols-outlined text-sm animate-spin text-white">sync</span>
+                  <span>{t('جاري الحفظ...', 'Saving...')}</span>
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined text-sm text-white">save</span>
+                  <span>{t('حفظ جميع التغييرات في السياسات', 'Save All Policies')}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* =========================================================================
           LOGICAL SECTION NAVIGATION TABS (WHITE THEME)
           ========================================================================= */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none bg-white">
-        {[
-          { id: 'all', icon: 'dashboard', labelAr: 'عرض جميع الأقسام', labelEn: 'All Policies' },
-          { id: 'fx', icon: 'currency_exchange', labelAr: 'سعر التصريف والعملات والسنة المالية', labelEn: 'Exchange Rates & Fiscal Year' },
-          { id: 'allowances', icon: 'family_restroom', labelAr: 'البدلات والمخصصات الرسمية', labelEn: 'Allowances' },
-          { id: 'leaves', icon: 'event_available', labelAr: 'سياسات ولائحة الإجازات', labelEn: 'Leave Regulations' },
-          { id: 'deductions', icon: 'payments', labelAr: 'الضمان الاجتماعي والضرائب', labelEn: 'Social Security & Tax' },
-          { id: 'schedule', icon: 'schedule', labelAr: 'الدوام والعطلات الأسبوعية', labelEn: 'Work Schedule' },
-        ].map((tab) => (
-          <button
-            type="button"
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-4 py-2 rounded-xl text-xs font-normal transition-all flex items-center gap-2 shrink-0 cursor-pointer border-2 ${activeTab === tab.id
-                ? 'bg-black text-white border-black shadow'
-                : 'bg-white text-black border-gray-300 hover:bg-gray-100 hover:border-black'
-              }`}
-          >
-            <span className="material-symbols-outlined text-sm">{tab.icon}</span>
-            <span>{isAr ? tab.labelAr : tab.labelEn}</span>
-          </button>
-        ))}
-      </div>
+      {!contractModeOnly && (
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none bg-white">
+          {[
+            { id: 'all', icon: 'dashboard', labelAr: 'عرض جميع الأقسام', labelEn: 'All Policies' },
+            { id: 'fx', icon: 'currency_exchange', labelAr: 'سعر التصريف والعملات والسنة المالية', labelEn: 'Exchange Rates & Fiscal Year' },
+            { id: 'allowances', icon: 'family_restroom', labelAr: 'البدلات والمخصصات الرسمية', labelEn: 'Allowances' },
+            { id: 'leaves', icon: 'event_available', labelAr: 'سياسات ولائحة الإجازات', labelEn: 'Leave Regulations' },
+            { id: 'deductions', icon: 'payments', labelAr: 'الضمان الاجتماعي والضرائب', labelEn: 'Social Security & Tax' },
+            { id: 'schedule', icon: 'schedule', labelAr: 'الدوام والعطلات الأسبوعية', labelEn: 'Work Schedule' },
+          ].map((tab) => (
+            <button
+              type="button"
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-4 py-2 rounded-xl text-xs font-normal transition-all flex items-center gap-2 shrink-0 cursor-pointer border-2 ${activeTab === tab.id
+                  ? 'bg-black text-white border-black shadow'
+                  : 'bg-white text-black border-gray-300 hover:bg-gray-100 hover:border-black'
+                }`}
+            >
+              <span className="material-symbols-outlined text-sm">{tab.icon}</span>
+              <span>{isAr ? tab.labelAr : tab.labelEn}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* =========================================================================
           SECTION 1: USD / IQD EXCHANGE RATE & FISCAL YEAR SETTINGS (WHITE THEME)

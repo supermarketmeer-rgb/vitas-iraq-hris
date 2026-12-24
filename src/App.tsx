@@ -61,6 +61,7 @@ const ContractPolicyIssuanceView: React.FC = () => {
         language={language}
         t={t}
         employees={employees}
+        contractModeOnly={true}
       />
     </div>
   );
