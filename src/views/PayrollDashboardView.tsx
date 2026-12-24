@@ -248,8 +248,7 @@ export const PayrollDashboardView: React.FC = () => {
     }
 
     const topBranches = Array.from(branchTotals.values())
-      .sort((a, b) => b.net - a.net)
-      .slice(0, 8);
+      .sort((a, b) => b.net - a.net);
 
     return {
       staffCount: iraqActive.length,
@@ -587,7 +586,7 @@ export const PayrollDashboardView: React.FC = () => {
             </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 max-h-[320px] overflow-y-auto pr-2 profile-scrollbar">
             {metrics.topBranches.map((br) => {
               const pct = metrics.totalNet > 0 ? Math.round((br.net / metrics.totalNet) * 1000) / 10 : 0;
               return (
