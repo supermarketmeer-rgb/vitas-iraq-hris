@@ -806,7 +806,7 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4`}
+            className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4 backdrop-blur-sm`}
             onClick={() => setShowEventModal(false)}
           >
             <motion.div
@@ -1162,7 +1162,7 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4`}
+            className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4 backdrop-blur-sm`}
             onClick={() => setShowEventDetails(false)}
           >
             <motion.div
@@ -1278,7 +1278,7 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4`}
+              className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4 backdrop-blur-sm`}
               onClick={() => setShowHolidayDetails(false)}
             >
               <motion.div

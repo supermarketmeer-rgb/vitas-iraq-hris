@@ -642,10 +642,10 @@ html.light pre,
 html:not(.dark) pre,
 html.light pre code,
 html:not(.dark) pre code,
-html.light [class*="bg-black/60"]:not(aside *):not(header *),
-html:not(.dark) [class*="bg-black/60"]:not(aside *):not(header *),
-html.light [class*="bg-black/50"]:not(aside *):not(header *),
-html:not(.dark) [class*="bg-black/50"]:not(aside *):not(header *) {
+html.light [class*="bg-black/60"]:not(aside *):not(header *):not(.fixed),
+html:not(.dark) [class*="bg-black/60"]:not(aside *):not(header *):not(.fixed),
+html.light [class*="bg-black/50"]:not(aside *):not(header *):not(.fixed),
+html:not(.dark) [class*="bg-black/50"]:not(aside *):not(header *):not(.fixed) {
   background-color: #ffffff !important;
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
