@@ -761,7 +761,7 @@ export function calculateIncomeTax(
   if (region === 'KURDISTAN') {
     const grossMonthly = employee.basic_salary + fixedAllowancesSum;
     const kurdExemption = 1000000;
-    const empSS = employeeInsurance > 0 ? employeeInsurance : Math.round((employee.basic_salary + fixedAllowancesSum) * 0.05);
+    const empSS = employee.is_retired ? 0 : (employeeInsurance > 0 ? employeeInsurance : Math.round((employee.basic_salary + fixedAllowancesSum) * 0.05));
     const totalDeductions = kurdExemption + empSS + fixedAllowancesSum;
     const taxableBaseMonthly = Math.max(0, grossMonthly - totalDeductions);
     const monthlyTax = Math.round(taxableBaseMonthly * 0.05);
@@ -834,7 +834,7 @@ export function calculateIncomeTax(
   // -------------------------------------------------------------
   const basicSalary = employee.basic_salary;
   const grossMonthly = basicSalary + fixedAllowancesSum;
-  const empSS = employeeInsurance > 0 ? employeeInsurance : Math.round(basicSalary * 0.05);
+  const empSS = employee.is_retired ? 0 : (employeeInsurance > 0 ? employeeInsurance : Math.round(basicSalary * 0.05));
 
   // 30% exempt allowance on basic salary (Leaves 70% of basic)
   const baseAfter30PercentExemption = (basicSalary * 0.7) - empSS;
