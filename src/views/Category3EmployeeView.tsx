@@ -1776,6 +1776,56 @@ export const Category3EmployeeView: React.FC = () => {
     setShowCompanyProfileModal(true);
   };
 
+  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert(language === 'ar' ? 'يرجى اختيار ملف صورة صالح (PNG, JPG, SVG...)' : 'Please select a valid image file (PNG, JPG, SVG...)');
+      e.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+
+      // Keep SVGs or small images (<200KB) as-is; resize larger raster images to max 512px
+      if (file.type === 'image/svg+xml' || file.size <= 200 * 1024) {
+        setCompanyProfileFormData(prev => ({ ...prev, logo_url: result }));
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 512;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/png');
+          setCompanyProfileFormData(prev => ({ ...prev, logo_url: compressed }));
+        } else {
+          setCompanyProfileFormData(prev => ({ ...prev, logo_url: result }));
+        }
+      };
+      img.onerror = () => {
+        setCompanyProfileFormData(prev => ({ ...prev, logo_url: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleCompanyProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canWrite()) {
@@ -6871,15 +6921,54 @@ export const Category3EmployeeView: React.FC = () => {
 
               <div>
                 <label className="block text-black font-medium mb-1.5 text-xs">
-                  {t('رابط الشعار (اختياري)', 'Logo URL (Optional)')}
+                  {t('شعار الشركة (رفع من الحاسوب أو رابط)', 'Company Logo (Upload from Computer or URL)')}
                 </label>
-                <input
-                  type="text"
-                  value={companyProfileFormData.logo_url}
-                  onChange={(e) => setCompanyProfileFormData({ ...companyProfileFormData, logo_url: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0a0c10] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/20 transition-all text-sm"
-                  placeholder={t('/assets/VitasLogo.jpeg أو https://example.com/logo.png', '/assets/VitasLogo.jpeg or https://example.com/logo.png')}
-                />
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer shadow-sm transition-all shrink-0">
+                      <span className="material-symbols-outlined text-base">upload</span>
+                      <span>{t('اختيار شعار من الحاسوب', 'Upload from Computer')}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={companyProfileFormData.logo_url?.startsWith('data:image/') ? '' : companyProfileFormData.logo_url}
+                      onChange={(e) => setCompanyProfileFormData({ ...companyProfileFormData, logo_url: e.target.value })}
+                      className="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-[#0a0c10] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/20 transition-all text-sm"
+                      placeholder={
+                        companyProfileFormData.logo_url?.startsWith('data:image/')
+                          ? t('تم اختيار صورة من الحاسوب (أو ألصق رابطاً بديلاً)', 'Image uploaded from computer (or paste URL)')
+                          : t('/assets/VitasLogo.jpeg أو https://example.com/logo.png', '/assets/VitasLogo.jpeg or https://example.com/logo.png')
+                      }
+                    />
+                  </div>
+                  {companyProfileFormData.logo_url && (
+                    <div className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-white/5">
+                      <img
+                        src={companyProfileFormData.logo_url}
+                        alt="Logo Preview"
+                        className="h-14 w-14 object-contain rounded-lg bg-white p-1 border border-slate-200"
+                      />
+                      <span className="text-xs text-slate-600 dark:text-slate-300 flex-1 truncate">
+                        {companyProfileFormData.logo_url.startsWith('data:image/')
+                          ? t('معاينة الشعار المرفوع من الحاسوب', 'Uploaded logo preview')
+                          : companyProfileFormData.logo_url}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCompanyProfileFormData({ ...companyProfileFormData, logo_url: '' })}
+                        className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer transition-all"
+                      >
+                        {t('إزالة', 'Remove')}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
