@@ -87,8 +87,11 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [holidays, setHolidays] = useState<CompanyHoliday[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<CompanyEvent | null>(null);
+  const [selectedHoliday, setSelectedHoliday] = useState<CompanyHoliday | null>(null);
+  const [editingHoliday, setEditingHoliday] = useState<CompanyHoliday | null>(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [showEventDetails, setShowEventDetails] = useState(false);
+  const [showHolidayDetails, setShowHolidayDetails] = useState(false);
   const [showHolidayModal, setShowHolidayModal] = useState(false);
   const [showBranchSelectionModal, setShowBranchSelectionModal] = useState(false);
   const [selectedHolidayType, setSelectedHolidayType] = useState<'official' | 'emergency'>('official');
@@ -495,6 +498,9 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                 if (dayEvents.length > 0) {
                   setSelectedEvent(dayEvents[0]);
                   setShowEventDetails(true);
+                } else if (holiday) {
+                  setSelectedHoliday(holiday);
+                  setShowHolidayDetails(true);
                 } else {
                   setEditingEvent(null);
                   setSelectedDateForModal(formatDateToYYYYMMDD(date));
@@ -507,7 +513,15 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
               </div>
 
               {holiday && (
-                <div className={`text-xs text-red-600 mb-1 truncate`}>
+                <div
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedHoliday(holiday);
+                    setShowHolidayDetails(true);
+                  }}
+                  title={language === 'ar' ? 'انقر لعرض أو تعديل أو حذف العطلة' : 'Click to view, edit, or delete holiday'}
+                  className={`text-xs text-red-600 mb-1 truncate cursor-pointer px-1 py-0.5 rounded hover:bg-red-100/80 dark:hover:bg-red-900/30 transition-colors`}
+                >
                   {language === 'ar' ? holiday.name_ar : holiday.name_en}
                   {holiday.is_emergency && (
                     <span className="ml-1 px-1 py-0.5 bg-red-100 dark:bg-red-900/30 rounded text-xs">
@@ -757,6 +771,19 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
           </button>
           <button
             onClick={() => {
+              setEditingHoliday(null);
+              setSelectedHolidayType('official');
+              setSelectedBranches([]);
+              setHolidayFormData({
+                name_ar: '',
+                name_en: '',
+                description_ar: '',
+                description_en: '',
+                holiday_date: '',
+                is_recurring: true,
+                holiday_type: 'national',
+                is_paid: true
+              });
               setShowHolidayModal(true);
             }}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold transition-all"
@@ -1244,6 +1271,134 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
           </motion.div>
         )}
 
+        {/* Holiday Details Modal */}
+        <AnimatePresence>
+          {showHolidayDetails && selectedHoliday && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className={`fixed inset-0 ${colors.modalOverlay} flex items-center justify-center z-50 p-4`}
+              onClick={() => setShowHolidayDetails(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                className={`${colors.modalBg} ${colors.modalBorder} rounded-2xl p-6 w-full max-w-lg`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${
+                      selectedHoliday.is_emergency
+                        ? 'bg-red-500/20 text-red-500 border-red-500/30'
+                        : 'bg-teal-500/20 text-teal-600 dark:text-teal-300 border-teal-500/30'
+                    }`}>
+                      {selectedHoliday.is_emergency
+                        ? (language === 'ar' ? 'عطلة طارئة' : 'Emergency Holiday')
+                        : (language === 'ar' ? 'عطلة رسمية' : 'Official Holiday')}
+                    </span>
+                    <span className="px-3 py-1 rounded-full text-sm font-semibold bg-slate-500/15 text-slate-600 dark:text-slate-300">
+                      {selectedHoliday.holiday_type}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setShowHolidayDetails(false)}
+                    className={`p-2 rounded-lg ${colors.buttonBg} ${colors.buttonHover} transition-all`}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <h3 className={`text-2xl font-bold ${colors.text} mb-1`}>
+                  {language === 'ar' ? selectedHoliday.name_ar : selectedHoliday.name_en}
+                </h3>
+                {(selectedHoliday.name_ar && selectedHoliday.name_en) && (
+                  <p className={`text-sm ${colors.textSecondary} mb-4`}>
+                    {language === 'ar' ? selectedHoliday.name_en : selectedHoliday.name_ar}
+                  </p>
+                )}
+
+                <div className="space-y-3 mb-6">
+                  <div className={`flex items-center gap-3 ${colors.textSecondary}`}>
+                    <Calendar size={20} className="text-red-500" />
+                    <span>
+                      {selectedHoliday.holiday_date
+                        ? new Date(selectedHoliday.holiday_date).toLocaleDateString(language === 'ar' ? 'ar-IQ' : 'en-US', {
+                            weekday: 'long',
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          })
+                        : '-'}
+                    </span>
+                  </div>
+                  <div className={`flex items-center gap-3 ${colors.textSecondary}`}>
+                    <CalendarCheck size={20} className="text-teal-600" />
+                    <span>
+                      {selectedHoliday.is_paid
+                        ? (language === 'ar' ? 'عطلة مدفوعة' : 'Paid holiday')
+                        : (language === 'ar' ? 'عطلة غير مدفوعة' : 'Unpaid holiday')}
+                      {selectedHoliday.is_recurring
+                        ? (language === 'ar' ? ' • متكررة سنوياً' : ' • Recurring annually')
+                        : ''}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => {
+                      const h = selectedHoliday;
+                      setShowHolidayDetails(false);
+                      setEditingHoliday(h);
+                      setSelectedHolidayType(h.is_emergency ? 'emergency' : 'official');
+                      setSelectedBranches([]);
+                      setHolidayFormData({
+                        name_ar: h.name_ar || '',
+                        name_en: h.name_en || '',
+                        description_ar: h.description_ar || '',
+                        description_en: h.description_en || '',
+                        holiday_date: (h.holiday_date || '').split('T')[0],
+                        is_recurring: h.is_recurring ?? true,
+                        holiday_type: h.holiday_type || 'national',
+                        is_paid: h.is_paid ?? true
+                      });
+                      setShowHolidayModal(true);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 text-white hover:bg-teal-500 transition-all cursor-pointer"
+                  >
+                    <Edit size={18} />
+                    {language === 'ar' ? 'تعديل' : 'Edit'}
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!selectedHoliday?.id) return;
+                      try {
+                        await api.deleteCalendarHoliday(selectedHoliday.id);
+                        const year = currentDate.getFullYear();
+                        const holidaysData = await api.getCalendarHolidays({ year: year.toString() });
+                        setHolidays(Array.isArray(holidaysData) ? holidaysData : []);
+                        setShowHolidayDetails(false);
+                        setSelectedHoliday(null);
+                      } catch (error: any) {
+                        console.error('Error deleting holiday:', error);
+                        const msg = error?.message ? `: ${error.message}` : '';
+                        alert((language === 'ar' ? 'خطأ في حذف العطلة' : 'Error deleting holiday') + msg);
+                      }
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-500 transition-all cursor-pointer"
+                  >
+                    <Trash2 size={18} />
+                    {language === 'ar' ? 'حذف' : 'Delete'}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Holiday Modal */}
         <AnimatePresence>
           {showHolidayModal && (
@@ -1264,10 +1419,15 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                 {/* Fixed Header */}
                 <div className={`p-5 px-6 flex items-center justify-between border-b ${colors.divider} shrink-0`}>
                   <h3 className={`text-xl font-bold ${colors.text}`}>
-                    {language === 'ar' ? 'تعيين عطل' : 'Set Holidays'}
+                    {editingHoliday
+                      ? (language === 'ar' ? 'تعديل العطلة' : 'Edit Holiday')
+                      : (language === 'ar' ? 'تعيين عطل' : 'Set Holidays')}
                   </h3>
                   <button
-                    onClick={() => setShowHolidayModal(false)}
+                    onClick={() => {
+                      setShowHolidayModal(false);
+                      setEditingHoliday(null);
+                    }}
                     className={`p-2 rounded-lg ${colors.buttonBg} ${colors.buttonHover} transition-all`}
                   >
                     <X size={20} />
@@ -1435,8 +1595,35 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
 
                 {/* Fixed Footer */}
                 <div className={`p-4 px-6 border-t ${colors.divider} flex justify-end gap-3 shrink-0 bg-gray-50/50 dark:bg-white/[0.02]`}>
+                  {editingHoliday && editingHoliday.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await api.deleteCalendarHoliday(editingHoliday.id);
+                          const year = currentDate.getFullYear();
+                          const holidaysData = await api.getCalendarHolidays({ year: year.toString() });
+                          setHolidays(Array.isArray(holidaysData) ? holidaysData : []);
+                          setShowHolidayModal(false);
+                          setShowBranchSelectionModal(false);
+                          setEditingHoliday(null);
+                        } catch (error: any) {
+                          console.error('Error deleting holiday:', error);
+                          const msg = error?.message ? `: ${error.message}` : '';
+                          alert((language === 'ar' ? 'خطأ في حذف العطلة' : 'Error deleting holiday') + msg);
+                        }
+                      }}
+                      className="mr-auto px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold transition-all cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Trash2 size={16} />
+                      <span>{language === 'ar' ? 'حذف' : 'Delete'}</span>
+                    </button>
+                  )}
                   <button
-                    onClick={() => setShowHolidayModal(false)}
+                    onClick={() => {
+                      setShowHolidayModal(false);
+                      setEditingHoliday(null);
+                    }}
                     className={`px-4 py-2 rounded-xl ${colors.buttonBg} ${colors.buttonHover} ${colors.buttonText} transition-all font-medium`}
                   >
                     {language === 'ar' ? 'إلغاء' : 'Cancel'}
@@ -1448,14 +1635,19 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                           ...holidayFormData,
                           is_emergency: selectedHolidayType === 'emergency',
                           scope: selectedHolidayType === 'emergency' && selectedBranches.length > 0 ? 'specific_branches' : 'all_branches',
-                          created_by: 'ADMIN001'
+                          ...(editingHoliday ? { updated_by: 'ADMIN001' } : { created_by: 'ADMIN001' })
                         };
 
-                        const result: any = await api.addCalendarHoliday(holidayData);
-
-                        // If emergency holiday with specific branches, add branch associations
-                        if (selectedHolidayType === 'emergency' && selectedBranches.length > 0 && result?.id) {
-                          await api.addHolidayBranches(result.id, selectedBranches);
+                        if (editingHoliday && editingHoliday.id) {
+                          await api.updateCalendarHoliday(editingHoliday.id, holidayData);
+                          if (selectedHolidayType === 'emergency' && selectedBranches.length > 0) {
+                            await api.addHolidayBranches(editingHoliday.id, selectedBranches);
+                          }
+                        } else {
+                          const result: any = await api.addCalendarHoliday(holidayData);
+                          if (selectedHolidayType === 'emergency' && selectedBranches.length > 0 && result?.id) {
+                            await api.addHolidayBranches(result.id, selectedBranches);
+                          }
                         }
 
                         // Reload holidays
@@ -1465,6 +1657,7 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
 
                         setShowHolidayModal(false);
                         setShowBranchSelectionModal(false);
+                        setEditingHoliday(null);
                         setHolidayFormData({
                           name_ar: '',
                           name_en: '',
@@ -1477,15 +1670,17 @@ export const CompanyCalendar: React.FC<CompanyCalendarProps> = ({ language = 'ar
                         });
                         setSelectedBranches([]);
                       } catch (error: any) {
-                        console.error('Error adding holiday:', error);
+                        console.error('Error saving holiday:', error);
                         const msg = error?.message ? `: ${error.message}` : '';
-                        alert((language === 'ar' ? 'خطأ في إضافة العطلة' : 'Error adding holiday') + msg);
+                        alert((language === 'ar' ? 'خطأ في حفظ العطلة' : 'Error saving holiday') + msg);
                       }
                     }}
                     className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold transition-all shadow-md shadow-teal-500/20"
                     disabled={!holidayFormData.name_ar || !holidayFormData.name_en || !holidayFormData.holiday_date}
                   >
-                    {language === 'ar' ? 'حفظ العطلة' : 'Save Holiday'}
+                    {editingHoliday
+                      ? (language === 'ar' ? 'حفظ التعديلات' : 'Save Changes')
+                      : (language === 'ar' ? 'حفظ العطلة' : 'Save Holiday')}
                   </button>
                 </div>
               </motion.div>
