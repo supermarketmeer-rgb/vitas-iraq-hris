@@ -382,7 +382,10 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 <h3 className="font-bold text-base sm:text-lg">
                   {t('تعديل تواريخ العقود الدائمية دفعة واحدة', 'Batch Update Permanent Contract Dates')}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-400 border border-teal-500/30">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 border border-teal-500/30 ${isDark ? 'text-white' : 'text-black'}`}
+                  style={{ color: isDark ? '#ffffff' : '#000000' }}
+                >
                   {t('العقود الدائمية فقط', 'Permanent Contracts Only')}
                 </span>
               </div>
@@ -427,8 +430,9 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                   startDate === `${currentYear}-01-01` && endDate === `${currentYear}-12-31`
                     ? 'bg-teal-600 border-teal-500 text-white'
-                    : isDark ? 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    : isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : 'border-slate-300 bg-white text-black hover:bg-slate-100'
                 }`}
+                style={{ color: (startDate === `${currentYear}-01-01` && endDate === `${currentYear}-12-31`) ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
               >
                 {t(`سنة ${currentYear}`, `Year ${currentYear}`)}
               </button>
@@ -438,8 +442,9 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                   startDate === `${currentYear + 1}-01-01` && endDate === `${currentYear + 1}-12-31`
                     ? 'bg-teal-600 border-teal-500 text-white'
-                    : isDark ? 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                    : isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : 'border-slate-300 bg-white text-black hover:bg-slate-100'
                 }`}
+                style={{ color: (startDate === `${currentYear + 1}-01-01` && endDate === `${currentYear + 1}-12-31`) ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
               >
                 {t(`سنة ${currentYear + 1}`, `Year ${currentYear + 1}`)}
               </button>
@@ -453,8 +458,9 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                   setEndDate(nextYear.toISOString().split('T')[0]);
                 }}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  isDark ? 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                  isDark ? 'border-white/15 bg-white/5 text-white hover:bg-white/10' : 'border-slate-300 bg-white text-black hover:bg-slate-100'
                 }`}
+                style={{ color: isDark ? '#ffffff' : '#000000' }}
               >
                 {t('سنة كاملة من اليوم', '1 Year From Today')}
               </button>
@@ -506,7 +512,10 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 )}
               </span>
             </div>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 shrink-0">
+            <span
+              className={`px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 shrink-0 ${isDark ? 'text-white' : 'text-black'}`}
+              style={{ color: isDark ? '#ffffff' : '#000000' }}
+            >
               {t('مستثنى نظاماً', 'Auto Protected')}
             </span>
           </div>
@@ -526,11 +535,17 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterTab === 'all_permanent'
                   ? 'bg-teal-600 text-white shadow-sm'
-                  : isDark ? 'text-slate-400 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-200'
+                  : isDark ? 'text-white hover:bg-white/5' : 'text-black hover:bg-slate-200'
               }`}
+              style={{ color: filterTab === 'all_permanent' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
             >
               <span>{t('كافة العقود الدائمية', 'All Permanent')}</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20 text-white">
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  filterTab === 'all_permanent' ? 'bg-black/20 text-white' : (isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black')
+                }`}
+                style={{ color: filterTab === 'all_permanent' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
+              >
                 {permanentEmployees.length}
               </span>
             </button>
@@ -541,11 +556,17 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterTab === 'selected'
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : isDark ? 'text-slate-400 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-200'
+                  : isDark ? 'text-white hover:bg-white/5' : 'text-black hover:bg-slate-200'
               }`}
+              style={{ color: filterTab === 'selected' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
             >
               <span>{t('المحددة للتعديل', 'Selected')}</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20 text-white">
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  filterTab === 'selected' ? 'bg-black/20 text-white' : (isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black')
+                }`}
+                style={{ color: filterTab === 'selected' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
+              >
                 {selectedCount}
               </span>
             </button>
@@ -556,11 +577,17 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterTab === 'excluded'
                   ? 'bg-rose-600 text-white shadow-sm'
-                  : isDark ? 'text-slate-400 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-200'
+                  : isDark ? 'text-white hover:bg-white/5' : 'text-black hover:bg-slate-200'
               }`}
+              style={{ color: filterTab === 'excluded' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
             >
               <span>{t('مستثناة (تعديل منفرد)', 'Excluded (Manual)')}</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20 text-white">
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  filterTab === 'excluded' ? 'bg-black/20 text-white' : (isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black')
+                }`}
+                style={{ color: filterTab === 'excluded' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
+              >
                 {excludedPermanentCount}
               </span>
             </button>
@@ -571,11 +598,17 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 filterTab === 'new_contracts'
                   ? 'bg-amber-600 text-white shadow-sm'
-                  : isDark ? 'text-slate-400 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-200'
+                  : isDark ? 'text-white hover:bg-white/5' : 'text-black hover:bg-slate-200'
               }`}
+              style={{ color: filterTab === 'new_contracts' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
             >
               <span>{t('العقود الجديدة (مستثناة)', 'New Contracts')}</span>
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-black/20 text-white">
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  filterTab === 'new_contracts' ? 'bg-black/20 text-white' : (isDark ? 'bg-white/15 text-white' : 'bg-black/10 text-black')
+                }`}
+                style={{ color: filterTab === 'new_contracts' ? '#ffffff' : (isDark ? '#ffffff' : '#000000') }}
+              >
                 {newContractEmployees.length}
               </span>
             </button>
@@ -588,8 +621,9 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 type="button"
                 onClick={handleSelectAllPermanent}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  isDark ? 'border-teal-500/40 text-teal-400 hover:bg-teal-500/10' : 'border-teal-600 text-teal-700 hover:bg-teal-50'
+                  isDark ? 'border-teal-500/40 text-white hover:bg-white/10' : 'border-teal-600 text-black hover:bg-slate-100'
                 }`}
+                style={{ color: isDark ? '#ffffff' : '#000000' }}
               >
                 {t('تحديد الكل', 'Select All')}
               </button>
@@ -597,8 +631,9 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                 type="button"
                 onClick={handleDeselectAllPermanent}
                 className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                  isDark ? 'border-rose-500/40 text-rose-400 hover:bg-rose-500/10' : 'border-rose-600 text-rose-700 hover:bg-rose-50'
+                  isDark ? 'border-rose-500/40 text-white hover:bg-white/10' : 'border-rose-600 text-black hover:bg-slate-100'
                 }`}
+                style={{ color: isDark ? '#ffffff' : '#000000' }}
               >
                 {t('إلغاء التحديد (استثناء الكل)', 'Deselect All')}
               </button>
@@ -742,11 +777,14 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
 
                         {/* Contract Type */}
                         <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
-                            isNew 
-                              ? 'bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-400'
-                              : 'bg-teal-500/15 border-teal-500/30 text-teal-700 dark:text-teal-300'
-                          }`}>
+                          <span
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                              isNew 
+                                ? 'bg-amber-500/15 border-amber-500/30'
+                                : 'bg-teal-500/15 border-teal-500/30'
+                            } ${isDark ? 'text-white' : 'text-black'}`}
+                            style={{ color: isDark ? '#ffffff' : '#000000' }}
+                          >
                             {contractInfo.label}
                           </span>
                         </td>
@@ -778,16 +816,25 @@ export const BatchContractDatesModal: React.FC<BatchContractDatesModalProps> = (
                         {/* Status Badge */}
                         <td className="p-3 text-center">
                           {isNew ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/30 ${isDark ? 'text-white' : 'text-black'}`}
+                              style={{ color: isDark ? '#ffffff' : '#000000' }}
+                            >
                               {t('عقد جديد (مستثنى)', 'New Contract (Locked)')}
                             </span>
                           ) : isSelected ? (
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center gap-1 ${isDark ? 'text-white' : 'text-black'}`}
+                              style={{ color: isDark ? '#ffffff' : '#000000' }}
+                            >
                               <span className="material-symbols-outlined text-[12px]">check</span>
                               <span>{t('سيتم التعديل', 'Will Update')}</span>
                             </span>
                           ) : (
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center gap-1">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/30 flex items-center justify-center gap-1 ${isDark ? 'text-white' : 'text-black'}`}
+                              style={{ color: isDark ? '#ffffff' : '#000000' }}
+                            >
                               <span className="material-symbols-outlined text-[12px]">close</span>
                               <span>{t('مستثنى (منفرد)', 'Excluded')}</span>
                             </span>

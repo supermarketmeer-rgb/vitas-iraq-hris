@@ -411,10 +411,10 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 <h3 className="text-base sm:text-lg  text-black font-bold">
                   {t('إدارة وتعديل تواريخ العقود الدائمية', 'Permanent Contract Dates Management')}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-gray-100 text-black border border-gray-400">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-gray-100 dark:bg-white/10 text-black dark:text-white border border-gray-400 dark:border-white/25">
                   {t('العقود الدائمية فقط', 'Permanent Contracts')}
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-normal bg-gray-100 text-black border border-gray-400">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-normal bg-gray-100 dark:bg-white/10 text-black dark:text-white border border-gray-400 dark:border-white/25">
                   {t('حماية العقود الجديدة', 'Protects New Contracts')}
                 </span>
               </div>
@@ -2066,7 +2066,7 @@ export const PoliciesSection: React.FC<PoliciesSectionProps> = ({
                 </div>
               </div>
 
-              <span className="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold shrink-0 flex items-center gap-1.5">
+              <span className="px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-white/10 text-black dark:text-white border border-teal-200 dark:border-white/25 text-xs font-bold shrink-0 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
                 <span>{t('الدورة: من يوم 21 إلى يوم 20', 'Cycle: Day 21 to Day 20')}</span>
               </span>
