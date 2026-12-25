@@ -6,7 +6,7 @@ import type {
   RawCellValue,
   UploadedPayrollFile,
 } from '../types/payroll';
-import { calculateCombinedPayrollTaxAndSecurity } from '../../utils/iraqPayrollTaxEngine';
+import { calculateCombinedPayrollTaxAndSecurity, isKurdistanLocation } from '../../utils/iraqPayrollTaxEngine';
 import {
   isCleanerOrSupervisor,
   getCleanerHolidayOvertimeDays,
@@ -195,6 +195,7 @@ async function computeLiveHrisPayrollRows(
     const basic_salary =
       adj.basicSalary !== undefined ? Number(adj.basicSalary) : Number(emp.basicSalary ?? emp.basic_salary ?? 0);
     const isExemptFromSsTax = Number(emp.isSsTaxExempt ?? emp.is_ss_tax_exempt ?? 0) === 1;
+    const isRetired = Number(emp.isRetired ?? emp.is_retired ?? 0) === 1;
 
     const hireStr =
       emp.originalStartDate ||
@@ -370,6 +371,10 @@ async function computeLiveHrisPayrollRows(
     const other_addition_non_taxable = Number(adj.otherAdditionNonTaxable ?? adj.other_addition_non_taxable ?? 0);
     const gross_salary = current_month_basic + allowances_total + other_addition_non_taxable;
 
+    const empBranch = emp.branch || emp.branch_en || emp.branch_ar || emp.office || emp.location_en || '';
+    const empLocation = emp.location || emp.location_en || emp.location_ar || emp.city || '';
+    const isKurdistan = isKurdistanLocation(empLocation, empBranch);
+
     const taxInput: any = {
       id: emp.id,
       full_name_ar: emp.fullNameAr || emp.full_name_ar || emp.fullName || '',
@@ -381,15 +386,20 @@ async function computeLiveHrisPayrollRows(
       children_count: validChildren.length,
       spouse_has_income: spouseWorksHere,
       is_ss_tax_exempt: isExemptFromSsTax,
-      branch: emp.branch || emp.branch_en || emp.location_en || '',
+      is_retired: isRetired,
+      branch: empBranch,
+      location: empLocation,
+      region: isKurdistan ? 'KURDISTAN' : 'IRAQ',
       allowances: {
+        fixed_transport: fixed_transportation,
+        transport: transportation,
         phone: phone_allowance,
         cert: cert_allowance,
-        certificate: cert_allowance,
         overtime,
-        transportation: fixed_transportation + transportation,
+        fixed_bonus: fixed_bonus,
         bonus,
-        incentives: fixed_incentives + incentives,
+        fixed_incentives: fixed_incentives,
+        incentives,
         family: family_allowance,
       },
     };
@@ -398,7 +408,7 @@ async function computeLiveHrisPayrollRows(
     const social_security =
       adj.socialSecurity !== undefined
         ? Number(adj.socialSecurity)
-        : isExemptFromSsTax
+        : isExemptFromSsTax || isRetired
           ? 0
           : Number(combinedCalc.item_5_employee_ss_amount || 0);
     const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
