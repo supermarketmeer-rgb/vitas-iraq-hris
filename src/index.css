@@ -3646,24 +3646,40 @@ html:not(.dark) .incentives-calc-root [class*="bg-amber-50"] button[class*="bg-a
   -webkit-text-fill-color: #ffffff !important;
 }
 
-html.light .incentives-calc-root [class*="bg-emerald-50"],
-html.light .incentives-calc-root [class*="bg-emerald-50"] *,
-html.light .incentives-calc-root [class*="bg-teal-50"],
-html.light .incentives-calc-root [class*="bg-teal-50"] *,
-html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"],
-html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"] *,
-html:not(.dark) .incentives-calc-root [class*="bg-teal-50"],
-html:not(.dark) .incentives-calc-root [class*="bg-teal-50"] * {
+html.light .incentives-calc-root [class*="bg-emerald-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html.light .incentives-calc-root [class*="bg-emerald-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) *,
+html.light .incentives-calc-root [class*="bg-teal-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html.light .incentives-calc-root [class*="bg-teal-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) *,
+html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html:not(.dark) .incentives-calc-root [class*="bg-emerald-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) *,
+html:not(.dark) .incentives-calc-root [class*="bg-teal-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html:not(.dark) .incentives-calc-root [class*="bg-teal-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) * {
   color: #065f46 !important;
   -webkit-text-fill-color: #065f46 !important;
 }
 
-html.light .incentives-calc-root [class*="bg-blue-50"],
-html.light .incentives-calc-root [class*="bg-blue-50"] *,
-html:not(.dark) .incentives-calc-root [class*="bg-blue-50"],
-html:not(.dark) .incentives-calc-root [class*="bg-blue-50"] * {
+html.light .incentives-calc-root [class*="bg-blue-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html.light .incentives-calc-root [class*="bg-blue-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) *,
+html:not(.dark) .incentives-calc-root [class*="bg-blue-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]),
+html:not(.dark) .incentives-calc-root [class*="bg-blue-50"]:not(button):not([class*="hover:bg-"]):not([class*="-500"]):not([class*="-600"]) * {
   color: #1e40af !important;
   -webkit-text-fill-color: #1e40af !important;
+}
+
+html.light .incentives-calc-root button[class*="bg-emerald-6"],
+html.light .incentives-calc-root button[class*="bg-emerald-6"] *,
+html.light .incentives-calc-root button[class*="bg-teal-6"],
+html.light .incentives-calc-root button[class*="bg-teal-6"] *,
+html.light .incentives-calc-root button[class*="bg-blue-6"],
+html.light .incentives-calc-root button[class*="bg-blue-6"] *,
+html:not(.dark) .incentives-calc-root button[class*="bg-emerald-6"],
+html:not(.dark) .incentives-calc-root button[class*="bg-emerald-6"] *,
+html:not(.dark) .incentives-calc-root button[class*="bg-teal-6"],
+html:not(.dark) .incentives-calc-root button[class*="bg-teal-6"] *,
+html:not(.dark) .incentives-calc-root button[class*="bg-blue-6"],
+html:not(.dark) .incentives-calc-root button[class*="bg-blue-6"] * {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
 
 
