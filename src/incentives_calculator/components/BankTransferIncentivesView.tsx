@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import {
   Landmark,
   Plus,
@@ -16,11 +16,14 @@ import {
   Users,
   Calendar,
   Hash,
+  Upload,
+  Wand2,
 } from 'lucide-react';
 import ExcelJS from 'exceljs';
 import { Employee } from '../../types';
 import { AppLang } from '../utils/i18n';
 import { normalizeBadgeKey } from '../utils/badgeRegistry';
+import { matchEmployeeByFuzzyName, parseBankTransferPdfFile } from '../utils/bankTransferPdfParser';
 
 export interface BankTransferRow {
   id: string;
@@ -33,7 +36,18 @@ export interface BankTransferRow {
 }
 
 const STORAGE_KEY = 'hris_bank_transfer_incentives_v1';
-const UNIT_REWARD_IQD = 20000;
+const UNIT_REWARD_STORAGE_KEY = 'hris_bank_transfer_unit_reward_v1';
+const DEFAULT_UNIT_REWARD_IQD = 20000;
+
+function loadUnitReward(): number {
+  try {
+    const raw = localStorage.getItem(UNIT_REWARD_STORAGE_KEY);
+    const n = raw ? Number(raw) : DEFAULT_UNIT_REWARD_IQD;
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_UNIT_REWARD_IQD;
+  } catch {
+    return DEFAULT_UNIT_REWARD_IQD;
+  }
+}
 
 export const DEFAULT_BANK_TRANSFER_ROWS: BankTransferRow[] = [
   { id: 'bt-1', badgeNo: 'V1214', employeeName: 'بلال كاظم شاكر', branch: 'الحلة', visitDates: '18/10/2026', visitsCount: 1, rewardAmount: 20000 },
@@ -99,6 +113,9 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
 }) => {
   const isAr = lang === 'ar';
   const [rows, setRows] = useState<BankTransferRow[]>(loadRows);
+  const [unitRewardIqd, setUnitRewardIqd] = useState<number>(loadUnitReward);
+  const [pdfImporting, setPdfImporting] = useState(false);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [syncFeedback, setSyncFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -112,7 +129,7 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
     branch: '',
     visitDates: '',
     visitsCount: 1,
-    rewardAmount: UNIT_REWARD_IQD,
+    rewardAmount: loadUnitReward(),
   });
 
   useEffect(() => {
@@ -120,6 +137,12 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
       localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
     } catch { /* ignore */ }
   }, [rows]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UNIT_REWARD_STORAGE_KEY, String(unitRewardIqd));
+    } catch { /* ignore */ }
+  }, [unitRewardIqd]);
 
   const branches = useMemo(() => {
     const set = new Set<string>();
@@ -154,9 +177,70 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
       branch: '',
       visitDates: '',
       visitsCount: 1,
-      rewardAmount: UNIT_REWARD_IQD,
+      rewardAmount: unitRewardIqd,
     });
     setModalOpen(true);
+  };
+
+  const handleImportPdf = async (file: File) => {
+    setPdfImporting(true);
+    setSyncFeedback(null);
+    try {
+      const parsed = await parseBankTransferPdfFile(file, employees, unitRewardIqd, DEFAULT_BANK_TRANSFER_ROWS);
+      setRows(parsed.rows);
+      setSyncFeedback({
+        type: 'success',
+        text: isAr
+          ? `تم استيراد ${parsed.rows.length} موظفاً من ملف "${parsed.fileName}" وحفظها تلقائياً (تم ربط البادج لـ ${parsed.matchedCount} موظفاً${parsed.unmatchedCount > 0 ? `، ${parsed.unmatchedCount} بدون بادج للمراجعة` : ''}).`
+          : `Imported ${parsed.rows.length} staff from "${parsed.fileName}" (auto-matched Badge No for ${parsed.matchedCount}${parsed.unmatchedCount > 0 ? `, ${parsed.unmatchedCount} unmatched` : ''}).`,
+      });
+    } catch (err: any) {
+      setSyncFeedback({
+        type: 'error',
+        text: err?.message || (isAr ? 'تعذر قراءة ملف PDF.' : 'Failed to parse PDF file.'),
+      });
+    } finally {
+      setPdfImporting(false);
+    }
+  };
+
+  const handleAutoMatchBadges = () => {
+    let matchedCount = 0;
+    setRows((prev) =>
+      prev.map((r) => {
+        const m = matchEmployeeByFuzzyName(r.employeeName, employees, DEFAULT_BANK_TRANSFER_ROWS);
+        if (m) {
+          matchedCount++;
+          return {
+            ...r,
+            badgeNo: r.badgeNo || m.badgeNo,
+            branch: r.branch || m.branch,
+          };
+        }
+        return r;
+      })
+    );
+    setSyncFeedback({
+      type: 'success',
+      text: isAr
+        ? `تمت مطابقة وإضافة رقم البادج تلقائياً لـ ${matchedCount} موظفاً.`
+        : `Auto-matched Badge No for ${matchedCount} employees.`,
+    });
+  };
+
+  const handleApplyUnitRewardToAll = () => {
+    setRows((prev) =>
+      prev.map((r) => ({
+        ...r,
+        rewardAmount: Math.max(0, Number(r.visitsCount) || 0) * unitRewardIqd,
+      }))
+    );
+    setSyncFeedback({
+      type: 'success',
+      text: isAr
+        ? `تم تحديث مبلغ المكافأة لجميع السجلات على أساس ${unitRewardIqd.toLocaleString('en-US')} د.ع للمرة الواحدة.`
+        : `Updated all rows using ${unitRewardIqd.toLocaleString('en-US')} IQD per visit.`,
+    });
   };
 
   const openEditModal = (row: BankTransferRow) => {
@@ -485,13 +569,51 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
             </h2>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               {isAr
-                ? 'جدول مراجعات نقل الأموال من المصرف (20,000 د.ع لكل مراجعة) مع تعديل كامل (CRUD) وترحيل مباشر إلى العلاوات المتغيرة في البيرول برقم البادج'
-                : 'Bank transfer visits table (20,000 IQD/visit) with full CRUD and direct sync to Payroll Variable Allowances by Badge No'}
+                ? `جدول مراجعات نقل الأموال من المصرف (${unitRewardIqd.toLocaleString('en-US')} د.ع لكل مراجعة) مع استيراد PDF ومطابقة البادج تلقائياً وتعديل كامل وترحيل للبيرول`
+                : `Bank transfer visits table (${unitRewardIqd.toLocaleString('en-US')} IQD/visit) with PDF import, auto Badge matching, full CRUD & Payroll sync`}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleImportPdf(f);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            disabled={pdfImporting}
+            onClick={() => pdfInputRef.current?.click()}
+            style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 !text-white text-xs font-bold shadow-md transition-all cursor-pointer disabled:opacity-50"
+          >
+            <Upload className="w-4 h-4 !text-white" style={{ color: '#ffffff' }} />
+            <span className="!text-white" style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}>
+              {pdfImporting ? (isAr ? 'جاري قراءة PDF...' : 'Importing PDF...') : isAr ? 'استيراد من PDF' : 'Upload PDF'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAutoMatchBadges}
+            title={isAr ? 'مطابقة أرقام البادج تلقائياً بالاسم' : 'Auto-match Badge No by name'}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+              isDark
+                ? 'bg-slate-800 border-white/10 text-amber-300 hover:bg-slate-700'
+                : 'bg-white border-amber-300 text-amber-700 hover:bg-amber-50'
+            }`}
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            <span>{isAr ? 'مطابقة البادج' : 'Auto Badge'}</span>
+          </button>
+
           <button
             type="button"
             onClick={openAddModal}
@@ -573,8 +695,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
         </div>
       )}
 
-      {/* Summary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Summary KPIs + Configurable Per-Visit Amount */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className={`rounded-2xl border p-4 ${isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}>
           <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
             <span>{isAr ? 'عدد الموظفين في القائمة' : 'Total Staff'}</span>
@@ -599,6 +721,31 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
           <p className="text-2xl font-black mt-1 font-mono text-emerald-600 dark:text-emerald-400">
             {totalReward.toLocaleString('en-US')} <span className="text-xs font-bold">{isAr ? 'د.ع' : 'IQD'}</span>
           </p>
+        </div>
+
+        <div className={`rounded-2xl border p-4 ${isDark ? 'bg-slate-900/60 border-white/10' : 'bg-white border-slate-200 shadow-sm'}`}>
+          <div className="text-xs text-slate-500 font-bold mb-1.5">
+            {isAr ? 'مبلغ الاستحصال للمرة الواحدة (د.ع)' : 'Reward per Visit (IQD)'}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              value={unitRewardIqd}
+              onChange={(e) => setUnitRewardIqd(Math.max(0, parseInt(e.target.value || '0', 10) || 0))}
+              className={`w-full px-2.5 py-1.5 rounded-lg border text-sm font-mono font-bold ${
+                isDark ? 'bg-slate-800 border-white/15 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
+              }`}
+            />
+            <button
+              type="button"
+              onClick={handleApplyUnitRewardToAll}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-[11px] font-bold whitespace-nowrap hover:opacity-90 cursor-pointer"
+            >
+              {isAr ? 'تطبيق' : 'Apply'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -759,7 +906,16 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
                   type="text"
                   required
                   value={formState.employeeName}
-                  onChange={(e) => setFormState((p) => ({ ...p, employeeName: e.target.value }))}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const matched = !formState.badgeNo ? matchEmployeeByFuzzyName(val, employees, DEFAULT_BANK_TRANSFER_ROWS) : null;
+                    setFormState((p) => ({
+                      ...p,
+                      employeeName: val,
+                      badgeNo: p.badgeNo || matched?.badgeNo || '',
+                      branch: p.branch || matched?.branch || '',
+                    }));
+                  }}
                   className={`w-full px-3 py-2 rounded-xl border ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
                 />
               </div>
@@ -795,7 +951,7 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
                     value={formState.visitsCount}
                     onChange={(e) => {
                       const cnt = Math.max(0, parseInt(e.target.value || '0', 10) || 0);
-                      setFormState((p) => ({ ...p, visitsCount: cnt, rewardAmount: cnt * UNIT_REWARD_IQD }));
+                      setFormState((p) => ({ ...p, visitsCount: cnt, rewardAmount: cnt * unitRewardIqd }));
                     }}
                     className={`w-full px-3 py-2 rounded-xl border font-mono ${isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-300 text-slate-900'}`}
                   />
