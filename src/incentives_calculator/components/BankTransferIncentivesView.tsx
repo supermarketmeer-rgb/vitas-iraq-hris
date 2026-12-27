@@ -24,6 +24,7 @@ import { Employee } from '../../types';
 import { AppLang } from '../utils/i18n';
 import { normalizeBadgeKey } from '../utils/badgeRegistry';
 import { matchEmployeeByFuzzyName, parseBankTransferPdfFile } from '../utils/bankTransferPdfParser';
+import { normalizePdfArabicFuzzyKey } from '../utils/loanPaymentsPdfParser';
 
 export interface BankTransferRow {
   id: string;
@@ -187,12 +188,52 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
     setSyncFeedback(null);
     try {
       const parsed = await parseBankTransferPdfFile(file, employees, unitRewardIqd, DEFAULT_BANK_TRANSFER_ROWS);
-      setRows(parsed.rows);
+      let addedCount = 0;
+      let updatedCount = 0;
+      let preservedCount = 0;
+
+      setRows((prev) => {
+        const next = prev.map((r) => ({ ...r }));
+        const matchedExistingIndices = new Set<number>();
+
+        for (const inc of parsed.rows) {
+          const incBadge = normalizeBadgeKey(inc.badgeNo);
+          const incNameKey = normalizePdfArabicFuzzyKey(inc.employeeName);
+
+          const existingIdx = next.findIndex((ex) => {
+            const exBadge = normalizeBadgeKey(ex.badgeNo);
+            if (incBadge && exBadge && incBadge === exBadge) return true;
+            const exNameKey = normalizePdfArabicFuzzyKey(ex.employeeName);
+            return Boolean(incNameKey && exNameKey && incNameKey === exNameKey);
+          });
+
+          if (existingIdx !== -1) {
+            matchedExistingIndices.add(existingIdx);
+            const ex = next[existingIdx];
+            next[existingIdx] = {
+              ...ex,
+              badgeNo: ex.badgeNo || inc.badgeNo,
+              branch: ex.branch || inc.branch,
+              visitDates: inc.visitDates || ex.visitDates,
+              visitsCount: inc.visitsCount,
+              rewardAmount: inc.rewardAmount,
+            };
+            updatedCount++;
+          } else {
+            next.push(inc);
+            addedCount++;
+          }
+        }
+
+        preservedCount = next.length - addedCount - updatedCount;
+        return next;
+      });
+
       setSyncFeedback({
         type: 'success',
         text: isAr
-          ? `تم استيراد ${parsed.rows.length} موظفاً من ملف "${parsed.fileName}" وحفظها تلقائياً (تم ربط البادج لـ ${parsed.matchedCount} موظفاً${parsed.unmatchedCount > 0 ? `، ${parsed.unmatchedCount} بدون بادج للمراجعة` : ''}).`
-          : `Imported ${parsed.rows.length} staff from "${parsed.fileName}" (auto-matched Badge No for ${parsed.matchedCount}${parsed.unmatchedCount > 0 ? `, ${parsed.unmatchedCount} unmatched` : ''}).`,
+          ? `تم استيراد "${parsed.fileName}": أُضيف ${addedCount} موظفاً جديداً، وتم تحديث ${updatedCount} موظفاً موجوداً مع الاحتفاظ بأرقام البادج، وبقي ${preservedCount} سجلاً سابقاً دون حذف.`
+          : `Imported "${parsed.fileName}": added ${addedCount} new staff, updated ${updatedCount} existing (Badge No preserved), and kept ${preservedCount} prior records.`,
       });
     } catch (err: any) {
       setSyncFeedback({
