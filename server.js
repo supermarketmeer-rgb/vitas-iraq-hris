@@ -11288,7 +11288,10 @@ app.post('/api/bank-transfers/parse-scanned-pdf', async (req, res) => {
     }
 
     const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const ai = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
 
     const parts = [
       {
@@ -11296,27 +11299,26 @@ app.post('/api/bank-transfers/parse-scanned-pdf', async (req, res) => {
 Extract EVERY row of the employee table across all pages (ignore memo cover text and ignore totals/signatures).
 Return ONLY valid JSON matching this exact structure (no markdown fences):
 {
-  "unitRewardIqd": 20000,
   "rows": [
     {
       "employeeName": "بلال كاظم شاكر",
       "branch": "الحلة",
       "visitDates": "18/10/2026",
-      "visitsCount": 1,
-      "rewardAmount": 20000
+      "visitsCount": 1
     }
   ]
 }
 Rules:
 - Keep Arabic names accurate.
 - Join multiple visit dates for the same row with ", ".
-- visitsCount and rewardAmount must be numbers.`,
+- visitsCount must be a number.`,
       },
       ...pages.slice(0, 10).map((dataUrl) => {
+        const isJpeg = String(dataUrl).startsWith('data:image/jpeg');
         const cleanBase64 = String(dataUrl).includes(',') ? String(dataUrl).split(',')[1] : String(dataUrl);
         return {
           inlineData: {
-            mimeType: 'image/png',
+            mimeType: isJpeg ? 'image/jpeg' : 'image/png',
             data: cleanBase64,
           },
         };
@@ -11324,7 +11326,8 @@ Rules:
     ];
 
     let rawText = '';
-    for (const modelName of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+    let lastModelErr = '';
+    for (const modelName of ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']) {
       try {
         const response = await ai.models.generateContent({
           model: modelName,
@@ -11334,12 +11337,16 @@ Rules:
         rawText = response.text || '';
         if (rawText) break;
       } catch (mErr) {
-        console.warn(`[BankTransfer OCR] Model ${modelName} failed:`, mErr.message);
+        lastModelErr = mErr.message || String(mErr);
+        console.warn(`[BankTransfer OCR] Model ${modelName} failed:`, lastModelErr);
       }
     }
 
     if (!rawText) {
-      return res.status(502).json({ success: false, error: 'Failed to extract table from scanned PDF.' });
+      return res.status(502).json({
+        success: false,
+        error: `Failed to extract table from scanned PDF${lastModelErr ? ` (${lastModelErr})` : '.'}`,
+      });
     }
 
     const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();

@@ -741,7 +741,8 @@ export const BankTransferIncentivesView: React.FC<BankTransferIncentivesViewProp
             <button
               type="button"
               onClick={handleApplyUnitRewardToAll}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-[11px] font-bold whitespace-nowrap hover:opacity-90 cursor-pointer"
+              style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}
+              className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 !text-white text-[11px] font-bold whitespace-nowrap hover:opacity-90 cursor-pointer"
             >
               {isAr ? 'تطبيق' : 'Apply'}
             </button>

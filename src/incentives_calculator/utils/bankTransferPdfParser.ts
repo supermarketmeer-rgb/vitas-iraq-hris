@@ -377,7 +377,7 @@ export async function parseBankTransferPdfFile(
       const ctx = canvas.getContext('2d');
       if (!ctx) continue;
       await page.render({ canvasContext: ctx, viewport }).promise;
-      pageImages.push(canvas.toDataURL('image/png'));
+      pageImages.push(canvas.toDataURL('image/jpeg', 0.88));
     }
 
     if (pageImages.length === 0) {
@@ -397,7 +397,6 @@ export async function parseBankTransferPdfFile(
       );
     }
 
-    const effectiveUnit = Number(ocrData.unitRewardIqd) > 0 ? Number(ocrData.unitRewardIqd) : unitRewardIqd;
     let ocrIdx = 1;
     let ocrMatched = 0;
     let ocrUnmatched = 0;
@@ -417,7 +416,7 @@ export async function parseBankTransferPdfFile(
       if (badgeNo) ocrMatched++;
       else ocrUnmatched++;
       const visits = Math.max(1, Number(rawRow.visitsCount) || 1);
-      const reward = Number(rawRow.rewardAmount) > 0 ? Number(rawRow.rewardAmount) : visits * effectiveUnit;
+      const reward = visits * unitRewardIqd;
 
       ocrRows.push({
         id: `bt-ocr-${Date.now()}-${ocrIdx++}`,
