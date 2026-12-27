@@ -11288,10 +11288,7 @@ app.post('/api/bank-transfers/parse-scanned-pdf', async (req, res) => {
     }
 
     const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const parts = [
       {
@@ -11327,7 +11324,7 @@ Rules:
 
     let rawText = '';
     let lastModelErr = '';
-    for (const modelName of ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']) {
+    for (const modelName of ['gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-flash-latest']) {
       try {
         const response = await ai.models.generateContent({
           model: modelName,
