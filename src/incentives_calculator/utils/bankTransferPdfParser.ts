@@ -359,9 +359,83 @@ export async function parseBankTransferPdfFile(
   }
 
   if (aggregated.size === 0) {
-    throw new Error(
-      `لم يتم العثور على أسماء موظفين في ملف PDF "${file.name}". تأكد أن الملف نصي وليس صورة ممسوحة ضوئياً.`
-    );
+    // Scanned / Image-based PDF fallback: render pages to PNG and extract via server Gemini Vision OCR
+    if (!isBrowser) {
+      throw new Error(
+        `لم يتم العثور على نص داخل ملف PDF "${file.name}".`
+      );
+    }
+
+    const pageImages: string[] = [];
+    const maxPages = Math.min(doc.numPages, 10);
+    for (let p = 1; p <= maxPages; p++) {
+      const page = await doc.getPage(p);
+      const viewport = page.getViewport({ scale: 2.0 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      pageImages.push(canvas.toDataURL('image/png'));
+    }
+
+    if (pageImages.length === 0) {
+      throw new Error(`تعذر قراءة صفحات ملف PDF "${file.name}".`);
+    }
+
+    const resp = await fetch('/api/bank-transfers/parse-scanned-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pages: pageImages }),
+    });
+    const ocrData = await resp.json().catch(() => ({}));
+    if (!resp.ok || !ocrData.success || !Array.isArray(ocrData.rows) || ocrData.rows.length === 0) {
+      throw new Error(
+        ocrData.error ||
+          `ملف PDF "${file.name}" ممسوح ضوئياً (صورة) وتعذر استخراج الجدول منه.`
+      );
+    }
+
+    const effectiveUnit = Number(ocrData.unitRewardIqd) > 0 ? Number(ocrData.unitRewardIqd) : unitRewardIqd;
+    let ocrIdx = 1;
+    let ocrMatched = 0;
+    let ocrUnmatched = 0;
+    const ocrRows: BankTransferRow[] = [];
+
+    for (const rawRow of ocrData.rows as Array<{
+      employeeName?: string;
+      branch?: string;
+      visitDates?: string;
+      visitsCount?: number;
+      rewardAmount?: number;
+    }>) {
+      const empName = cleanCrystalReportsArabic(String(rawRow.employeeName || '').trim());
+      if (!empName) continue;
+      const matched = matchEmployeeByFuzzyName(empName, employees, fallbackRows);
+      const badgeNo = matched?.badgeNo || '';
+      if (badgeNo) ocrMatched++;
+      else ocrUnmatched++;
+      const visits = Math.max(1, Number(rawRow.visitsCount) || 1);
+      const reward = Number(rawRow.rewardAmount) > 0 ? Number(rawRow.rewardAmount) : visits * effectiveUnit;
+
+      ocrRows.push({
+        id: `bt-ocr-${Date.now()}-${ocrIdx++}`,
+        badgeNo,
+        employeeName: empName,
+        branch: String(rawRow.branch || matched?.branch || '').trim(),
+        visitDates: String(rawRow.visitDates || '').trim(),
+        visitsCount: visits,
+        rewardAmount: reward,
+      });
+    }
+
+    return {
+      rows: ocrRows,
+      matchedCount: ocrMatched,
+      unmatchedCount: ocrUnmatched,
+      fileName: file.name,
+    };
   }
 
   let idx = 1;

@@ -11273,6 +11273,84 @@ app.delete('/api/payroll/finalized-periods/:year/:month', async (req, res) => {
   }
 });
 
+// Parse scanned Bank Cash Transfer Bonus PDF pages via Gemini Vision
+app.post('/api/bank-transfers/parse-scanned-pdf', async (req, res) => {
+  try {
+    const { pages } = req.body || {};
+    if (!Array.isArray(pages) || pages.length === 0) {
+      return res.status(400).json({ success: false, error: 'No PDF page images provided.' });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(400).json({
+        success: false,
+        error: 'GEMINI_API_KEY is not configured on the server to read scanned image PDFs.',
+      });
+    }
+
+    const { GoogleGenAI } = await import('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+    const parts = [
+      {
+        text: `You are extracting an Arabic/English employee table from scanned memo pages ("Bank Cash Transfer Bonus / مكافآت نقل الأموال من المصرف").
+Extract EVERY row of the employee table across all pages (ignore memo cover text and ignore totals/signatures).
+Return ONLY valid JSON matching this exact structure (no markdown fences):
+{
+  "unitRewardIqd": 20000,
+  "rows": [
+    {
+      "employeeName": "بلال كاظم شاكر",
+      "branch": "الحلة",
+      "visitDates": "18/10/2026",
+      "visitsCount": 1,
+      "rewardAmount": 20000
+    }
+  ]
+}
+Rules:
+- Keep Arabic names accurate.
+- Join multiple visit dates for the same row with ", ".
+- visitsCount and rewardAmount must be numbers.`,
+      },
+      ...pages.slice(0, 10).map((dataUrl) => {
+        const cleanBase64 = String(dataUrl).includes(',') ? String(dataUrl).split(',')[1] : String(dataUrl);
+        return {
+          inlineData: {
+            mimeType: 'image/png',
+            data: cleanBase64,
+          },
+        };
+      }),
+    ];
+
+    let rawText = '';
+    for (const modelName of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: [{ role: 'user', parts }],
+          config: { responseMimeType: 'application/json' },
+        });
+        rawText = response.text || '';
+        if (rawText) break;
+      } catch (mErr) {
+        console.warn(`[BankTransfer OCR] Model ${modelName} failed:`, mErr.message);
+      }
+    }
+
+    if (!rawText) {
+      return res.status(502).json({ success: false, error: 'Failed to extract table from scanned PDF.' });
+    }
+
+    const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleanedJson);
+    res.json({ success: true, unitRewardIqd: parsed.unitRewardIqd, rows: Array.isArray(parsed.rows) ? parsed.rows : [] });
+  } catch (err) {
+    console.error('Error in /api/bank-transfers/parse-scanned-pdf:', err);
+    res.status(500).json({ success: false, error: err.message || 'Scanned PDF extraction failed.' });
+  }
+});
+
 // Digital Archive Module (isolated routes & archive_* tables)
 mountArchiveRoutes(app, db);
 
