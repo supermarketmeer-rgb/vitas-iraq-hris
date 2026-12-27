@@ -5383,7 +5383,8 @@ interface SalaryHoldRecord {
                             <button
                               type="button"
                               onClick={() => handleNavigateToPayrollPeriod(r.hold_year, r.hold_month, r.employee_id)}
-                              className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-amber-500/15 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border border-amber-500/40 inline-flex items-center gap-1 transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-xs"
+                              style={{ backgroundColor: '#d97706', color: '#ffffff', WebkitTextFillColor: '#ffffff' }}
+                              className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-amber-600 hover:bg-amber-700 !text-white border border-amber-700 inline-flex items-center gap-1 transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-sm"
                               title={t(`انقر للانتقال مباشرة إلى مسير رواتب شهر (${r.hold_month} / ${r.hold_year})`, `Click to open payroll period ${r.hold_month} / ${r.hold_year}`)}
                             >
                               <span className="material-symbols-outlined text-xs">open_in_new</span>
@@ -5409,7 +5410,8 @@ interface SalaryHoldRecord {
                               <button
                                 type="button"
                                 onClick={() => handleNavigateToPayrollPeriod(r.release_year!, r.release_month!, r.employee_id)}
-                                className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-900 dark:text-emerald-200 border border-emerald-500/40 inline-flex items-center gap-1 transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-xs"
+                                style={{ backgroundColor: '#059669', color: '#ffffff', WebkitTextFillColor: '#ffffff' }}
+                                className="px-2.5 py-1 rounded-xl text-xs font-mono font-black bg-emerald-600 hover:bg-emerald-700 !text-white border border-emerald-700 inline-flex items-center gap-1 transition-all hover:scale-105 active:scale-95 cursor-pointer shadow-sm"
                                 title={t(`انقر للانتقال مباشرة إلى مسير رواتب شهر (${r.release_month} / ${r.release_year})`, `Click to open release payroll period ${r.release_month} / ${r.release_year}`)}
                               >
                                 <span className="material-symbols-outlined text-xs">open_in_new</span>
