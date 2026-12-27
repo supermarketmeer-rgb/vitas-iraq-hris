@@ -1270,9 +1270,10 @@ interface SalaryHoldRecord {
         }
       }
 
-      // XAMPP Field: absence_days (1. absence) — Manual HR override takes priority, otherwise non-working days (hire/exit) + biometric absence
-      const biometricAbsenceDays = autoAtt ? (Number(autoAtt.absenceDays) || 0) : 0;
-      const auto_absence_days = Math.min(30, nonWorkingAbsenceDays + biometricAbsenceDays);
+      // For December 2026 only, force automatic absences to 0 for all employees; subsequent months use Attendance & Absence module
+      const isDec2026ZeroAbsence = selectedYear === 2026 && selectedMonth === 12;
+      const biometricAbsenceDays = isDec2026ZeroAbsence ? 0 : (autoAtt ? (Number(autoAtt.absenceDays) || 0) : 0);
+      const auto_absence_days = isDec2026ZeroAbsence ? 0 : Math.min(30, nonWorkingAbsenceDays + biometricAbsenceDays);
       const absence_days = adj.absenceDays !== undefined ? adj.absenceDays : auto_absence_days;
       const calculatedAbsence = Math.round(absence_days * (basic_salary / 30));
       const absenceDeduction = adj.absenceDays !== undefined
