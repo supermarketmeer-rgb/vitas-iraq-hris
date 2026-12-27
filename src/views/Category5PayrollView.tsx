@@ -2672,7 +2672,7 @@ interface SalaryHoldRecord {
 
     const isAbsenceDays = fieldKey === 'absence_days' || fieldKey === 'absence';
     const formattedValue = isAbsenceDays
-      ? (value > 0 ? `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 1 })}` : '0')
+      ? Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : (isDeduction
         ? (value > 0 ? `(${Math.round(value).toLocaleString('en-US')})` : '0')
         : `${prefix}${Math.round(value || 0).toLocaleString('en-US')}`);
@@ -3760,7 +3760,7 @@ interface SalaryHoldRecord {
                       {/* 20 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.income_tax)}</td>
                       {/* 21 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.insurance)}</td>
                       {/* 22 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.loan_payment)}</td>
-                      {/* 23 */} <td className={`p-3 border-r font-mono font-bold payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{totals.absence_days > 0 ? `${totals.absence_days} ${t('يوم', 'days')}` : '0'}</td>
+                      {/* 23 */} <td className={`p-3 border-r font-mono font-bold payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{totals.absence_days > 0 ? `${Number(totals.absence_days).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('يوم', 'days')}` : '0.00'}</td>
                       {/* 24 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.other_deductions)}</td>
                       {/* 25 */} <td className={`p-3 border-r font-mono font-black payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.deductions)}</td>
                       {/* 26 */} <td className={`p-3 border-r font-mono font-black text-base ${isDark ? 'border-white/10 text-white bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{(totals.net || 0).toLocaleString('en-US')} {t('د.ع', 'IQD')}</td>
