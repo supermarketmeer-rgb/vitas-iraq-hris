@@ -1572,7 +1572,12 @@ interface SalaryHoldRecord {
         taxBrackets
       );
 
-      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : combinedCalc.item_5_employee_ss_amount;
+      const roundToNearest1000 = (v: number) => {
+        const r = Math.round(v / 1000) * 1000;
+        return Object.is(r, -0) ? 0 : r;
+      };
+
+      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : roundToNearest1000(combinedCalc.item_5_employee_ss_amount);
       const social_security = adj.socialSecurity !== undefined ? adj.socialSecurity : auto_social_security;
 
       // Health and Life Insurance deduction calculation (live from Policies settings, supports IQD & USD)
@@ -1637,13 +1642,15 @@ interface SalaryHoldRecord {
 
       const insurance = adj.insurance !== undefined ? adj.insurance : auto_insurance;
 
-      // 8. income_tax calculation (Central Engine)
+      // 8. income_tax calculation (Central Engine, rounded to nearest 1,000 IQD)
       const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
       const auto_income_tax = isExemptFromSsTax
         ? 0
-        : (!isNaN(customTaxRate) && customTaxRate > 0
-          ? Math.round(basic_salary * (customTaxRate / 100))
-          : combinedCalc.item_16_monthly_tax);
+        : roundToNearest1000(
+            !isNaN(customTaxRate) && customTaxRate > 0
+              ? basic_salary * (customTaxRate / 100)
+              : combinedCalc.item_16_monthly_tax
+          );
 
       const income_tax = adj.incomeTax !== undefined ? adj.incomeTax : auto_income_tax;
 
