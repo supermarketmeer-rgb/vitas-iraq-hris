@@ -1717,10 +1717,6 @@ interface SalaryHoldRecord {
         ? `${baseNameEn} (${districtEn})`
         : baseNameEn;
 
-      // When an employee is absent for a full month (>= 30 days), zero out all financial columns except absence_days
-      const isFullMonthAbsent = Number(absence_days) >= 30;
-      const z = (v: number) => (isFullMonthAbsent ? 0 : v);
-
       return {
         // Core Identity
         id: emp.id,
