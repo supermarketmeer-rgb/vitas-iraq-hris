@@ -17,6 +17,7 @@ import {
   localizeTimestamp
 } from '../utils/nameHelper';
 import { getBranchName } from '../utils/branchHelper';
+import { getUserEffectivePermissions } from '../utils/permissionHelper';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -46,6 +47,8 @@ export const Header: React.FC = () => {
   } = useApp();
 
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const [showPayrollNotifModal, setShowPayrollNotifModal] = useState(false);
+  const [payrollNotifFilter, setPayrollNotifFilter] = useState<'all' | 'unread' | 'urgent'>('all');
   const [showHelpGuideModal, setShowHelpGuideModal] = useState(false);
   const [showChangePwdModal, setShowChangePwdModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -136,6 +139,43 @@ export const Header: React.FC = () => {
     return true;
   });
 
+  // Payroll Officer Notifications (filtered specifically for payroll/salary/incentives/tax/social-security/allowances)
+  const effectivePerms = getUserEffectivePermissions(currentUser, currentUser?.role || 'Employee');
+  const canViewPayrollAlerts = Boolean(
+    effectivePerms.isSuperAdmin ||
+    effectivePerms.payroll ||
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'HR Manager' ||
+    currentUser?.role === 'General Manager'
+  );
+
+  const isPayrollNotification = (n: any) => {
+    const link = String(n?.link_url || n?.actionUrl || '').toLowerCase();
+    const text = `${n?.title || ''} ${n?.message || ''} ${n?.target_audience || ''} ${link}`.toLowerCase();
+    return (
+      link.includes('payroll') ||
+      link.includes('pay-') ||
+      link.includes('incentive') ||
+      link.includes('tax') ||
+      /راتب|رواتب|بيرول|حافز|حوافز|ضريبة|ضمان|سلفة|استقطاع|مكافأة|نقل المبالغ|payroll|salary|incentive|tax|social security|allowance|deduction|bank transfer/.test(text)
+    );
+  };
+
+  const payrollNotifications = activeNotifications.filter(isPayrollNotification);
+  const unreadPayrollCount = payrollNotifications.filter(isNotifUnread).length;
+  const filteredPayrollNotifications = payrollNotifications.filter(n => {
+    if (payrollNotifFilter === 'unread') return isNotifUnread(n);
+    if (payrollNotifFilter === 'urgent') return n.type === 'warning' || n.type === 'error' || n.type === 'alert';
+    return true;
+  });
+
+  const markAllPayrollNotificationsAsRead = async () => {
+    const unreadIds = payrollNotifications.filter(isNotifUnread).map(n => n.id);
+    for (const id of unreadIds) {
+      await markNotificationRead(id);
+    }
+  };
+
   const isDark = theme === 'dark';
 
   // Header background: always #06080d with white text as originally designed
@@ -155,7 +195,8 @@ export const Header: React.FC = () => {
         const htmlEl = el as HTMLElement;
         if (
           htmlEl.closest('.notif-dropdown') || htmlEl.classList.contains('notif-dropdown') ||
-          htmlEl.closest('.sync-toast-popup') || htmlEl.classList.contains('sync-toast-popup')
+          htmlEl.closest('.sync-toast-popup') || htmlEl.classList.contains('sync-toast-popup') ||
+          htmlEl.closest('.payroll-alerts-btn') || htmlEl.classList.contains('payroll-alerts-btn')
         ) {
           return;
         }
@@ -500,6 +541,42 @@ export const Header: React.FC = () => {
           </button>
         )}
 
+
+        {/* Dedicated Payroll Officer Notifications Button (blinks when unread payroll alerts arrive) */}
+        {canViewPayrollAlerts && (
+          <button
+            onClick={() => setShowPayrollNotifModal(true)}
+            className={`payroll-alerts-btn px-3 py-1.5 rounded-xl transition-all relative border flex items-center gap-2 text-xs font-bold cursor-pointer ${
+              unreadPayrollCount > 0
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-lg shadow-amber-500/30 animate-pulse hover:bg-amber-500/30'
+                : isDark
+                  ? 'bg-[#06080d] text-white border-teal-500/40 hover:text-teal-400 hover:border-teal-400'
+                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20 hover:border-teal-400'
+            }`}
+            title={t('نافذة تنبيهات مسؤول الرواتب', 'Payroll Officer Notifications')}
+          >
+            <span className={`material-symbols-outlined text-lg ${unreadPayrollCount > 0 ? 'text-amber-300' : 'text-teal-400'}`}>
+              payments
+            </span>
+            <span className="hidden md:inline whitespace-nowrap">
+              {t('تنبيهات الرواتب', 'Payroll Alerts')}
+            </span>
+            {unreadPayrollCount > 0 && (
+              <>
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                </span>
+                <span
+                  className="min-w-[20px] h-5 px-1.5 bg-rose-600 text-white border border-rose-400 text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md shadow-rose-600/40"
+                  style={{ color: '#ffffff' }}
+                >
+                  {unreadPayrollCount}
+                </span>
+              </>
+            )}
+          </button>
+        )}
 
         {/* Notifications Button */}
         <div className="relative">
@@ -1017,6 +1094,171 @@ export const Header: React.FC = () => {
         isOpen={showHelpGuideModal}
         onClose={() => setShowHelpGuideModal(false)}
       />
+
+      {/* Payroll Officer Notifications Modal */}
+      {showPayrollNotifModal && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          dir={language === 'ar' ? 'rtl' : 'ltr'}
+          onClick={() => setShowPayrollNotifModal(false)}
+        >
+          <div
+            className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[85vh] ${
+              isDark
+                ? 'bg-[#0a0c10] border-white/15 text-white'
+                : 'bg-white border-slate-200 text-slate-900'
+            }`}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className={`px-6 py-4 border-b flex items-center justify-between gap-3 ${isDark ? 'border-white/10 bg-[#06080d]' : 'border-slate-200 bg-slate-50'}`}>
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
+                  unreadPayrollCount > 0 ? 'bg-amber-500/20 text-amber-500 animate-pulse' : 'bg-teal-500/15 text-teal-600'
+                }`}>
+                  <span className="material-symbols-outlined text-2xl">payments</span>
+                </div>
+                <div>
+                  <h3 className="text-base font-bold flex items-center gap-2">
+                    {t('تنبيهات مسؤول الرواتب', 'Payroll Officer Notifications')}
+                    {unreadPayrollCount > 0 && (
+                      <span className="px-2 py-0.5 text-[11px] font-extrabold rounded-full bg-rose-600 text-white">
+                        {unreadPayrollCount} {t('جديد', 'new')}
+                      </span>
+                    )}
+                  </h3>
+                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {t('متابعة تنبيهات الرواتب، الحوافز، الضرائب، الضمان الاجتماعي ونقل المبالغ', 'Payroll, incentives, tax, social security & bank transfer alerts')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setActiveModuleId('pay-register');
+                    setShowPayrollNotifModal(false);
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">open_in_new</span>
+                  {t('فتح الرواتب', 'Open Payroll')}
+                </button>
+                <button
+                  onClick={() => setShowPayrollNotifModal(false)}
+                  className={`p-1.5 rounded-xl border transition-all cursor-pointer ${
+                    isDark ? 'border-white/10 text-slate-400 hover:text-white hover:bg-white/10' : 'border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Filter & Mark All Read Bar */}
+            <div className={`px-6 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setPayrollNotifFilter('all')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    payrollNotifFilter === 'all'
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : isDark ? 'bg-white/5 text-slate-300 border-white/10' : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {t('الكل', 'All')} ({payrollNotifications.length})
+                </button>
+                <button
+                  onClick={() => setPayrollNotifFilter('unread')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    payrollNotifFilter === 'unread'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : isDark ? 'bg-white/5 text-slate-300 border-white/10' : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {t('غير مقروءة', 'Unread')} ({unreadPayrollCount})
+                </button>
+                <button
+                  onClick={() => setPayrollNotifFilter('urgent')}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    payrollNotifFilter === 'urgent'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : isDark ? 'bg-white/5 text-slate-300 border-white/10' : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {t('عاجلة', 'Urgent')} ({payrollNotifications.filter(n => n.type === 'warning' || n.type === 'error' || n.type === 'alert').length})
+                </button>
+              </div>
+
+              {unreadPayrollCount > 0 && (
+                <button
+                  onClick={markAllPayrollNotificationsAsRead}
+                  className="px-3 py-1 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-sm">done_all</span>
+                  {t('تحديد الكل كمقروء', 'Mark All Read')}
+                </button>
+              )}
+            </div>
+
+            {/* Notifications List */}
+            <div className="p-5 overflow-y-auto space-y-2.5 flex-1">
+              {filteredPayrollNotifications.length === 0 ? (
+                <div className="text-center py-12 space-y-2">
+                  <span className="material-symbols-outlined text-5xl text-emerald-500/60 block">task_alt</span>
+                  <p className={`text-sm font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    {t('لا توجد تنبيهات رواتب في هذا التبويب', 'No payroll notifications in this view')}
+                  </p>
+                </div>
+              ) : (
+                filteredPayrollNotifications.map((n: any) => {
+                  const unread = isNotifUnread(n);
+                  return (
+                    <div
+                      key={n.id}
+                      onClick={() => {
+                        if (unread) markNotificationRead(n.id);
+                      }}
+                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                        unread
+                          ? isDark
+                            ? 'bg-amber-950/25 border-amber-500/50 hover:border-amber-400'
+                            : 'bg-amber-50/90 border-amber-300 hover:bg-amber-100/70'
+                          : isDark
+                            ? 'bg-[#06080d] border-white/10 hover:border-teal-500/40'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 font-bold text-xs">
+                          <span className={`material-symbols-outlined text-base ${
+                            n.type === 'warning' || n.type === 'error' ? 'text-amber-500' : 'text-teal-500'
+                          }`}>
+                            {unread ? 'mark_email_unread' : 'notifications'}
+                          </span>
+                          <span>{localizeNotificationTitle(n.title, language)}</span>
+                          {unread && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-rose-600 text-white font-bold">
+                              {t('جديد', 'New')}
+                            </span>
+                          )}
+                        </div>
+                        <span className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {localizeTimestamp(n.timestamp, language)}
+                        </span>
+                      </div>
+                      <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                        {localizeNotificationMessage(n.message, language)}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   );
 };
