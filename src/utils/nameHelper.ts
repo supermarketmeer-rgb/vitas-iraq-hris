@@ -759,28 +759,112 @@ export function getEmployeeLocalizedName(emp: any, language: string = 'ar'): str
  */
 export const DEPARTMENTS_DICT: Record<string, { ar: string; en: string }> = {
   'المشتريات والتسهيلات': { ar: 'المشتريات والتسهيلات', en: 'Procurement & Facilities' },
+  'المشتريات والمرافق': { ar: 'المشتريات والمرافق', en: 'Procurement and Facilities' },
+  'procurement and facilities': { ar: 'المشتريات والمرافق', en: 'Procurement and Facilities' },
+  'procurement & facilities': { ar: 'المشتريات والتسهيلات', en: 'Procurement & Facilities' },
   'قسم الائتمان': { ar: 'قسم الائتمان', en: 'Credit Department' },
-  'الائتمان': { ar: 'قسم الائتمان', en: 'Credit Department' },
+  'الائتمان': { ar: 'الائتمان', en: 'Credit' },
   'قسم الاتئمان': { ar: 'قسم الائتمان', en: 'Credit Department' },
+  'credit': { ar: 'الائتمان', en: 'Credit' },
+  'credit department': { ar: 'قسم الائتمان', en: 'Credit Department' },
   'الموارد البشرية': { ar: 'الموارد البشرية', en: 'Human Resources' },
   'قسم الموارد البشرية': { ar: 'قسم الموارد البشرية', en: 'Human Resources Department' },
+  'human resources': { ar: 'الموارد البشرية', en: 'Human Resources' },
   'المعلوماتية والاتصالات': { ar: 'المعلوماتية والاتصالات', en: 'IT & Communications' },
   'تكنولوجيا المعلومات': { ar: 'تكنولوجيا المعلومات', en: 'Information Technology' },
+  'تقنية المعلومات': { ar: 'تقنية المعلومات', en: 'Information Technology' },
+  'information technology': { ar: 'تكنولوجيا المعلومات', en: 'Information Technology' },
+  'it': { ar: 'تكنولوجيا المعلومات', en: 'IT' },
   'المالية والمحاسبة': { ar: 'المالية والمحاسبة', en: 'Finance & Accounting' },
   'القسم المالي': { ar: 'القسم المالي', en: 'Finance Department' },
+  'المالية': { ar: 'المالية', en: 'Finance' },
+  'المحاسبة': { ar: 'المحاسبة', en: 'Accounting' },
+  'قسم المحاسبة': { ar: 'قسم المحاسبة', en: 'Accounting Department' },
+  'accounting': { ar: 'المحاسبة', en: 'Accounting' },
+  'التدقيق الداخلي': { ar: 'التدقيق الداخلي', en: 'Internal Audit' },
+  'قسم التدقيق الداخلي': { ar: 'قسم التدقيق الداخلي', en: 'Internal Audit' },
+  'internal audit': { ar: 'التدقيق الداخلي', en: 'Internal Audit' },
+  'الخزينة': { ar: 'الخزينة', en: 'Treasury' },
+  'قسم الخزينة': { ar: 'قسم الخزينة', en: 'Treasury' },
+  'treasury': { ar: 'الخزينة', en: 'Treasury' },
   'المخاطر والامتثال': { ar: 'المخاطر والامتثال', en: 'Risk & Compliance' },
+  'المخاطر': { ar: 'المخاطر', en: 'Risk Management' },
+  'الامتثال': { ar: 'الامتثال', en: 'Compliance' },
+  'risk & compliance': { ar: 'المخاطر والامتثال', en: 'Risk & Compliance' },
   'الأمن': { ar: 'الأمن', en: 'Security' },
-  'قسم الأمن': { ar: 'قسم الأمن', en: 'Security Department' },
+  'الامن': { ar: 'الأمن', en: 'Security' },
+  'قسم الأمن': { ar: 'قسم الأمن', en: 'Security' },
+  'قسم الامن': { ar: 'قسم الأمن', en: 'Security' },
+  'الأمن والسلامة': { ar: 'الأمن والسلامة', en: 'Security & Safety' },
+  'الامن والسلامة': { ar: 'الأمن والسلامة', en: 'Security & Safety' },
+  'security': { ar: 'الأمن', en: 'Security' },
   'العمليات': { ar: 'العمليات', en: 'Operations' },
+  'العمليات وإدارة الفروع': { ar: 'العمليات وإدارة الفروع', en: 'Operations & Branch Management' },
+  'operations': { ar: 'العمليات', en: 'Operations' },
+  'operations & branch management': { ar: 'العمليات وإدارة الفروع', en: 'Operations & Branch Management' },
+  'الإدارة العامة': { ar: 'الإدارة العامة', en: 'General Management' },
+  'الادارة العامة': { ar: 'الإدارة العامة', en: 'General Management' },
+  'الإدارة': { ar: 'الإدارة', en: 'Administration' },
+  'الادارة': { ar: 'الإدارة', en: 'Administration' },
+  'الشؤون الإدارية': { ar: 'الشؤون الإدارية', en: 'Administrative Affairs' },
   'الشؤون القانونية': { ar: 'الشؤون القانونية', en: 'Legal Affairs' },
+  'القانونية': { ar: 'القانونية', en: 'Legal' },
+  'التحصيل': { ar: 'التحصيل', en: 'Collections' },
+  'قسم التحصيل': { ar: 'قسم التحصيل', en: 'Collections' },
+  'التسويق': { ar: 'التسويق', en: 'Marketing' },
+  'خدمة العملاء': { ar: 'خدمة العملاء', en: 'Customer Service' },
+  'الصيانة والخدمات': { ar: 'الصيانة والخدمات', en: 'Maintenance & Services' },
+  'الخدمات': { ar: 'الخدمات', en: 'Services' },
+  'النظافة والضيافة': { ar: 'النظافة والضيافة', en: 'Cleaning & Hospitality' },
+  'النقل والحركة': { ar: 'النقل والحركة', en: 'Transport & Logistics' },
   'غير محدد': { ar: 'غير محدد', en: 'Unspecified' },
 };
+
+function normalizeDeptKey(val: string): string {
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ');
+}
+
+const NORMALIZED_DEPT_ENTRIES = Object.entries(DEPARTMENTS_DICT).map(([k, v]) => ({
+  norm: normalizeDeptKey(k),
+  ...v,
+}));
 
 export function getLocalizedDepartment(dept: string | undefined | null, language: string = 'ar'): string {
   if (!dept || dept.trim() === '') return language === 'en' ? 'Unspecified' : 'غير محدد';
   const clean = dept.trim();
   if (DEPARTMENTS_DICT[clean]) {
     return language === 'en' ? DEPARTMENTS_DICT[clean].en : DEPARTMENTS_DICT[clean].ar;
+  }
+  const norm = normalizeDeptKey(clean);
+  const matched = NORMALIZED_DEPT_ENTRIES.find(e => e.norm === norm);
+  if (matched) {
+    return language === 'en' ? matched.en : matched.ar;
+  }
+  if (language === 'en' && hasArabicCharacters(clean)) {
+    if (norm.includes('امن') || norm.includes('حراس')) return 'Security';
+    if (norm.includes('ائتمان') || norm.includes('قروض')) return 'Credit';
+    if (norm.includes('محاسب')) return 'Accounting';
+    if (norm.includes('تدقيق')) return 'Internal Audit';
+    if (norm.includes('خزين')) return 'Treasury';
+    if (norm.includes('موارد')) return 'Human Resources';
+    if (norm.includes('مشتريات') || norm.includes('تسهيلات') || norm.includes('مرافق')) return 'Procurement & Facilities';
+    if (norm.includes('عمليات')) return 'Operations';
+    if (norm.includes('معلومات') || norm.includes('تقني')) return 'Information Technology';
+    if (norm.includes('قانون')) return 'Legal Affairs';
+    if (norm.includes('مخاطر') || norm.includes('امتثال')) return 'Risk & Compliance';
+    if (norm.includes('تحصيل')) return 'Collections';
+    if (norm.includes('تسويق')) return 'Marketing';
+    if (norm.includes('صيان') || norm.includes('خدم')) return 'Services & Maintenance';
+    if (norm.includes('نقل') || norm.includes('سائق')) return 'Transport & Logistics';
+    if (norm.includes('ادار')) return 'Administration';
+    if (norm.includes('مالي')) return 'Finance';
+    return transliterateArabicNameToEnglish(clean);
   }
   return clean;
 }

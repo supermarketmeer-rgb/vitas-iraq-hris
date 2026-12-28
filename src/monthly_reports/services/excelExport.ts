@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs';
 import { ReportDefinition, FilterState, KpiCardData, Language } from '../types/hr';
 import { getHrDataset } from './reportingEngine';
+import { getLocalizedDepartment } from '../../utils/nameHelper';
+import { getBranchName } from '../../utils/branchHelper';
 
 interface ExcelExportOptions {
   report: ReportDefinition;
@@ -326,7 +328,15 @@ export async function exportReportToExcel(options: ExcelExportOptions): Promise<
         cell.value = isFlagYes ? 'Yes' : '—';
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       } else {
-        cell.value = val !== undefined && val !== null ? String(val) : '';
+        let outVal = val !== undefined && val !== null ? String(val) : '';
+        if (colDef.key === 'department') {
+          outVal = getLocalizedDepartment(outVal, isRtl ? 'ar' : 'en');
+        } else if (colDef.key === 'office' || colDef.key === 'branch') {
+          outVal = getBranchName(item.officeAr || outVal, item.officeEn || outVal, isRtl ? 'ar' : 'en');
+        } else if (colDef.key === 'maritalStatus') {
+          outVal = isRtl ? (item.maritalStatusAr || outVal) : (item.maritalStatusEn || outVal);
+        }
+        cell.value = outVal;
         cell.alignment = { horizontal: isRtl ? 'right' : 'left', vertical: 'middle' };
       }
 
