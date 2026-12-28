@@ -111,14 +111,178 @@ function extractMetaFromAboveHeader(
       else if (label === 'banks' || label === 'bank') meta.banks = nextVal;
       else if (label === 'branch') meta.branch = nextVal;
       else if (label === 'loan product') meta.loanProduct = nextVal;
-      else if (label === 'payment date(from)' || label === 'payment date (from)') {
+      else if (
+        label === 'payment date(from)' ||
+        label === 'payment date (from)' ||
+        label === 'installment date(from)' ||
+        label === 'installment date (from)'
+      ) {
         meta.paymentDateFrom = nextVal;
-      } else if (label === 'payment date(to)' || label === 'payment date (to)') {
+      } else if (
+        label === 'payment date(to)' ||
+        label === 'payment date (to)' ||
+        label === 'installment date(to)' ||
+        label === 'installment date (to)'
+      ) {
         meta.paymentDateTo = nextVal;
       }
     }
   }
   return meta;
+}
+
+function parseInstallmentsListMatrix(
+  matrix: unknown[][],
+  sheetName: string,
+  existingPayments: LoanPaymentRow[],
+  existingIncentives: IncentiveRow[],
+  baseMeta: LoanPaymentsMeta = DEFAULT_LOAN_PAYMENTS_META
+): ParsedLoanPaymentsResult | null {
+  let headerRowIdx = -1;
+  let isInstallmentsSheet = false;
+  let idxTotalAmountCol = -1;
+
+  for (let r = 0; r < Math.min(30, matrix.length); r++) {
+    const row = matrix[r] || [];
+    const tokens = row.map(normalizeHeaderToken);
+    if (tokens.some((t) => t.includes('list of installments'))) {
+      isInstallmentsSheet = true;
+    }
+    const hasPaidPrincipal = tokens.some((t) => t === 'paid principal');
+    const hasDueDate = tokens.some((t) => t === 'due date');
+    const hasDuePrincipal = tokens.some((t) => t === 'due principal');
+    if (hasPaidPrincipal && (hasDueDate || hasDuePrincipal)) {
+      isInstallmentsSheet = true;
+      headerRowIdx = r;
+    }
+    const totIdx = tokens.findIndex((t) => t === 'total amount');
+    if (totIdx >= 0) {
+      idxTotalAmountCol = totIdx;
+    }
+  }
+
+  if (!isInstallmentsSheet) return null;
+  if (headerRowIdx < 0) headerRowIdx = 12;
+
+  const meta = extractMetaFromAboveHeader(matrix, headerRowIdx, baseMeta);
+
+  const knownByBadge = new Map<string, { badgeNo: string; displayName?: string }>();
+  for (const r of existingPayments) {
+    if (!r.badgeNo) continue;
+    const bKey = normalizeBadgeKey(r.badgeNo);
+    if (bKey && !knownByBadge.has(bKey)) {
+      knownByBadge.set(bKey, { badgeNo: r.badgeNo, displayName: r.clientName });
+    }
+  }
+  for (const r of existingIncentives) {
+    if (!r.badgeNo) continue;
+    const bKey = normalizeBadgeKey(r.badgeNo);
+    if (bKey && !knownByBadge.has(bKey)) {
+      knownByBadge.set(bKey, { badgeNo: r.badgeNo });
+    }
+  }
+
+  const cleanNumber = (val: unknown): number => {
+    const s = String(val ?? '').replace(/\*/g, '').trim();
+    return Math.round(parseFlexibleNumber(s) * 100) / 100;
+  };
+
+  const rows: LoanPaymentRow[] = [];
+  let currentBranch = '';
+  let missingBadgeCount = 0;
+
+  for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+    const row = matrix[r] || [];
+    const colA = String(row[0] ?? '').trim();
+    const colB = String(row[1] ?? '').trim();
+    const colC = String(row[2] ?? '').trim();
+
+    if (!colA && !colB) continue;
+    const lowerA = colA.toLowerCase();
+    if (
+      lowerA.startsWith('total') ||
+      lowerA === 'iraqi dinar' ||
+      lowerA === 'client phone' ||
+      lowerA === 'list of installments'
+    ) {
+      continue;
+    }
+
+    // Branch group header (e.g., BASRA, DEWANIYA, HASHIMIYAH, HILLA, ...)
+    if (colA && !colB && !/^\d+$/.test(colA)) {
+      currentBranch = colA;
+      continue;
+    }
+
+    // Data row: Col A = Loan ID (digits), Col B = Employee Name
+    if (!/^\d{4,}$/.test(colA) || !colB) {
+      continue;
+    }
+
+    // Dynamically detect numeric columns if shifted, or use standard Crystal Reports layout:
+    // Col A(0): Loan ID, Col B(1): Name, Col C(2): Phone, Col D(3): Inst#, Col H(7): Due Date,
+    // Col I(8): Paid Principal, Col J(9): Paid Interest, Col K(10): Fees/Penalty, Col L(11): Due Principal, Col M(12): Total Amount
+    const dueDate = formatExcelDateToken(row[7] ?? row[6] ?? '');
+    const installmentNumber = Math.max(1, Math.round(parseFlexibleNumber(row[3])) || 1);
+    const principal = cleanNumber(row[11] ?? row[8] ?? 0);
+    const interest = cleanNumber(row[9] ?? 0);
+    const fees = cleanNumber(row[10] ?? 0);
+
+    let totalAmount = 0;
+    if (idxTotalAmountCol >= 0 && row[idxTotalAmountCol] !== undefined) {
+      totalAmount = cleanNumber(row[idxTotalAmountCol]);
+    } else if (row[12] !== undefined) {
+      totalAmount = cleanNumber(row[12]);
+    } else {
+      // Fallback: last non-empty numeric cell on the row
+      for (let c = row.length - 1; c >= 8; c--) {
+        const v = cleanNumber(row[c]);
+        if (v > 0) {
+          totalAmount = v;
+          break;
+        }
+      }
+    }
+    if (totalAmount <= 0) {
+      totalAmount = Math.round((principal + interest) * 100) / 100;
+    }
+
+    missingBadgeCount++;
+    rows.push({
+      id: `loan-inst-${r}-${colA}`,
+      badgeNo: '',
+      loanNumber: colA,
+      clientName: colB,
+      paymentDate: dueDate || meta.paymentDateFrom,
+      dueDate,
+      installmentNumber,
+      allocatedPayment: totalAmount,
+      principal,
+      sourcePayment: '',
+      overpayments: 0,
+      interest,
+      penalties: 0,
+      fees,
+      lateFeeDue: 0,
+      additionalInterest: '',
+      transactionMode: 'Installment List',
+      receiptNumber: '',
+      note: currentBranch ? `Branch: ${currentBranch}` : '',
+      transactionId: '',
+      providerInfo: colC,
+    });
+  }
+
+  if (rows.length === 0) return null;
+
+  return {
+    rows,
+    meta,
+    sheetName,
+    matchedExistingBadges: 0,
+    newlyBadgedCount: rows.length,
+    missingBadgeCount,
+  };
 }
 
 export function parseLoanPaymentsMatrix(
@@ -130,6 +294,16 @@ export function parseLoanPaymentsMatrix(
 ): ParsedLoanPaymentsResult {
   const headerIdx = findPaymentsHeaderRow(matrix);
   if (headerIdx < 0) {
+    const installmentsParsed = parseInstallmentsListMatrix(
+      matrix,
+      sheetName,
+      existingPayments,
+      existingIncentives,
+      baseMeta
+    );
+    if (installmentsParsed) {
+      return installmentsParsed;
+    }
     throw new Error(
       `لم يتم العثور على أعمدة جدول الدفعات (Loan Number / Client's Name / Allocated Payment) داخل ورقة "${sheetName}".`
     );
