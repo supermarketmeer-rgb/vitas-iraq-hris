@@ -348,7 +348,24 @@ export async function exportReportToExcel(options: ExcelExportOptions): Promise<
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colorResigned } };
         cell.font = { name: 'Segoe UI', size: 9, color: { argb: 'FFFFFF' }, bold: true };
       } else {
-        cell.font = { name: 'Segoe UI', size: 9 };
+        // Check if Child1..6 DOB is >= 18 years old -> bold red font in Excel
+        let isAdultChildDob = false;
+        if (/^child[1-6]Dob$/i.test(colDef.key) && val && String(val).trim() !== '—' && String(val).trim() !== '-') {
+          const dobMatch = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (dobMatch) {
+            const dobDate = new Date(Number(dobMatch[1]), Number(dobMatch[2]) - 1, Number(dobMatch[3]));
+            const today = new Date();
+            let ageYears = today.getFullYear() - dobDate.getFullYear();
+            const mDiff = today.getMonth() - dobDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && today.getDate() < dobDate.getDate())) {
+              ageYears--;
+            }
+            isAdultChildDob = ageYears >= 18;
+          }
+        }
+        cell.font = isAdultChildDob
+          ? { name: 'Segoe UI', size: 9, bold: true, color: { argb: colorResigned } }
+          : { name: 'Segoe UI', size: 9 };
         if (isZebra) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebraBg } };
         }
