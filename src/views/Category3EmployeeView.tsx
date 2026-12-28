@@ -4861,7 +4861,11 @@ export const Category3EmployeeView: React.FC = () => {
                                         </td>
                                         <td className="px-3 py-2 text-start text-slate-300 font-mono">{child.dob || '-'}</td>
                                         <td className="px-3 py-2 text-start">
-                                          <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 font-bold font-mono text-[10px]">
+                                          <span className={`px-2.5 py-0.5 rounded-full border font-bold font-mono text-[10px] ${
+                                            isDark
+                                              ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                              : 'bg-amber-100 border-amber-400 text-amber-900'
+                                          }`}>
                                             {childAgeDisplay} {t('سنة', 'years')}
                                           </span>
                                         </td>
@@ -4870,18 +4874,28 @@ export const Category3EmployeeView: React.FC = () => {
                                             <button
                                               type="button"
                                               onClick={() => handleEditChild(child)}
-                                              className="p-1 rounded-lg text-teal-400 hover:bg-teal-500/20 transition-colors cursor-pointer"
+                                              style={{ color: isDark ? '#2dd4bf' : '#0f766e' }}
+                                              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                                isDark
+                                                  ? 'bg-teal-500/10 border-teal-500/30 text-teal-400 hover:bg-teal-500/25'
+                                                  : 'bg-teal-50 border-teal-300 text-teal-700 hover:bg-teal-100'
+                                              }`}
                                               title={t('تعديل', 'Edit')}
                                             >
-                                              <span className="material-symbols-outlined text-sm">edit</span>
+                                              <span className="material-symbols-outlined text-sm" style={{ color: isDark ? '#2dd4bf' : '#0f766e' }}>edit</span>
                                             </button>
                                             <button
                                               type="button"
                                               onClick={() => removeChild(child.id!)}
-                                              className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                                              style={{ color: isDark ? '#fb7185' : '#e11d48' }}
+                                              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                                                isDark
+                                                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/25'
+                                                  : 'bg-rose-50 border-rose-300 text-rose-600 hover:bg-rose-100'
+                                              }`}
                                               title={t('حذف', 'Delete')}
                                             >
-                                              <span className="material-symbols-outlined text-sm">delete</span>
+                                              <span className="material-symbols-outlined text-sm" style={{ color: isDark ? '#fb7185' : '#e11d48' }}>delete</span>
                                             </button>
                                           </div>
                                         </td>
