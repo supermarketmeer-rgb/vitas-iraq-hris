@@ -316,10 +316,14 @@ export const REPORT_CATALOG: ReportDefinition[] = [
       { key: 'department', headerEn: 'Department', headerAr: 'القسم', type: 'string', width: 160 },
       { key: 'maritalStatus', headerEn: 'Marital Status', headerAr: 'الحالة الزوجية', type: 'string', width: 130 },
       { key: 'childrenCount', headerEn: 'Children Count', headerAr: 'عدد الأطفال', type: 'number', width: 120 },
-      { key: 'childrenDobs', headerEn: 'Children Dates of Birth', headerAr: 'تواريخ ميلاد الأطفال', type: 'string', width: 240 },
-      { key: 'childrenDetails', headerEn: 'Children Details', headerAr: 'تفاصيل الأطفال', type: 'string', width: 280 }
+      { key: 'child1Dob', headerEn: 'Child1 DOB', headerAr: 'تاريخ ميلاد الطفل 1', type: 'string', width: 130 },
+      { key: 'child2Dob', headerEn: 'Child2 DOB', headerAr: 'تاريخ ميلاد الطفل 2', type: 'string', width: 130 },
+      { key: 'child3Dob', headerEn: 'Child3 DOB', headerAr: 'تاريخ ميلاد الطفل 3', type: 'string', width: 130 },
+      { key: 'child4Dob', headerEn: 'Child4 DOB', headerAr: 'تاريخ ميلاد الطفل 4', type: 'string', width: 130 },
+      { key: 'child5Dob', headerEn: 'Child5 DOB', headerAr: 'تاريخ ميلاد الطفل 5', type: 'string', width: 130 },
+      { key: 'child6Dob', headerEn: 'Child6 DOB', headerAr: 'تاريخ ميلاد الطفل 6', type: 'string', width: 130 }
     ],
-    defaultColumns: ['num', 'badgeNo', 'name', 'office', 'maritalStatus', 'childrenCount', 'childrenDobs', 'childrenDetails'],
+    defaultColumns: ['num', 'badgeNo', 'name', 'office', 'maritalStatus', 'childrenCount', 'child1Dob', 'child2Dob', 'child3Dob', 'child4Dob', 'child5Dob', 'child6Dob'],
     defaultSort: { key: 'childrenCount', direction: 'desc' },
     kpis: ['kpi_mc_total_staff', 'kpi_mc_married', 'kpi_mc_total_children', 'kpi_mc_with_children'],
     recommendedCharts: [

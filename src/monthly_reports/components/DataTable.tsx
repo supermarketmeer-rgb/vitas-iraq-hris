@@ -453,6 +453,25 @@ export const DataTable: React.FC<DataTableProps> = ({
                       colColorClass = `font-mono font-bold ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`;
                     }
 
+                    // Child DOB coloring: > 18 years in dark red bold, <= 18 years in normal black
+                    if (/^child[1-6]Dob$/i.test(col.key) && formattedVal && formattedVal !== '—' && formattedVal !== '-') {
+                      const dobMatch = String(formattedVal).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                      if (dobMatch) {
+                        const dobDate = new Date(Number(dobMatch[1]), Number(dobMatch[2]) - 1, Number(dobMatch[3]));
+                        const today = new Date();
+                        let ageYears = today.getFullYear() - dobDate.getFullYear();
+                        const mDiff = today.getMonth() - dobDate.getMonth();
+                        if (mDiff < 0 || (mDiff === 0 && today.getDate() < dobDate.getDate())) {
+                          ageYears--;
+                        }
+                        if (ageYears > 18) {
+                          cellStyle = { ...cellStyle, color: isDark ? '#f87171' : '#991b1b', fontWeight: 700 };
+                        } else {
+                          cellStyle = { ...cellStyle, color: isDark ? '#e2e8f0' : '#0f172a', fontWeight: 400 };
+                        }
+                      }
+                    }
+
                     return (
                       <td
                         key={col.key}

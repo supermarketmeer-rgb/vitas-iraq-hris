@@ -259,20 +259,43 @@ export async function buildLiveReportsDataset(queryFn) {
       maritalStatusAr === 'مطلق' ? 'Divorced' :
       maritalStatusAr === 'أرمل' ? 'Widowed' : 'N/A';
 
-    const empChildren =
+    let jsonChildren = [];
+    try {
+      const rawJson = emp.children_details || emp.children_json || emp.children;
+      if (Array.isArray(rawJson)) jsonChildren = rawJson;
+      else if (typeof rawJson === 'string' && rawJson.trim()) jsonChildren = JSON.parse(rawJson);
+      if (!Array.isArray(jsonChildren)) jsonChildren = [];
+    } catch (e) {
+      jsonChildren = [];
+    }
+
+    const tableChildren =
       childrenByEmpKey.get(String(emp.id)) ||
       childrenByEmpKey.get(String(emp.employee_id || '')) ||
       childrenByEmpKey.get(String(emp.badge_no || '')) ||
       [];
-    const childrenDobsList = empChildren.map(c => formatChildDob(c.dob)).filter(Boolean);
+
+    // Merge JSON children + employee_children table without duplicates
+    const empChildren = [];
+    const seenChildKeys = new Set();
+    for (const c of [...jsonChildren, ...tableChildren]) {
+      const dob = formatChildDob(c?.dob || c?.dateOfBirth || c?.birth_date);
+      const cname = String(c?.name || '').trim();
+      const key = `${cname.toLowerCase()}|${dob}`;
+      if (!dob && !cname) continue;
+      if (seenChildKeys.has(key)) continue;
+      seenChildKeys.add(key);
+      empChildren.push({ ...c, dob });
+    }
+
+    const childrenDobsList = empChildren.map(c => c.dob).filter(Boolean);
+    const child1Dob = childrenDobsList[0] || '—';
+    const child2Dob = childrenDobsList[1] || '—';
+    const child3Dob = childrenDobsList[2] || '—';
+    const child4Dob = childrenDobsList[3] || '—';
+    const child5Dob = childrenDobsList[4] || '—';
+    const child6Dob = childrenDobsList[5] || '—';
     const childrenDobs = childrenDobsList.length > 0 ? childrenDobsList.join(' , ') : '—';
-    const childrenDetails = empChildren.length > 0
-      ? empChildren.map(c => {
-          const dob = formatChildDob(c.dob);
-          const rel = (c.relation === 'ولد' || c.relation === 'Son') ? 'Son' : 'Daughter';
-          return `${c.name || rel}${dob ? ` (${dob})` : ''}`;
-        }).join(' | ')
-      : '—';
 
     // Standardized Employee Object
     const empObj = {
@@ -329,7 +352,12 @@ export async function buildLiveReportsDataset(queryFn) {
       maritalStatusAr,
       childrenCount: empChildren.length,
       childrenDobs,
-      childrenDetails,
+      child1Dob,
+      child2Dob,
+      child3Dob,
+      child4Dob,
+      child5Dob,
+      child6Dob,
       citizenship: citizenshipEn,
       citizenshipEn: citizenshipEn,
       citizenshipAr: citizenshipAr

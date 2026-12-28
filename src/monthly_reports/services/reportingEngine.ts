@@ -375,8 +375,12 @@ export function generateReportData(filters: FilterState): any[] {
           maritalStatusEn: emp.maritalStatusEn || emp.maritalStatus || 'N/A',
           maritalStatusAr: emp.maritalStatusAr || emp.maritalStatus || 'غير محدد',
           childrenCount: Number(emp.childrenCount || 0),
-          childrenDobs: emp.childrenDobs || '—',
-          childrenDetails: emp.childrenDetails || '—'
+          child1Dob: emp.child1Dob || '—',
+          child2Dob: emp.child2Dob || '—',
+          child3Dob: emp.child3Dob || '—',
+          child4Dob: emp.child4Dob || '—',
+          child5Dob: emp.child5Dob || '—',
+          child6Dob: emp.child6Dob || '—'
         }));
     }
 
