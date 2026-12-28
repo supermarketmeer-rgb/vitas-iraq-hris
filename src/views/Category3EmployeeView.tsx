@@ -998,13 +998,50 @@ export const Category3EmployeeView: React.FC = () => {
     setFamilyAllowance(totalFamilyAllowance);
   }, [childrenList, spouseAllowance, childAllowance, gender, spouseEmployedHere]);
 
+  const persistChildrenImmediately = async (updatedList: EmployeeChild[]) => {
+    const targetEmpId = editingEmpId || selectedEmployee?.id;
+    if (!targetEmpId) return;
+
+    // Update employees list & localStorage immediately so UI/Profile stays in sync
+    setEmployees(prev => {
+      const updated = prev.map(e =>
+        String(e.id) === String(targetEmpId) || String(e.employeeId) === String(targetEmpId)
+          ? { ...e, childrenList: updatedList }
+          : e
+      );
+      try {
+        localStorage.setItem('vitas_employees', JSON.stringify(updated));
+      } catch (err) { }
+      return updated;
+    });
+
+    if (selectedEmployee && (String(selectedEmployee.id) === String(targetEmpId) || String(selectedEmployee.employeeId) === String(targetEmpId))) {
+      setSelectedEmployee(prev => prev ? { ...prev, childrenList: updatedList } : prev);
+    }
+
+    try {
+      const res = await fetch(`/api/employees/${encodeURIComponent(String(targetEmpId))}/children`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ childrenList: updatedList }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        console.warn('Could not persist children immediately:', errData?.error || res.status);
+      }
+    } catch (e) {
+      console.warn('Network error persisting children immediately:', e);
+    }
+  };
+
   const handleSaveChild = () => {
     const defaultName = newChildRelation === 'بنت' ? 'طفلة' : 'طفل';
     const childName = newChildName.trim() || defaultName;
     const computedAge = newChildDob ? calcAge(newChildDob) : 0;
 
+    let updatedList: EmployeeChild[] = [];
     if (editingChildId) {
-      setChildrenList(prev => prev.map(c => {
+      updatedList = childrenList.map(c => {
         if (c.id === editingChildId) {
           return {
             ...c,
@@ -1015,7 +1052,8 @@ export const Category3EmployeeView: React.FC = () => {
           };
         }
         return c;
-      }));
+      });
+      setChildrenList(updatedList);
       setEditingChildId(null);
     } else {
       const child: EmployeeChild = {
@@ -1025,8 +1063,11 @@ export const Category3EmployeeView: React.FC = () => {
         relation: newChildRelation,
         age: computedAge,
       };
-      setChildrenList(prev => [...prev, child]);
+      updatedList = [...childrenList, child];
+      setChildrenList(updatedList);
     }
+
+    void persistChildrenImmediately(updatedList);
 
     setNewChildName('');
     setNewChildDob('');
@@ -1053,7 +1094,9 @@ export const Category3EmployeeView: React.FC = () => {
     if (editingChildId === id) {
       cancelEditChild();
     }
-    setChildrenList(prev => prev.filter(c => c.id !== id));
+    const updatedList = childrenList.filter(c => c.id !== id);
+    setChildrenList(updatedList);
+    void persistChildrenImmediately(updatedList);
   };
 
   // Tab 7: Trainings & Administrative Record

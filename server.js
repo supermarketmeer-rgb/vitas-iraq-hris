@@ -3182,6 +3182,70 @@ app.post('/api/employees/:id/trainings', async (req, res) => {
   }
 });
 
+// Direct children list persistence for Employee Profile (Marital/Family section)
+app.put('/api/employees/:id/children', async (req, res) => {
+  try {
+    const rawId = String(req.params.id || '').trim();
+    const rawList = Array.isArray(req.body?.childrenList) ? req.body.childrenList : [];
+
+    // Resolve authoritative DB row ID
+    let empRows = await query('SELECT id FROM employees WHERE id = ?', [rawId]).catch(() => []);
+    if (!empRows || empRows.length === 0) {
+      empRows = await query(
+        'SELECT id FROM employees WHERE employee_id = ? OR badge_no = ? LIMIT 1',
+        [rawId, rawId]
+      ).catch(() => []);
+    }
+    if (!empRows || empRows.length === 0) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    const dbEmpId = empRows[0].id;
+
+    const processedChildren = rawList
+      .filter(ch => ch && (ch.name || ch.dob))
+      .map(ch => {
+        let childAge = ch.age;
+        if ((childAge === undefined || childAge === null || childAge === 0) && ch.dob) {
+          const b = new Date(ch.dob);
+          if (!isNaN(b.getTime())) {
+            const today = new Date();
+            childAge = today.getFullYear() - b.getFullYear();
+            const m = today.getMonth() - b.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < b.getDate())) childAge--;
+            if (childAge < 0) childAge = 0;
+          }
+        }
+        return {
+          ...ch,
+          age: childAge || 0,
+        };
+      });
+
+    const childrenJson = processedChildren.length > 0 ? JSON.stringify(processedChildren) : null;
+    await query('UPDATE employees SET children_details = ? WHERE id = ?', [childrenJson, dbEmpId]);
+
+    // Sync normalized employee_children table
+    await query('DELETE FROM employee_children WHERE employee_id = ?', [dbEmpId]).catch(() => { });
+    for (const ch of processedChildren) {
+      await query(
+        'INSERT INTO employee_children (employee_id, name, relation, dob, age) VALUES (?, ?, ?, ?, ?)',
+        [dbEmpId, ch.name || '', ch.relation || 'Son', ch.dob || null, ch.age || 0]
+      ).catch(err => console.warn('Child table sync insert err:', err.message));
+    }
+
+    broadcastRealtimeEvent({
+      type: 'DATA_CHANGED',
+      table: 'employees',
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({ success: true, id: String(dbEmpId), childrenList: processedChildren });
+  } catch (err) {
+    console.error('Error saving employee children:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Shared handler for Delete All Employees
 async function executeDeleteAllEmployees(req, res) {
   try {
