@@ -1572,12 +1572,7 @@ interface SalaryHoldRecord {
         taxBrackets
       );
 
-      const roundToNearest1000 = (v: number) => {
-        const r = Math.round(v / 1000) * 1000;
-        return Object.is(r, -0) ? 0 : r;
-      };
-
-      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : roundToNearest1000(combinedCalc.item_5_employee_ss_amount);
+      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : combinedCalc.item_5_employee_ss_amount;
       const social_security = adj.socialSecurity !== undefined ? adj.socialSecurity : auto_social_security;
 
       // Health and Life Insurance deduction calculation (live from Policies settings, supports IQD & USD)
@@ -1642,15 +1637,13 @@ interface SalaryHoldRecord {
 
       const insurance = adj.insurance !== undefined ? adj.insurance : auto_insurance;
 
-      // 8. income_tax calculation (Central Engine, rounded to nearest 1,000 IQD)
+      // 8. income_tax calculation (Central Engine - exact value per cell, total rounded to nearest 1,000)
       const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
       const auto_income_tax = isExemptFromSsTax
         ? 0
-        : roundToNearest1000(
-            !isNaN(customTaxRate) && customTaxRate > 0
-              ? basic_salary * (customTaxRate / 100)
-              : combinedCalc.item_16_monthly_tax
-          );
+        : (!isNaN(customTaxRate) && customTaxRate > 0
+          ? basic_salary * (customTaxRate / 100)
+          : combinedCalc.item_16_monthly_tax);
 
       const income_tax = adj.incomeTax !== undefined ? adj.incomeTax : auto_income_tax;
 
@@ -2678,11 +2671,14 @@ interface SalaryHoldRecord {
     const hasComment = Boolean(comment?.note);
 
     const isAbsenceDays = fieldKey === 'absence_days' || fieldKey === 'absence';
+    const isSsOrTax = fieldKey === 'social_security' || fieldKey === 'income_tax';
     const formattedValue = isAbsenceDays
       ? Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-      : (isDeduction
-        ? (value > 0 ? `(${Math.round(value).toLocaleString('en-US')})` : '0')
-        : `${prefix}${Math.round(value || 0).toLocaleString('en-US')}`);
+      : isSsOrTax
+        ? (value > 0 ? `(${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})` : '0.00')
+        : (isDeduction
+          ? (value > 0 ? `(${Math.round(value).toLocaleString('en-US')})` : '0')
+          : `${prefix}${Math.round(value || 0).toLocaleString('en-US')}`);
 
     return (
       <td
@@ -3763,8 +3759,8 @@ interface SalaryHoldRecord {
                       {/* 16 */} <td className={`p-3 border-r font-mono font-bold ${isDark ? 'border-white/10 text-emerald-200 bg-[#1e293b]' : 'border-slate-300 text-emerald-900 bg-slate-200'}`}>{(totals.allowances || 0).toLocaleString('en-US')}</td>
                       {/* 17 */} <td className={`p-3 border-r font-mono ${isDark ? 'border-white/10 text-emerald-300' : 'border-slate-300 text-emerald-800'}`}>{(totals.other_addition_non_taxable || 0).toLocaleString('en-US')}</td>
                       {/* 18 */} <td className={`p-3 border-r font-mono font-black ${isDark ? 'border-white/10 text-cyan-200 bg-[#1e293b]' : 'border-slate-300 text-black bg-slate-200'}`}>{(totals.gross || 0).toLocaleString('en-US')} {t('د.ع', 'IQD')}</td>
-                      {/* 19 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.social_security)}</td>
-                      {/* 20 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.income_tax)}</td>
+                      {/* 19 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(Math.round((totals.social_security || 0) / 1000) * 1000)}</td>
+                      {/* 20 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(Math.round((totals.income_tax || 0) / 1000) * 1000)}</td>
                       {/* 21 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.insurance)}</td>
                       {/* 22 */} <td className={`p-3 border-r font-mono payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{formatDeduction(totals.loan_payment)}</td>
                       {/* 23 */} <td className={`p-3 border-r font-mono font-bold payroll-deduction-cell ${isDark ? 'border-white/10 text-red-400' : 'border-slate-300 text-red-600'}`}>{totals.absence_days > 0 ? `${Number(totals.absence_days).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t('يوم', 'days')}` : '0.00'}</td>
