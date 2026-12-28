@@ -4862,12 +4862,12 @@ export const Category3EmployeeView: React.FC = () => {
                                         <td
                                           className={`px-3 py-2 text-start font-mono ${
                                             Number(childAgeDisplay) >= 18
-                                              ? (isDark ? 'text-red-400 font-bold' : 'text-red-800 font-bold')
+                                              ? `payroll-deduction-cell ${isDark ? 'text-red-400 font-bold' : 'text-red-600 font-bold'}`
                                               : (isDark ? 'text-slate-300 font-normal' : 'text-slate-900 font-normal')
                                           }`}
                                           style={{
                                             color: Number(childAgeDisplay) >= 18
-                                              ? (isDark ? '#f87171' : '#991b1b')
+                                              ? (isDark ? '#f87171' : '#dc2626')
                                               : (isDark ? '#cbd5e1' : '#0f172a')
                                           }}
                                         >

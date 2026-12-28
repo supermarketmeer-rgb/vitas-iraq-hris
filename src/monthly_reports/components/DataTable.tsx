@@ -465,7 +465,8 @@ export const DataTable: React.FC<DataTableProps> = ({
                           ageYears--;
                         }
                         if (ageYears >= 18) {
-                          cellStyle = { ...cellStyle, color: isDark ? '#f87171' : '#991b1b', fontWeight: 700 };
+                          colColorClass = `payroll-deduction-cell font-mono font-bold ${isDark ? 'text-red-400' : 'text-red-600'}`;
+                          cellStyle = { ...cellStyle, color: isDark ? '#f87171' : '#dc2626', fontWeight: 700 };
                         } else {
                           cellStyle = { ...cellStyle, color: isDark ? '#e2e8f0' : '#0f172a', fontWeight: 400 };
                         }
