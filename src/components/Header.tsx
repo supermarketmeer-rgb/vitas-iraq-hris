@@ -124,7 +124,7 @@ export const Header: React.FC = () => {
     }
   };
 
-  const activeNotifications = isBranchManager ? scopedNotifications : notifications;
+  const activeNotifications = scopedNotifications;
   const isNotifUnread = (n: any) => !(n.read === true || n.read === 1 || n.is_read === 1 || n.is_read === true);
   const unreadCount = activeNotifications.filter(isNotifUnread).length;
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'urgent'>('all');

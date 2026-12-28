@@ -4,6 +4,7 @@ import { EmptyState } from '../components/EmptyState';
 import { EmployeePortal } from '../components/EmployeePortal';
 import { filterEmployeesBilingual } from '../utils/bilingualSearch';
 import { getBranchName } from '../utils/branchHelper';
+import { getUserEffectivePermissions } from '../utils/permissionHelper';
 import {
   getEmployeeLocalizedName,
   getLocalizedDepartment,
@@ -40,16 +41,39 @@ export const Category2DashboardView: React.FC = () => {
   const [dashSearchQuery, setDashSearchQuery] = useState('');
   const [archiveExpiryAlerts, setArchiveExpiryAlerts] = useState<any[]>([]);
 
-  // Fetch expired / expiring-within-30-days Digital Archive documents for System Overview alerts
+  const effectivePerms = useMemo(() => {
+    return getUserEffectivePermissions(currentUser, currentUser?.role || 'Employee');
+  }, [currentUser]);
+
+  // Super Admin & HR Manager have full company-wide visibility
+  const isSuperAdminOrHR = useMemo(() => {
+    const role = currentUser?.role || '';
+    const username = String(currentUser?.username || '').toLowerCase();
+    return role === 'Super Admin' || role === 'HR Manager' || username === 'admin' || username === 'hrmanager' || currentUser?.id === 1 || currentUser?.id === '1';
+  }, [currentUser]);
+
+  // Fetch expired / expiring-within-30-days Digital Archive documents for System Overview alerts (only for users with Archive or Admin/HR access)
   useEffect(() => {
     if (activeModuleId !== 'dash-overview') return;
+    if (!isSuperAdminOrHR && !effectivePerms.archive) {
+      setArchiveExpiryAlerts([]);
+      return;
+    }
     let cancelled = false;
     fetch('/api/archive/documents?expiry_filter=has_expiry')
       .then(res => (res.ok ? res.json() : []))
       .then((docs) => {
         if (cancelled || !Array.isArray(docs)) return;
+        const scopedEmpIds = new Set(scopedEmployees.map(e => String(e.id || e.employeeId)));
+        const scopedEmpNames = new Set(scopedEmployees.map(e => String(e.fullNameAr || e.fullName || e.name || '').trim().toLowerCase()).filter(Boolean));
         const urgent = docs
           .filter((d: any) => d.status !== 'archived' && d.days_until_expiry !== null && d.days_until_expiry !== undefined && Number(d.days_until_expiry) <= 30)
+          .filter((d: any) => {
+            if (!isBranchManager) return true;
+            const empMatch = (d.employee_id && scopedEmpIds.has(String(d.employee_id))) ||
+              (d.employee_name && scopedEmpNames.has(String(d.employee_name).trim().toLowerCase()));
+            return empMatch;
+          })
           .sort((a: any, b: any) => Number(a.days_until_expiry) - Number(b.days_until_expiry))
           .slice(0, 15)
           .map((d: any) => {
@@ -75,14 +99,7 @@ export const Category2DashboardView: React.FC = () => {
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [activeModuleId]);
-
-  // Super Admin & HR Manager have full company-wide visibility
-  const isSuperAdminOrHR = useMemo(() => {
-    const role = currentUser?.role || '';
-    const username = String(currentUser?.username || '').toLowerCase();
-    return role === 'Super Admin' || role === 'HR Manager' || username === 'admin' || username === 'hrmanager' || currentUser?.id === 1 || currentUser?.id === '1';
-  }, [currentUser]);
+  }, [activeModuleId, isSuperAdminOrHR, effectivePerms.archive, isBranchManager, scopedEmployees]);
 
   // All scoped employees (including resigned, for turnover calculation)
   const allScopedEmployees = useMemo(() => {
@@ -101,11 +118,10 @@ export const Category2DashboardView: React.FC = () => {
     return allScopedEmployees.filter(e => !isResignedOrTerminated(e));
   }, [allScopedEmployees]);
 
-  // Active notifications list: strictly scoped to the manager's branch + urgent Digital Archive expiry alerts
+  // Active notifications list: strictly scoped to the current user's role, permissions, and branch + urgent Digital Archive expiry alerts (if authorized)
   const activeNotifications = useMemo(() => {
-    const base = isBranchManager ? scopedNotifications : notifications;
-    return [...archiveExpiryAlerts, ...base];
-  }, [isBranchManager, scopedNotifications, notifications, archiveExpiryAlerts]);
+    return [...archiveExpiryAlerts, ...scopedNotifications];
+  }, [scopedNotifications, archiveExpiryAlerts]);
 
   // Active leave requests: scoped to the permitted employees
   const activeLeaveRequests = useMemo(() => {

@@ -2,6 +2,7 @@
  * Utility for localizing Branch and Office names across the application.
  * Ensures consistent, high-fidelity English and Arabic names for all Iraqi branches.
  */
+import { getUserEffectivePermissions } from './permissionHelper';
 
 export const BRANCH_NAMES_MAP: Record<string, { ar: string; en: string }> = {
   // Baghdad offices / branches
@@ -528,6 +529,75 @@ export function filterEmployeesForUser(employees: any[], user?: any, role?: stri
  * Ensures notifications pertaining to other branches are not mixed in,
  * while keeping branch-relevant alerts, employees' alerts, and general company announcements.
  */
+function classifyNotificationDomains(notif: any): string[] {
+  const link = String(notif?.link_url || notif?.actionUrl || '').toLowerCase();
+  const text = `${notif?.title || ''} ${notif?.message || ''} ${notif?.target_audience || ''} ${link}`.toLowerCase();
+  const domains: string[] = [];
+
+  if (
+    link.includes('recruit') || link.includes('candidate') || link.includes('vacancy') ||
+    /توظيف|مرشح|مرشحين|مقابلة|مقابلات|شاغر|شواغر|عرض وظيفي|لجنة|recruit|candidate|interview|vacancy|hiring|job offer/.test(text)
+  ) {
+    domains.push('recruitment');
+  }
+  if (
+    link.includes('payroll') || link.includes('pay-') || link.includes('incentive') || link.includes('tax') ||
+    /راتب|رواتب|بيرول|حافز|حوافز|ضريبة|ضمان|سلفة|استقطاع|مكافأة|نقل المبالغ|payroll|salary|incentive|tax|social security|allowance|deduction|bank transfer/.test(text)
+  ) {
+    domains.push('payroll');
+  }
+  if (
+    link.includes('leave') || link.includes('att-') || link.includes('attendance') ||
+    /إجازة|اجازة|إجازات|اجازات|حضور|غياب|بصمة|تأخير|دوام|مغادرة|leave|attendance|absence|fingerprint|tardy/.test(text)
+  ) {
+    domains.push('attendance');
+  }
+  if (
+    link.includes('archive') || link.includes('expiry') ||
+    /أرشيف|ارشيف|وثيقة|وثائق|عقد|عقود|انتهاء الصلاحية|منتهية الصلاحية|قريبة الانتهاء|archive|document|contract|expiry|expired/.test(text)
+  ) {
+    domains.push('archive');
+  }
+  if (
+    link.includes('emp-') || link.includes('employee') ||
+    /موظف|موظفين|مدخل بيانات|إدخال بيانات|ادخال بيانات|تحديث بيانات|استقالة|إنهاء خدمة|تنقلات|ترفيع|مباشرة|employee|staff|data entry|onboarding|resign|termination|transfer|promotion/.test(text)
+  ) {
+    domains.push('employees');
+  }
+  if (
+    link.includes('perf-') || link.includes('appraisal') ||
+    /تقييم|أداء|اداء|تدريب|appraisal|performance|training/.test(text)
+  ) {
+    domains.push('performance');
+  }
+  if (
+    link.includes('asset') ||
+    /عهدة|عهد|أصل|أصول|asset|custody/.test(text)
+  ) {
+    domains.push('assets');
+  }
+  if (
+    link.includes('driver') ||
+    /سائق|سائقين|مركبة|آلية|اليات|driver|vehicle/.test(text)
+  ) {
+    domains.push('drivers');
+  }
+  if (
+    link.includes('risk') || link.includes('compliance') ||
+    /مخاطر|امتثال|تدقيق|risk|compliance|audit/.test(text)
+  ) {
+    domains.push('risk');
+  }
+  if (
+    link.includes('sys-') || link.includes('settings') || link.includes('users') ||
+    /إعدادات|اعدادات|مستخدم|مستخدمين|صلاحيات|جلسات|نسخ احتياطي|settings|permission|session|backup/.test(text)
+  ) {
+    domains.push('settings');
+  }
+
+  return domains;
+}
+
 export function filterNotificationsForUser(
   notifications: any[],
   user?: any,
@@ -535,43 +605,88 @@ export function filterNotificationsForUser(
   scopedEmployees?: any[]
 ): any[] {
   if (!Array.isArray(notifications)) return [];
-  if (!isBranchManager(user, role)) return notifications;
 
+  const resolvedRole = String(role || user?.role || '').trim();
+  const username = String(user?.username || '').toLowerCase();
+  const isFullAdmin =
+    resolvedRole === 'Super Admin' ||
+    resolvedRole === 'Admin' ||
+    resolvedRole === 'General Manager' ||
+    resolvedRole === 'HR Manager' ||
+    username === 'admin' ||
+    username === 'hrmanager' ||
+    user?.id === 1 ||
+    user?.id === '1';
+
+  if (isFullAdmin) return notifications;
+
+  const effectivePerms = getUserEffectivePermissions(user || null, resolvedRole || 'Employee');
+  const branchMgr = isBranchManager(user, resolvedRole);
   const branch = getUserBranch(user);
   const branchKey = normalizeBranchKey(branch);
   const scopedEmpNames = Array.isArray(scopedEmployees)
-    ? scopedEmployees.map(e => String(e.fullNameAr || e.fullName || e.name || e.full_name_ar || '').toLowerCase())
+    ? scopedEmployees.map(e => String(e.fullNameAr || e.fullName || e.name || e.full_name_ar || '').toLowerCase()).filter(Boolean)
     : [];
 
-  return notifications.filter(notif => {
-    // 1. General system announcements / company news are kept
-    if (notif.type === 'news' || notif.type === 'info') {
-      const msg = `${notif.title || ''} ${notif.message || ''}`.toLowerCase();
-      // If it mentions a specific other branch, exclude it
-      const otherBranches = ['بغداد', 'البصرة', 'النجف', 'الحلة', 'الكوت', 'كربلاء', 'السليمانية', 'أربيل', 'الموصل'];
-      const mentionsOtherBranch = otherBranches.some(b => {
-        const bKey = normalizeBranchKey(b);
-        return bKey !== branchKey && msg.includes(bKey);
-      });
-      if (mentionsOtherBranch && !msg.includes(branchKey)) {
-        return false;
-      }
-      return true;
-    }
+  const userIdentifiers = [
+    user?.id ? String(user.id).toLowerCase() : '',
+    user?.employeeId ? String(user.employeeId).toLowerCase() : '',
+    user?.name ? String(user.name).toLowerCase() : '',
+    username
+  ].filter(v => v.length > 1);
 
+  return notifications.filter(notif => {
     const text = `${notif.title || ''} ${notif.message || ''}`.toLowerCase();
 
-    // 2. If mentions manager's branch
-    if (branchKey && text.includes(branchKey)) {
+    // 1. User-targeted notifications: only show to that specific user
+    if (notif.user_id !== null && notif.user_id !== undefined && String(notif.user_id).trim() !== '') {
+      const targetUid = String(notif.user_id).toLowerCase();
+      const matchesUser = userIdentifiers.some(id => id === targetUid);
+      if (!matchesUser) return false;
+    }
+
+    // 2. Branch Manager scope check (branch + scoped employees)
+    if (branchMgr) {
+      if (notif.type === 'news' || notif.type === 'info') {
+        const otherBranches = ['بغداد', 'البصرة', 'النجف', 'الحلة', 'الكوت', 'كربلاء', 'السليمانية', 'أربيل', 'الموصل'];
+        const mentionsOtherBranch = otherBranches.some(b => {
+          const bKey = normalizeBranchKey(b);
+          return bKey !== branchKey && text.includes(bKey);
+        });
+        if (mentionsOtherBranch && !text.includes(branchKey)) {
+          return false;
+        }
+      } else {
+        const matchesBranch = Boolean(branchKey && text.includes(branchKey));
+        const matchesScopedEmp = scopedEmpNames.some(name => name.length > 2 && text.includes(name));
+        if (!matchesBranch && !matchesScopedEmp) {
+          return false;
+        }
+      }
+    }
+
+    // 3. General company news is visible to all (subject to branch check above)
+    if (notif.type === 'news') {
       return true;
     }
 
-    // 3. If mentions an employee from this manager's office
-    if (scopedEmpNames.some(name => name.length > 2 && text.includes(name))) {
+    // 4. Personal notifications mentioning the current user directly
+    const mentionsCurrentUser = userIdentifiers.some(id => id.length > 2 && text.includes(id));
+    if (mentionsCurrentUser) {
       return true;
     }
 
-    // 4. Default: keep only if not mentioning another branch
-    return false;
+    // 5. Role / Module permission domain filtering
+    const domains = classifyNotificationDomains(notif);
+    if (domains.length > 0) {
+      return domains.some(domain => Boolean((effectivePerms as any)[domain]));
+    }
+
+    // 6. Regular Employee with no module domains matched: only personal/news alerts
+    if (resolvedRole === 'Employee' && !effectivePerms.employees && !effectivePerms.recruitment && !effectivePerms.payroll) {
+      return false;
+    }
+
+    return true;
   });
 }
