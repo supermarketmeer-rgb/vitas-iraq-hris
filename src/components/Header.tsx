@@ -1146,7 +1146,7 @@ export const Header: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
-                    setActiveModuleId('pay-register');
+                    setActiveModuleId('payroll-mgmt');
                     setShowPayrollNotifModal(false);
                   }}
                   className="px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition-all flex items-center gap-1.5 cursor-pointer"
