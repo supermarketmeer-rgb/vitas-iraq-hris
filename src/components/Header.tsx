@@ -549,19 +549,26 @@ export const Header: React.FC = () => {
         {canViewPayrollAlerts && (
           <button
             onClick={() => setShowPayrollNotifModal(true)}
+            style={{ color: '#ffffff' }}
             className={`payroll-alerts-btn px-3 py-1.5 rounded-xl transition-all relative border flex items-center gap-2 text-xs font-bold cursor-pointer ${
               unreadPayrollCount > 0
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-lg shadow-amber-500/30 animate-pulse hover:bg-amber-500/30'
+                ? 'bg-amber-500/20 text-white border-amber-400 shadow-lg shadow-amber-500/30 animate-pulse hover:bg-amber-500/30'
                 : isDark
                   ? 'bg-[#06080d] text-white border-teal-500/40 hover:text-teal-400 hover:border-teal-400'
                   : 'bg-white/10 text-white border-white/20 hover:bg-white/20 hover:border-teal-400'
             }`}
             title={t('نافذة تنبيهات مسؤول الرواتب', 'Payroll Officer Notifications')}
           >
-            <span className={`material-symbols-outlined text-lg ${unreadPayrollCount > 0 ? 'text-amber-300' : 'text-teal-400'}`}>
+            <span
+              className="material-symbols-outlined text-lg text-white"
+              style={{ color: '#ffffff' }}
+            >
               payments
             </span>
-            <span className="whitespace-nowrap">
+            <span
+              className="whitespace-nowrap text-white"
+              style={{ color: '#ffffff' }}
+            >
               {t('تنبيهات الرواتب', 'Payroll Alerts')}
             </span>
             {unreadPayrollCount > 0 && (
