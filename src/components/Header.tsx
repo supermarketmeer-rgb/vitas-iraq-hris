@@ -141,12 +141,15 @@ export const Header: React.FC = () => {
 
   // Payroll Officer Notifications (filtered specifically for payroll/salary/incentives/tax/social-security/allowances)
   const effectivePerms = getUserEffectivePermissions(currentUser, currentUser?.role || 'Employee');
+  const payrollJobOrRole = `${currentUser?.role || ''} ${currentUser?.job_title || ''} ${(currentUser as any)?.position_ar || ''} ${(currentUser as any)?.position_en || ''}`.toLowerCase();
   const canViewPayrollAlerts = Boolean(
     effectivePerms.isSuperAdmin ||
     effectivePerms.payroll ||
+    currentUser?.can_manage_finance ||
     currentUser?.role === 'Admin' ||
     currentUser?.role === 'HR Manager' ||
-    currentUser?.role === 'General Manager'
+    currentUser?.role === 'General Manager' ||
+    /رواتب|راتب|بيرول|payroll|finance|مالي/.test(payrollJobOrRole)
   );
 
   const isPayrollNotification = (n: any) => {
@@ -558,7 +561,7 @@ export const Header: React.FC = () => {
             <span className={`material-symbols-outlined text-lg ${unreadPayrollCount > 0 ? 'text-amber-300' : 'text-teal-400'}`}>
               payments
             </span>
-            <span className="hidden md:inline whitespace-nowrap">
+            <span className="whitespace-nowrap">
               {t('تنبيهات الرواتب', 'Payroll Alerts')}
             </span>
             {unreadPayrollCount > 0 && (
