@@ -211,7 +211,7 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
 
   const [branchTargetOverrides, setBranchTargetOverrides] = useState<Record<string, boolean>>(() => {
     try {
-      const raw = localStorage.getItem('vitas_branch_target_overrides_v1');
+      const raw = localStorage.getItem('vitas_incentive_branch_target_overrides');
       return raw ? JSON.parse(raw) : {};
     } catch {
       return {};
@@ -221,7 +221,7 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
   useEffect(() => {
     const syncOverrides = () => {
       try {
-        const raw = localStorage.getItem('vitas_branch_target_overrides_v1');
+        const raw = localStorage.getItem('vitas_incentive_branch_target_overrides');
         setBranchTargetOverrides(raw ? JSON.parse(raw) : {});
       } catch {}
     };
@@ -470,14 +470,16 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
       const officeNameAr = mapped?.ar || getBranchName(officeKey, 'ar') || officeKey;
       const officeNameEn = mapped?.en || getBranchName(officeKey, 'en') || officeKey;
 
-      // Respect manual overrides from vitas_branch_target_overrides_v1 (synced with IncentiveReportView)
+      // Respect manual overrides from vitas_incentive_branch_target_overrides (synced with IncentiveReportView)
       const overrideEntry = Object.entries(branchTargetOverrides).find(([k]) => {
         const kl = k.trim().toLowerCase();
-        return (
-          kl === data.rawOfficeName.trim().toLowerCase() ||
-          kl === officeNameEn.trim().toLowerCase() ||
-          kl === officeKey.trim().toLowerCase()
-        );
+        const rawL = data.rawOfficeName.trim().toLowerCase();
+        const enL = officeNameEn.trim().toLowerCase();
+        const keyL = officeKey.trim().toLowerCase();
+        if (kl === rawL || kl === enL || kl === keyL) return true;
+        if (kl === 'hilla' && (enL.includes('hilla') || keyL.includes('hilla'))) return true;
+        if ((enL === 'babylon - hilla' || keyL === 'hilla') && kl.includes('hilla')) return true;
+        return false;
       });
       const reachedTarget = overrideEntry ? Boolean(overrideEntry[1]) : autoReachedTarget;
 
@@ -1132,14 +1134,14 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
                           <button
                             type="button"
                             onClick={() => {
-                              const targetBranchKey = office.officeNameEn || office.rawOfficeName || office.officeKey;
+                              const targetBranchKey = office.rawOfficeName || office.officeNameEn || office.officeKey;
                               if (onToggleBranchTarget) {
                                 onToggleBranchTarget(targetBranchKey, office.reachedTarget);
                               } else {
                                 const next = { ...branchTargetOverrides, [targetBranchKey]: !office.reachedTarget };
                                 setBranchTargetOverrides(next);
                                 try {
-                                  localStorage.setItem('vitas_branch_target_overrides_v1', JSON.stringify(next));
+                                  localStorage.setItem('vitas_incentive_branch_target_overrides', JSON.stringify(next));
                                   window.dispatchEvent(new CustomEvent('vitas_branch_target_overrides_updated', { detail: next }));
                                 } catch {}
                               }
