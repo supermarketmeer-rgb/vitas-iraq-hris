@@ -999,7 +999,7 @@ export const Category3EmployeeView: React.FC = () => {
   }, [childrenList, spouseAllowance, childAllowance, gender, spouseEmployedHere]);
 
   const persistChildrenImmediately = async (updatedList: EmployeeChild[]) => {
-    const targetEmpId = editingEmpId || selectedEmployee?.id;
+    const targetEmpId = selectedEmpId || selectedEmployee?.id;
     if (!targetEmpId) return;
 
     // Update employees list & localStorage immediately so UI/Profile stays in sync
@@ -1014,10 +1014,6 @@ export const Category3EmployeeView: React.FC = () => {
       } catch (err) { }
       return updated;
     });
-
-    if (selectedEmployee && (String(selectedEmployee.id) === String(targetEmpId) || String(selectedEmployee.employeeId) === String(targetEmpId))) {
-      setSelectedEmployee(prev => prev ? { ...prev, childrenList: updatedList } : prev);
-    }
 
     try {
       const res = await fetch(`/api/employees/${encodeURIComponent(String(targetEmpId))}/children`, {
