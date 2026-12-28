@@ -58,34 +58,53 @@ const BILINGUAL_ENUM_MAP: Record<string, { en: string; ar: string }> = {
   'منتهية خدمته': { en: 'Terminated', ar: 'منتهية خدمته' },
   'n/a': { en: 'N/A', ar: 'غير محدد' },
   'غير محدد': { en: 'N/A', ar: 'غير محدد' },
+  married: { en: 'Married', ar: 'متأهل' },
+  'متأهل': { en: 'Married', ar: 'متأهل' },
+  'متزوج': { en: 'Married', ar: 'متأهل' },
+  single: { en: 'Single', ar: 'أعزب' },
+  'أعزب': { en: 'Single', ar: 'أعزب' },
+  divorced: { en: 'Divorced', ar: 'مطلق' },
+  'مطلق': { en: 'Divorced', ar: 'مطلق' },
+  widowed: { en: 'Widowed', ar: 'أرمل' },
+  'أرمل': { en: 'Widowed', ar: 'أرمل' },
 };
 
 function resolveLocalizedValue(row: any, colKey: string, isAr: boolean): any {
   const langSuffix = isAr ? 'Ar' : 'En';
   const langKey = `${colKey}${langSuffix}`;
-  if (row[langKey] !== undefined && row[langKey] !== null && row[langKey] !== '') {
-    return row[langKey];
-  }
-  const raw = row[colKey];
-  if (raw === null || raw === undefined || raw === '' || typeof raw === 'number') {
-    return raw;
-  }
-  const str = String(raw).trim();
-  const enumHit = BILINGUAL_ENUM_MAP[str.toLowerCase()];
-  if (enumHit) {
-    return isAr ? enumHit.ar : enumHit.en;
-  }
   const lang = isAr ? 'ar' : 'en';
+  const raw = row[colKey];
+  const preferred = (row[langKey] !== undefined && row[langKey] !== null && row[langKey] !== '')
+    ? row[langKey]
+    : raw;
+
+  if (preferred === null || preferred === undefined || preferred === '' || typeof preferred === 'number') {
+    return preferred;
+  }
+
+  const str = String(preferred).trim();
+
   if (colKey === 'office' || colKey === 'branch') {
     return getBranchName(row.officeAr || str, row.officeEn || str, lang);
   }
   if (colKey === 'department') {
-    return getLocalizedDepartment(str, lang);
+    const localized = getLocalizedDepartment(str, lang);
+    // If preferred had untranslated text in the other language, try the base raw field too
+    if (localized === str && raw && String(raw).trim() !== str) {
+      return getLocalizedDepartment(String(raw).trim(), lang);
+    }
+    return localized;
   }
   if (colKey === 'position' || colKey === 'position1' || colKey === 'position2' || colKey === 'microfinPosition' || colKey === 'microfinHeadcount') {
     return getLocalizedJobTitle(str, lang);
   }
-  return raw;
+
+  const enumHit = BILINGUAL_ENUM_MAP[str.toLowerCase()];
+  if (enumHit) {
+    return isAr ? enumHit.ar : enumHit.en;
+  }
+
+  return preferred;
 }
 
 function isDeductionColumn(colKey: string): boolean {
