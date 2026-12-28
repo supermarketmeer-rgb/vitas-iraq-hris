@@ -893,6 +893,7 @@ export const Category3EmployeeView: React.FC = () => {
   // Tab 6: new child row inputs
   const [newChildName, setNewChildName] = useState('');
   const [newChildDob, setNewChildDob] = useState('');
+  const [childrenSaveStatus, setChildrenSaveStatus] = useState<{ type: 'saving' | 'saved' | 'error'; text: string } | null>(null);
   const [newChildRelation, setNewChildRelation] = useState<'ولد' | 'بنت'>('ولد');
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
 
@@ -1000,13 +1001,22 @@ export const Category3EmployeeView: React.FC = () => {
 
   const persistChildrenImmediately = async (updatedList: EmployeeChild[]) => {
     const targetEmpId = selectedEmpId || selectedEmployee?.id;
-    if (!targetEmpId) return;
+    setChildrenDetails(updatedList.length > 0 ? JSON.stringify(updatedList) : '');
+    if (!targetEmpId) {
+      setChildrenSaveStatus({
+        type: 'saved',
+        text: t('تمت الإضافة في القائمة (سيتم الحفظ مع الموظف الجديد)', 'Added to list (will save with new employee)'),
+      });
+      return;
+    }
+
+    setChildrenSaveStatus({ type: 'saving', text: t('جارٍ الحفظ في قاعدة البيانات...', 'Saving to database...') });
 
     // Update employees list & localStorage immediately so UI/Profile stays in sync
     setEmployees(prev => {
       const updated = prev.map(e =>
         String(e.id) === String(targetEmpId) || String(e.employeeId) === String(targetEmpId)
-          ? { ...e, childrenList: updatedList }
+          ? { ...e, childrenList: updatedList, childrenDetails: updatedList.length > 0 ? JSON.stringify(updatedList) : '' }
           : e
       );
       try {
@@ -1023,10 +1033,14 @@ export const Category3EmployeeView: React.FC = () => {
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        console.warn('Could not persist children immediately:', errData?.error || res.status);
+        const msg = errData?.error || `HTTP ${res.status}`;
+        setChildrenSaveStatus({ type: 'error', text: t(`تعذر الحفظ: ${msg}`, `Save failed: ${msg}`) });
+      } else {
+        setChildrenSaveStatus({ type: 'saved', text: t('تم حفظ بيانات الأطفال بنجاح', 'Children saved to database') });
+        setTimeout(() => setChildrenSaveStatus(null), 3500);
       }
-    } catch (e) {
-      console.warn('Network error persisting children immediately:', e);
+    } catch (e: any) {
+      setChildrenSaveStatus({ type: 'error', text: t(`خطأ في الاتصال: ${e?.message || e}`, `Network error: ${e?.message || e}`) });
     }
   };
 
@@ -4869,6 +4883,21 @@ export const Category3EmployeeView: React.FC = () => {
                             </div>
                           </div>
 
+                          {childrenSaveStatus && (
+                            <div className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-2 ${
+                              childrenSaveStatus.type === 'error'
+                                ? 'bg-rose-500/15 border-rose-500/40 text-rose-500'
+                                : childrenSaveStatus.type === 'saving'
+                                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
+                                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500'
+                            }`}>
+                              <span className="material-symbols-outlined text-sm">
+                                {childrenSaveStatus.type === 'error' ? 'error' : childrenSaveStatus.type === 'saving' ? 'sync' : 'check_circle'}
+                              </span>
+                              <span>{childrenSaveStatus.text}</span>
+                            </div>
+                          )}
+
                           {/* Children list table */}
                           {childrenList.length > 0 ? (
                             <div className="rounded-xl border border-white/10 overflow-hidden">
@@ -5782,10 +5811,26 @@ export const Category3EmployeeView: React.FC = () => {
                       {/* 7. FAMILY TAB */}
                       {profileViewTab === 'family' && (
                         <div className="space-y-2 animate-in fade-in duration-200">
-                          <h3 className={`font-bold text-xs ${isDark ? 'text-blue-400' : 'text-blue-700'} flex items-center gap-1.5 border-b ${isDark ? 'border-white/10' : 'border-slate-200'} pb-1`}>
-                            <span className="material-symbols-outlined text-sm">family_restroom</span>
-                            {t('سجل عائلة الموظف', 'Employee Family Record')}
-                          </h3>
+                          <div className={`flex items-center justify-between border-b ${isDark ? 'border-white/10' : 'border-slate-200'} pb-1`}>
+                            <h3 className={`font-bold text-xs ${isDark ? 'text-blue-400' : 'text-blue-700'} flex items-center gap-1.5`}>
+                              <span className="material-symbols-outlined text-sm">family_restroom</span>
+                              {t('سجل عائلة الموظف', 'Employee Family Record')}
+                            </h3>
+                            {canWrite() && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleLoadEmployeeData(selectedEmployee);
+                                  setActiveTab(6);
+                                  setActiveModuleId('emp-edit');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <span className="material-symbols-outlined text-xs">add_circle</span>
+                                <span>{t('إضافة / تعديل الأبناء', 'Add / Edit Children')}</span>
+                              </button>
+                            )}
+                          </div>
                           <div className="space-y-2">
                             <div className={`p-2.5 rounded-xl ${isDark ? 'bg-white/5 border-white/10' : 'bg-slate-50 border-slate-200'} space-y-1.5 shadow-xs text-xs`}>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

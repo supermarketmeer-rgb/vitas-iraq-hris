@@ -3189,7 +3189,7 @@ app.put('/api/employees/:id/children', async (req, res) => {
     const rawList = Array.isArray(req.body?.childrenList) ? req.body.childrenList : [];
 
     // Resolve authoritative DB row ID
-    let empRows = await query('SELECT id FROM employees WHERE id = ?', [rawId]).catch(() => []);
+    let empRows = await query('SELECT id FROM employees WHERE CAST(id AS CHAR) = ?', [rawId]).catch(() => []);
     if (!empRows || empRows.length === 0) {
       empRows = await query(
         'SELECT id FROM employees WHERE employee_id = ? OR badge_no = ? LIMIT 1',
@@ -3223,6 +3223,7 @@ app.put('/api/employees/:id/children', async (req, res) => {
 
     const childrenJson = processedChildren.length > 0 ? JSON.stringify(processedChildren) : null;
     await query('UPDATE employees SET children_details = ? WHERE id = ?', [childrenJson, dbEmpId]);
+    await query('UPDATE employees SET children_json = ? WHERE id = ?', [childrenJson, dbEmpId]).catch(() => { });
 
     // Sync normalized employee_children table
     await query('DELETE FROM employee_children WHERE employee_id = ?', [dbEmpId]).catch(() => { });
