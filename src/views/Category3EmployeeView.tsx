@@ -4859,7 +4859,20 @@ export const Category3EmployeeView: React.FC = () => {
                                               : 'bg-pink-500/15 text-pink-400 border border-pink-500/20'
                                             }`}>{((child.relation === 'ولد' || child.relation === 'Son') ? t('ولد', 'Son') : t('بنت', 'Daughter'))}</span>
                                         </td>
-                                        <td className="px-3 py-2 text-start text-slate-300 font-mono">{child.dob || '-'}</td>
+                                        <td
+                                          className={`px-3 py-2 text-start font-mono ${
+                                            Number(childAgeDisplay) >= 18
+                                              ? (isDark ? 'text-red-400 font-bold' : 'text-red-800 font-bold')
+                                              : (isDark ? 'text-slate-300 font-normal' : 'text-slate-900 font-normal')
+                                          }`}
+                                          style={{
+                                            color: Number(childAgeDisplay) >= 18
+                                              ? (isDark ? '#f87171' : '#991b1b')
+                                              : (isDark ? '#cbd5e1' : '#0f172a')
+                                          }}
+                                        >
+                                          {child.dob || '-'}
+                                        </td>
                                         <td className="px-3 py-2 text-start">
                                           <span className={`px-2.5 py-0.5 rounded-full border font-bold font-mono text-[10px] ${
                                             isDark
