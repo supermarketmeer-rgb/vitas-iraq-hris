@@ -34,6 +34,49 @@ export async function buildLiveReportsDataset(queryFn) {
     WHERE status = 'Active' OR status IS NULL
   `).catch(() => []);
 
+  // 4b. Fetch employee children for Marital Status & Children report
+  const rawChildren = await queryFn(`
+    SELECT * FROM employee_children
+    ORDER BY employee_id ASC, dob ASC
+  `).catch(() => []);
+
+  const formatChildDob = (val) => {
+    if (!val) return '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return val.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    return iso ? iso[1] : s;
+  };
+
+  const childrenByEmpKey = new Map();
+  for (const ch of rawChildren) {
+    const key = String(ch.employee_id || '').trim();
+    if (!key) continue;
+    if (!childrenByEmpKey.has(key)) childrenByEmpKey.set(key, []);
+    childrenByEmpKey.get(key).push(ch);
+  }
+
+  // Canonicalize branch names so Reports match Payroll branch names (e.g. no "Babylon-Hashmiya" mismatch)
+  const CANONICAL_BRANCH_MAP = {
+    'babylon-hashmiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'babylon - hashmiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'babylon-hashimiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'babylon - hashimiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'hashmiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'hashimiya': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'hashimiyah': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'بابل - الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'بابل_الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
+    'babylon-hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
+    'babylon - hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
+    'hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
+    'الحلة': { ar: 'بابل - الحلة', en: 'Hilla' },
+    'بابل - الحلة': { ar: 'بابل - الحلة', en: 'Hilla' }
+  };
+
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const previousMonth = `${now.getFullYear()}-${String(now.getMonth()).padStart(2, '0')}`;
@@ -102,8 +145,12 @@ export async function buildLiveReportsDataset(queryFn) {
     const matchedBranch = branchLookup.get(rawOffice.toLowerCase()) ||
       branchLookup.get(String(emp.location_ar || '').trim().toLowerCase()) ||
       branchLookup.get(String(emp.location_en || '').trim().toLowerCase());
-    const officeAr = String(emp.location_ar || matchedBranch?.ar || emp.branch || 'الإدارة العامة').trim();
-    const officeEn = String(emp.location_en || matchedBranch?.en || emp.branch || 'Head Office').trim();
+    const canonicalBranch =
+      CANONICAL_BRANCH_MAP[String(emp.location_en || '').trim().toLowerCase()] ||
+      CANONICAL_BRANCH_MAP[rawOffice.toLowerCase()] ||
+      CANONICAL_BRANCH_MAP[String(emp.location_ar || '').trim().toLowerCase()];
+    const officeAr = String(canonicalBranch?.ar || emp.branch || matchedBranch?.ar || emp.location_ar || 'الإدارة العامة').trim();
+    const officeEn = String(canonicalBranch?.en || matchedBranch?.en || emp.branch_en || emp.location_en || emp.branch || 'Head Office').trim();
     const office = officeEn;
 
     const departmentAr = String(emp.department_ar || emp.department || 'العمليات وإدارة الفروع').trim();
@@ -199,9 +246,38 @@ export async function buildLiveReportsDataset(queryFn) {
     const statusLower = String(emp.status || '').trim().toLowerCase();
     const isTerminated = statusLower === 'terminated' || statusLower === 'inactive' || statusLower === 'resigned';
 
+    // Marital Status & Children (for Marital Status & Children Report)
+    const rawMarital = String(emp.marital_status || '').trim().toLowerCase();
+    const maritalStatusAr =
+      rawMarital === 'married' || rawMarital === 'متأهل' || rawMarital === 'متزوج' ? 'متأهل' :
+      rawMarital === 'single' || rawMarital === 'أعزب' ? 'أعزب' :
+      rawMarital === 'divorced' || rawMarital === 'مطلق' ? 'مطلق' :
+      rawMarital === 'widow' || rawMarital === 'widowed' || rawMarital === 'أرمل' ? 'أرمل' : 'غير محدد';
+    const maritalStatusEn =
+      maritalStatusAr === 'متأهل' ? 'Married' :
+      maritalStatusAr === 'أعزب' ? 'Single' :
+      maritalStatusAr === 'مطلق' ? 'Divorced' :
+      maritalStatusAr === 'أرمل' ? 'Widowed' : 'N/A';
+
+    const empChildren =
+      childrenByEmpKey.get(String(emp.id)) ||
+      childrenByEmpKey.get(String(emp.employee_id || '')) ||
+      childrenByEmpKey.get(String(emp.badge_no || '')) ||
+      [];
+    const childrenDobsList = empChildren.map(c => formatChildDob(c.dob)).filter(Boolean);
+    const childrenDobs = childrenDobsList.length > 0 ? childrenDobsList.join(' , ') : '—';
+    const childrenDetails = empChildren.length > 0
+      ? empChildren.map(c => {
+          const dob = formatChildDob(c.dob);
+          const rel = (c.relation === 'ولد' || c.relation === 'Son') ? 'Son' : 'Daughter';
+          return `${c.name || rel}${dob ? ` (${dob})` : ''}`;
+        }).join(' | ')
+      : '—';
+
     // Standardized Employee Object
     const empObj = {
       id: empId,
+      badgeNo: badge,
       num: idx,
       name: nameEn,
       nameEn: nameEn,
@@ -248,6 +324,12 @@ export async function buildLiveReportsDataset(queryFn) {
       monthlyBasicSalary: basicSalary,
       annualAllowances: totalAllowances * 12,
       monthlyAllowances: totalAllowances,
+      maritalStatus: maritalStatusEn,
+      maritalStatusEn,
+      maritalStatusAr,
+      childrenCount: empChildren.length,
+      childrenDobs,
+      childrenDetails,
       citizenship: citizenshipEn,
       citizenshipEn: citizenshipEn,
       citizenshipAr: citizenshipAr

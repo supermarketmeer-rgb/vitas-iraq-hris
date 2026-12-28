@@ -300,6 +300,34 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     ]
   },
   {
+    id: 'emp_marital_children',
+    category: 'EMPLOYEE',
+    titleEn: 'Marital Status & Children Report',
+    titleAr: 'تقرير الحالة الزوجية والأبناء وتواريخ الميلاد',
+    descriptionEn: 'Displays each employee marital status, number of children, children dates of birth, and children details synced live from the database.',
+    descriptionAr: 'يعرض الحالة الزوجية لكل موظف وعدد الأطفال وتواريخ ميلادهم وتفاصيلهم محدّثاً تلقائياً من قاعدة البيانات.',
+    supportLevel: 'FULL',
+    dataSourceNote: 'Live MySQL Sync: employees + employee_children',
+    columns: [
+      { key: 'num', headerEn: '#', headerAr: '#', type: 'number', width: 60 },
+      { key: 'badgeNo', headerEn: 'Badge No.', headerAr: 'رقم الباج', type: 'string', width: 110 },
+      { key: 'name', headerEn: 'Employee Name', headerAr: 'اسم الموظف', type: 'string', width: 200 },
+      { key: 'office', headerEn: 'Office Location', headerAr: 'المكتب / الفرع', type: 'string', width: 150 },
+      { key: 'department', headerEn: 'Department', headerAr: 'القسم', type: 'string', width: 160 },
+      { key: 'maritalStatus', headerEn: 'Marital Status', headerAr: 'الحالة الزوجية', type: 'string', width: 130 },
+      { key: 'childrenCount', headerEn: 'Children Count', headerAr: 'عدد الأطفال', type: 'number', width: 120 },
+      { key: 'childrenDobs', headerEn: 'Children Dates of Birth', headerAr: 'تواريخ ميلاد الأطفال', type: 'string', width: 240 },
+      { key: 'childrenDetails', headerEn: 'Children Details', headerAr: 'تفاصيل الأطفال', type: 'string', width: 280 }
+    ],
+    defaultColumns: ['num', 'badgeNo', 'name', 'office', 'maritalStatus', 'childrenCount', 'childrenDobs', 'childrenDetails'],
+    defaultSort: { key: 'childrenCount', direction: 'desc' },
+    kpis: ['kpi_mc_total_staff', 'kpi_mc_married', 'kpi_mc_total_children', 'kpi_mc_with_children'],
+    recommendedCharts: [
+      { type: 'donut', titleEn: 'Staff by Marital Status', titleAr: 'توزيع الموظفين حسب الحالة الزوجية', xAxis: 'maritalStatus', yAxis: 'count' },
+      { type: 'column', titleEn: 'Children Count by Office', titleAr: 'عدد الأطفال حسب المكتب', xAxis: 'office', yAxis: 'childrenCount' }
+    ]
+  },
+  {
     id: 'emp_new_hires',
     category: 'EMPLOYEE',
     titleEn: 'New Hires & Onboarding Report',

@@ -356,6 +356,30 @@ export function generateReportData(filters: FilterState): any[] {
       return res;
     }
 
+    case 'emp_marital_children': {
+      return dataset.employees
+        .filter(emp => !emp.isTerminated && matchesFilters(emp, filters))
+        .map((emp: any, i: number) => ({
+          num: i + 1,
+          badgeNo: emp.badgeNo || emp.id,
+          name: emp.name,
+          nameEn: emp.nameEn,
+          nameAr: emp.nameAr,
+          office: emp.office,
+          officeEn: emp.officeEn,
+          officeAr: emp.officeAr,
+          department: emp.department,
+          departmentEn: emp.departmentEn,
+          departmentAr: emp.departmentAr,
+          maritalStatus: emp.maritalStatus || 'N/A',
+          maritalStatusEn: emp.maritalStatusEn || emp.maritalStatus || 'N/A',
+          maritalStatusAr: emp.maritalStatusAr || emp.maritalStatus || 'غير محدد',
+          childrenCount: Number(emp.childrenCount || 0),
+          childrenDobs: emp.childrenDobs || '—',
+          childrenDetails: emp.childrenDetails || '—'
+        }));
+    }
+
     case 'emp_department': {
       const deptMap = new Map<string, any>();
       const activeEmps = dataset.employees.filter(e => !e.isTerminated);
@@ -848,6 +872,64 @@ export function computeKpiCards(reportId: string, filters: FilterState, rows: an
       isPositive: true,
       descriptionEn: 'Staff organizational loyalty & stability',
       descriptionAr: 'مؤشر الاستقرار الوظيفي وسنوات الخدمة'
+    });
+  } else if (reportId === 'emp_marital_children') {
+    const list = rows;
+    const total = list.length;
+    const marriedCount = list.filter((r: any) =>
+      String(r.maritalStatusEn || r.maritalStatus || '').toLowerCase() === 'married' ||
+      String(r.maritalStatusAr || '') === 'متأهل'
+    ).length;
+    const totalChildren = list.reduce((s: number, r: any) => s + Number(r.childrenCount || 0), 0);
+    const staffWithChildren = list.filter((r: any) => Number(r.childrenCount || 0) > 0).length;
+
+    cards.push({
+      id: 'kpi_mc_total_staff',
+      titleEn: 'Active Employees',
+      titleAr: 'إجمالي الموظفين',
+      value: formatNumber(total),
+      comparisonValue: formatNumber(total),
+      percentageChange: 0,
+      trend: 'neutral',
+      isPositive: true,
+      descriptionEn: 'Active staff included in report',
+      descriptionAr: 'الموظفون النشطون في التقرير'
+    });
+    cards.push({
+      id: 'kpi_mc_married',
+      titleEn: 'Married Staff',
+      titleAr: 'الموظفون المتأهلون',
+      value: formatNumber(marriedCount),
+      comparisonValue: total > 0 ? `${Math.round((marriedCount / total) * 100)}%` : '0%',
+      percentageChange: 0,
+      trend: 'neutral',
+      isPositive: true,
+      descriptionEn: 'Share of married employees',
+      descriptionAr: 'نسبة الموظفين المتأهلين'
+    });
+    cards.push({
+      id: 'kpi_mc_total_children',
+      titleEn: 'Total Registered Children',
+      titleAr: 'إجمالي الأطفال المسجلين',
+      value: formatNumber(totalChildren),
+      comparisonValue: formatNumber(totalChildren),
+      percentageChange: 0,
+      trend: 'neutral',
+      isPositive: true,
+      descriptionEn: 'Live count from employee_children',
+      descriptionAr: 'العدد الحي من سجل الأبناء'
+    });
+    cards.push({
+      id: 'kpi_mc_with_children',
+      titleEn: 'Staff with Children',
+      titleAr: 'الموظفون الذين لديهم أطفال',
+      value: formatNumber(staffWithChildren),
+      comparisonValue: total > 0 ? `${Math.round((staffWithChildren / total) * 100)}%` : '0%',
+      percentageChange: 0,
+      trend: 'neutral',
+      isPositive: true,
+      descriptionEn: 'Employees with 1+ registered child',
+      descriptionAr: 'موظفون لديهم طفل واحد فأكثر'
     });
   } else if (reportId === 'roster_report') {
     const list = rows;
