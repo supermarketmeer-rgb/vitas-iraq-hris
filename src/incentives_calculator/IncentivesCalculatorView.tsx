@@ -1264,6 +1264,7 @@ export const IncentivesCalculatorView: React.FC<IncentivesCalculatorViewProps> =
             t={(ar, en) => (lang === 'ar' ? ar : en)}
             setActiveModuleId={setActiveModuleId}
             activeFxRate={config.exchangeRateIqd}
+            onToggleBranchTarget={handleToggleBranchTarget}
           />
         )}
 

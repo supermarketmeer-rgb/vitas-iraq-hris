@@ -116,6 +116,7 @@ interface OfficesReachedTargetViewProps {
   t: (ar: string, en: string) => string;
   setActiveModuleId: (id: string) => void;
   activeFxRate?: number;
+  onToggleBranchTarget?: (branch: string, currentAchieved: boolean) => void;
 }
 
 /**
@@ -203,9 +204,34 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
   t,
   setActiveModuleId,
   activeFxRate = 1310,
+  onToggleBranchTarget,
 }) => {
   const isDark = theme === 'dark';
   const isAr = language === 'ar';
+
+  const [branchTargetOverrides, setBranchTargetOverrides] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('vitas_branch_target_overrides_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    const syncOverrides = () => {
+      try {
+        const raw = localStorage.getItem('vitas_branch_target_overrides_v1');
+        setBranchTargetOverrides(raw ? JSON.parse(raw) : {});
+      } catch {}
+    };
+    window.addEventListener('vitas_branch_target_overrides_updated', syncOverrides);
+    window.addEventListener('storage', syncOverrides);
+    return () => {
+      window.removeEventListener('vitas_branch_target_overrides_updated', syncOverrides);
+      window.removeEventListener('storage', syncOverrides);
+    };
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'REACHED' | 'NOT_REACHED'>('ALL');
@@ -437,14 +463,26 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
       // In Excel: Column F = COUNTIFS(..., Incentive > 0), Column G = COUNTIFS(..., Bonus > 0)
       const achievedLOs = data.loanOfficers.filter((lo) => lo.hasReachedTarget).length;
       const achievedBonusLOs = data.loanOfficers.filter((lo) => lo.hasReachedBonus).length;
-      const reachedTarget = totalLOs > 0 && achievedBonusLOs >= requiredThreshold;
-      // In Excel: =IF(E41>0, G41/E41, 0)
-      const achievementPercentage = requiredThreshold > 0 ? Math.round((achievedBonusLOs / requiredThreshold) * 1000) / 10 : 0;
+      const autoReachedTarget = totalLOs > 0 && achievedBonusLOs >= requiredThreshold;
 
       // Localized Office Names
       const mapped = BRANCH_NAMES_MAP[officeKey] || BRANCH_NAMES_MAP[data.rawOfficeName];
       const officeNameAr = mapped?.ar || getBranchName(officeKey, 'ar') || officeKey;
       const officeNameEn = mapped?.en || getBranchName(officeKey, 'en') || officeKey;
+
+      // Respect manual overrides from vitas_branch_target_overrides_v1 (synced with IncentiveReportView)
+      const overrideEntry = Object.entries(branchTargetOverrides).find(([k]) => {
+        const kl = k.trim().toLowerCase();
+        return (
+          kl === data.rawOfficeName.trim().toLowerCase() ||
+          kl === officeNameEn.trim().toLowerCase() ||
+          kl === officeKey.trim().toLowerCase()
+        );
+      });
+      const reachedTarget = overrideEntry ? Boolean(overrideEntry[1]) : autoReachedTarget;
+
+      // In Excel: =IF(E41>0, G41/E41, 0)
+      const achievementPercentage = requiredThreshold > 0 ? Math.round((achievedBonusLOs / requiredThreshold) * 1000) / 10 : 0;
 
       // 3. Find beneficiary administrative staff for this office (from HRIS & Extracted records)
       const beneficiaries: TargetBeneficiaryStaff[] = [];
@@ -526,7 +564,7 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
       if (!a.reachedTarget && b.reachedTarget) return 1;
       return b.achievementPercentage - a.achievementPercentage;
     });
-  }, [extractedRecords, employees, isBranchInactive]);
+  }, [extractedRecords, employees, isBranchInactive, branchTargetOverrides]);
 
   // All beneficiary staff across all winning offices
   const allBeneficiaries = useMemo<TargetBeneficiaryStaff[]>(() => {
@@ -1091,17 +1129,36 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
                           </span>
                         </td>
                         <td className="px-3 py-3.5 text-center">
-                          {office.reachedTarget ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shadow-2xs">
-                              <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                              <span>{t('حققت التاركت ✓', 'Reached Target ✓')}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
-                              <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                              <span>{t('لم تحقق ✗', 'Not Reached ✗')}</span>
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetBranchKey = office.officeNameEn || office.rawOfficeName || office.officeKey;
+                              if (onToggleBranchTarget) {
+                                onToggleBranchTarget(targetBranchKey, office.reachedTarget);
+                              } else {
+                                const next = { ...branchTargetOverrides, [targetBranchKey]: !office.reachedTarget };
+                                setBranchTargetOverrides(next);
+                                try {
+                                  localStorage.setItem('vitas_branch_target_overrides_v1', JSON.stringify(next));
+                                  window.dispatchEvent(new CustomEvent('vitas_branch_target_overrides_updated', { detail: next }));
+                                } catch {}
+                              }
+                            }}
+                            title={t('انقر لتبديل حالة التاركت (حققت / لم تحقق) ومزامنتها مع التقرير والبيرول', 'Click to toggle Reached / Not Reached and sync with Incentive Report & Payroll')}
+                            className="cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                          >
+                            {office.reachedTarget ? (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shadow-2xs">
+                                <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                                <span>{t('حققت التاركت ✓', 'Reached Target ✓')}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/20">
+                                <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                                <span>{t('لم تحقق ✗', 'Not Reached ✗')}</span>
+                              </span>
+                            )}
+                          </button>
                         </td>
                         <td className="px-3 py-3.5 text-center">
                           <div className="flex items-center justify-center gap-2">
