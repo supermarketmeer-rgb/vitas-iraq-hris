@@ -70,11 +70,21 @@ export async function buildLiveReportsDataset(queryFn) {
     'الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
     'بابل - الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
     'بابل_الهاشمية': { ar: 'الهاشمية', en: 'Hashimiyah' },
-    'babylon-hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
-    'babylon - hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
-    'hilla': { ar: 'بابل - الحلة', en: 'Hilla' },
-    'الحلة': { ar: 'بابل - الحلة', en: 'Hilla' },
-    'بابل - الحلة': { ar: 'بابل - الحلة', en: 'Hilla' }
+    'babylon-hilla': { ar: 'الحلة', en: 'Hilla' },
+    'babylon - hilla': { ar: 'الحلة', en: 'Hilla' },
+    'hilla': { ar: 'الحلة', en: 'Hilla' },
+    'الحلة': { ar: 'الحلة', en: 'Hilla' },
+    'بابل - الحلة': { ar: 'الحلة', en: 'Hilla' },
+    'بابل_الحلة': { ar: 'الحلة', en: 'Hilla' },
+    'basrah-mudayna': { ar: 'المدينة', en: 'Mudayna' },
+    'basrah - mudayna': { ar: 'المدينة', en: 'Mudayna' },
+    'basra-mudayna': { ar: 'المدينة', en: 'Mudayna' },
+    'basra - mudayna': { ar: 'المدينة', en: 'Mudayna' },
+    'mudayna': { ar: 'المدينة', en: 'Mudayna' },
+    'mudaina': { ar: 'المدينة', en: 'Mudayna' },
+    'المدينة': { ar: 'المدينة', en: 'Mudayna' },
+    'البصرة - المدينة': { ar: 'المدينة', en: 'Mudayna' },
+    'البصرة_المدينة': { ar: 'المدينة', en: 'Mudayna' }
   };
 
   const now = new Date();
