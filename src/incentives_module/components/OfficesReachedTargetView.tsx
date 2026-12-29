@@ -632,15 +632,6 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
    * 3. Dispatches custom event to notify Category5PayrollView live
    */
   const handleApplyToPayroll = useCallback(() => {
-    if (allBeneficiaries.length === 0) {
-      alert(
-        isAr
-          ? 'لا توجد كوادر مستحقة حالياً نظراً لعدم وصول أي مكتب للهدف المحدد.'
-          : 'No eligible administrative staff found as no offices have reached the target threshold.'
-      );
-      return;
-    }
-
     setIsApplying(true);
     try {
       const savedRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
@@ -649,18 +640,43 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
       const savedComments = localStorage.getItem('vitas_payroll_cell_comments');
       const cellComments: Record<string, any> = savedComments ? JSON.parse(savedComments) : {};
 
+      // 1. Clear ALL prior "Reached Target" bonuses and cell comments from previously winning offices
+      Object.keys(adjustments).forEach((eid) => {
+        const cur = adjustments[eid];
+        if (!cur) return;
+        const prevExtra = Number(cur.bonusExtra || 0);
+        if (cur.bonusNote === 'Reached Target' || prevExtra > 0) {
+          const remainingBonus = Math.max(0, Number(cur.bonus || 0) - prevExtra);
+          const nextAdj = { ...cur, bonus: remainingBonus };
+          delete nextAdj.bonusExtra;
+          delete nextAdj.bonusNote;
+          adjustments[eid] = nextAdj;
+        }
+      });
+
+      Object.keys(cellComments).forEach((cKey) => {
+        const c = cellComments[cKey];
+        if (
+          c?.author === 'Offices Target Policy' ||
+          c?.note === 'Reached Target' ||
+          String(c?.note || '').startsWith('Reached Target')
+        ) {
+          delete cellComments[cKey];
+        }
+      });
+
+      // 2. Apply bonus and mark note ONLY for current Reached Target beneficiaries
       let appliedCount = 0;
       allBeneficiaries.forEach((beneficiary) => {
         const empId = beneficiary.id;
         const currentAdj = adjustments[empId] || {};
-        const existingBonus = currentAdj.bonus || 0;
-        const targetBonus = beneficiary.bonusAmount;
+        const existingBonus = Number(currentAdj.bonus || 0);
+        const targetBonus = Number(beneficiary.bonusAmount || 0);
 
-        // Apply bonus and mark note
         adjustments[empId] = {
           ...currentAdj,
           bonus: existingBonus + targetBonus,
-          bonusExtra: (currentAdj.bonusExtra || 0) + targetBonus,
+          bonusExtra: targetBonus,
           bonusNote: 'Reached Target',
         };
 
@@ -687,9 +703,13 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
         new CustomEvent('vitas_payroll_adjustments_updated', { detail: adjustments })
       );
 
-      const msg = isAr
-        ? `تم بنجاح تطبيق وإضافة علاوة الهدف مع ملاحظة "Reached Target" لـ ${appliedCount} موظفاً في ${stats.reachedOffices} مكاتب محققة للهدف!`
-        : `Successfully applied target performance bonuses with note "Reached Target" for ${appliedCount} staff in ${stats.reachedOffices} winning offices!`;
+      const msg = appliedCount > 0
+        ? (isAr
+            ? `تم بنجاح تحديث علاوة الهدف وملاحظات "Reached Target" لـ ${appliedCount} موظفاً في ${stats.reachedOffices} مكاتب محققة للهدف (مع مسح الملاحظات القديمة).`
+            : `Successfully updated target bonuses and "Reached Target" notes for ${appliedCount} staff in ${stats.reachedOffices} winning offices (old notes cleared).`)
+        : (isAr
+            ? 'تم مسح جميع علاوات وملاحظات "Reached Target" السابقة من مسير الرواتب.'
+            : 'Cleared all previous "Reached Target" bonuses and notes from Payroll.');
 
       setSyncFeedback(msg);
       setTimeout(() => setSyncFeedback(null), 8000);

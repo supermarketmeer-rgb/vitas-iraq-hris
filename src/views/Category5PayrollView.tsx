@@ -603,6 +603,10 @@ export const Category5PayrollView: React.FC = () => {
         if (saved) {
           setAdjustments(JSON.parse(saved));
         }
+        const savedComments = localStorage.getItem('vitas_payroll_cell_comments');
+        if (savedComments) {
+          setCellComments(JSON.parse(savedComments));
+        }
       } catch (e) { }
     };
     window.addEventListener('vitas_payroll_adjustments_updated', reloadAdjustments);
