@@ -631,7 +631,7 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
    * 2. Adds cell comment for auditability
    * 3. Dispatches custom event to notify Category5PayrollView live
    */
-  const handleApplyToPayroll = useCallback(() => {
+  const handleApplyToPayroll = useCallback(async () => {
     setIsApplying(true);
     try {
       const savedRaw = localStorage.getItem('vitas_payroll_manual_adjustments');
@@ -694,9 +694,22 @@ export const OfficesReachedTargetView: React.FC<OfficesReachedTargetViewProps> =
         appliedCount++;
       });
 
-      // Persist to localStorage
+      // Persist to localStorage AND server (/api/settings/app/*) so mounting Payroll does not restore old server comments
       localStorage.setItem('vitas_payroll_manual_adjustments', JSON.stringify(adjustments));
       localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(cellComments));
+
+      await Promise.all([
+        fetch('/api/settings/app/vitas_payroll_manual_adjustments', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ setting_value: JSON.stringify(adjustments) })
+        }).catch(() => {}),
+        fetch('/api/settings/app/vitas_payroll_cell_comments', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ setting_value: JSON.stringify(cellComments) })
+        }).catch(() => {})
+      ]);
 
       // Dispatch live real-time sync event
       window.dispatchEvent(

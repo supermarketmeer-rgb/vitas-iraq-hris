@@ -687,6 +687,22 @@ export const Category5PayrollView: React.FC = () => {
       if (srvComm && Object.keys(srvComm).length > 0) {
         setCellComments(prev => {
           const merged = Object.keys(prev).length === 0 ? srvComm : { ...srvComm, ...prev };
+          // Clean up any stale "Reached Target" comment if its bonus in adjustments is 0
+          const curAdj = srvAdj || adjustments || {};
+          Object.keys(merged).forEach((cKey) => {
+            const c = merged[cKey];
+            if (
+              c?.author === 'Offices Target Policy' ||
+              c?.note === 'Reached Target' ||
+              String(c?.note || '').startsWith('Reached Target')
+            ) {
+              const eid = c.empId || cKey.replace(/_bonus$/, '');
+              const bonusAmt = Number(curAdj?.[eid]?.bonus || 0);
+              if (bonusAmt <= 0) {
+                delete merged[cKey];
+              }
+            }
+          });
           try { localStorage.setItem('vitas_payroll_cell_comments', JSON.stringify(merged)); } catch { }
           return merged;
         });
