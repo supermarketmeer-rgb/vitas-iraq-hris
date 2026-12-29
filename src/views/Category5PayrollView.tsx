@@ -23,6 +23,7 @@ import {
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
 import { getDepartmentName } from '../utils/orgDictionary';
 import { formatDistrictName } from '../data/iraqLocations';
+import { getDec2026SsTaxOverride } from '../data/dec2026SsTaxOverrides';
 
 interface EmployeeAdjustment {
   absenceDays?: number;
@@ -1593,7 +1594,10 @@ interface SalaryHoldRecord {
         taxBrackets
       );
 
-      const auto_social_security = (isExemptFromSsTax || isRetired) ? 0 : combinedCalc.item_5_employee_ss_amount;
+      const dec2026SsTaxOverride = isDec2026ZeroAbsence ? getDec2026SsTaxOverride(emp) : null;
+      const auto_social_security = dec2026SsTaxOverride !== null
+        ? dec2026SsTaxOverride.ss
+        : ((isExemptFromSsTax || isRetired) ? 0 : combinedCalc.item_5_employee_ss_amount);
       const social_security = adj.socialSecurity !== undefined ? adj.socialSecurity : auto_social_security;
 
       // Health and Life Insurance deduction calculation (live from Policies settings, supports IQD & USD)
@@ -1660,11 +1664,13 @@ interface SalaryHoldRecord {
 
       // 8. income_tax calculation (Central Engine - exact value per cell, total rounded to nearest 1,000)
       const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
-      const auto_income_tax = isExemptFromSsTax
-        ? 0
-        : (!isNaN(customTaxRate) && customTaxRate > 0
-          ? basic_salary * (customTaxRate / 100)
-          : combinedCalc.item_16_monthly_tax);
+      const auto_income_tax = dec2026SsTaxOverride !== null
+        ? dec2026SsTaxOverride.tax
+        : (isExemptFromSsTax
+          ? 0
+          : (!isNaN(customTaxRate) && customTaxRate > 0
+            ? basic_salary * (customTaxRate / 100)
+            : combinedCalc.item_16_monthly_tax));
 
       const income_tax = adj.incomeTax !== undefined ? adj.incomeTax : auto_income_tax;
 
