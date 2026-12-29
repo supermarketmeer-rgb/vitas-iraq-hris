@@ -12,6 +12,7 @@ import {
   getCleanerHolidayOvertimeDays,
   calculateOvertimeCompensation,
 } from '../../utils/overtimePolicy';
+import { getDec2026SsTaxOverride } from '../../data/dec2026SsTaxOverrides';
 
 function normalizeHeader(h: string): string {
   return String(h || '').trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -405,18 +406,27 @@ async function computeLiveHrisPayrollRows(
     };
 
     const combinedCalc = calculateCombinedPayrollTaxAndSecurity(taxInput, legalSettings, taxBrackets);
-    const social_security =
-      adj.socialSecurity !== undefined
-        ? Number(adj.socialSecurity)
+    const isDec2026 = selectedYear === 2026 && selectedMonth === 12;
+    const dec2026SsTaxOverride = isDec2026 ? getDec2026SsTaxOverride(emp) : null;
+    const auto_social_security =
+      dec2026SsTaxOverride !== null
+        ? dec2026SsTaxOverride.ss
         : isExemptFromSsTax || isRetired
           ? 0
           : Number(combinedCalc.item_5_employee_ss_amount || 0);
+    const social_security =
+      adj.socialSecurity !== undefined
+        ? Number(adj.socialSecurity)
+        : auto_social_security;
     const customTaxRate = parseFloat(appSettings['income_tax_rate_default'] || '');
-    const auto_income_tax = isExemptFromSsTax
-      ? 0
-      : !isNaN(customTaxRate) && customTaxRate > 0
-        ? Math.round(basic_salary * (customTaxRate / 100))
-        : Number(combinedCalc.item_16_monthly_tax || 0);
+    const auto_income_tax =
+      dec2026SsTaxOverride !== null
+        ? dec2026SsTaxOverride.tax
+        : isExemptFromSsTax
+          ? 0
+          : !isNaN(customTaxRate) && customTaxRate > 0
+            ? Math.round(basic_salary * (customTaxRate / 100))
+            : Number(combinedCalc.item_16_monthly_tax || 0);
     const income_tax = adj.incomeTax !== undefined ? Number(adj.incomeTax) : auto_income_tax;
     const baseInsurance = Number(appSettings['insurance_deduction_default']) || 10700;
     const activeInsuredDays = isHireMonth || isExitMonth ? 30 - nonWorkingAbsenceDays : 30;
