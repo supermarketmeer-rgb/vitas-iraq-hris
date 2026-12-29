@@ -56,9 +56,10 @@ interface ComparisonSessionState {
   selectedEmployeeId: string | null;
 }
 
+const now = new Date();
 const sessionStore: ComparisonSessionState = {
-  selectedYear: 2026,
-  selectedMonth: 11,
+  selectedYear: now.getFullYear(),
+  selectedMonth: now.getMonth() + 1,
   manualFile: null,
   hrFile: null,
   hrIsFinalized: false,
