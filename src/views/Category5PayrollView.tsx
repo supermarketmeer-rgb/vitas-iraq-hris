@@ -23,7 +23,7 @@ import {
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
 import { getDepartmentName } from '../utils/orgDictionary';
 import { formatDistrictName } from '../data/iraqLocations';
-import { getDec2026SsTaxOverride } from '../data/dec2026SsTaxOverrides';
+import { getDec2026SsTaxOverride, getDec2026OvertimeOverride } from '../data/dec2026SsTaxOverrides';
 
 interface EmployeeAdjustment {
   absenceDays?: number;
@@ -1391,9 +1391,11 @@ interface SalaryHoldRecord {
       const housing_allowance = Number(emp.housingAllowance ?? emp.housing_allowance ?? 0) || policyDefaultHousing;
 
       // 3. Overtime (added into Variable Bonus with an automatic cell note when > 0)
-      // For December 2026 only, attendance is manual so overtime is manual-only (autoOvertime = 0); subsequent months use biometric/attendance
+      // For December 2026 only, attendance is manual so use the Dec 2026 overtime list; subsequent months use biometric/attendance
       let autoOvertime = 0;
-      if (!isDec2026ZeroAbsence && isCleanerOrSupervisor(emp)) {
+      if (isDec2026ZeroAbsence) {
+        autoOvertime = getDec2026OvertimeOverride(emp) ?? 0;
+      } else if (isCleanerOrSupervisor(emp)) {
         const otDays = getCleanerHolidayOvertimeDays(emp);
         autoOvertime = calculateOvertimeCompensation(basic_salary, otDays);
       }

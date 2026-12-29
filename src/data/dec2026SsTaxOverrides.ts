@@ -373,3 +373,37 @@ export function getDec2026SsTaxOverride(emp: any): { ss: number; tax: number } |
   if (!entry) return null;
   return { ss: entry[0], tax: entry[1] };
 }
+
+/**
+ * Exact Overtime amounts for December 2026 ONLY for the 14 specified employees.
+ */
+export const DEC_2026_OVERTIME_MAP: Record<string, number> = {
+  V541: 37466.66,
+  V144: 44950,
+  V1133: 67900,
+  V722: 39600,
+  V1151: 34450,
+  V781: 37500,
+  V1351: 64100,
+  V862: 37950,
+  V928: 36650,
+  V1371: 30400,
+  V347: 45000,
+  V73: 46300,
+  V1385: 30400,
+  V1169: 66700,
+};
+
+/**
+ * Return December 2026 Overtime amount for an employee (or null if none).
+ */
+export function getDec2026OvertimeOverride(emp: any): number | null {
+  const raw = String(emp?.badgeNo || emp?.badge_no || emp?.employeeId || '')
+    .trim()
+    .toUpperCase()
+    .replace(/^VTS-/, '');
+  if (!raw) return null;
+  return Object.prototype.hasOwnProperty.call(DEC_2026_OVERTIME_MAP, raw)
+    ? DEC_2026_OVERTIME_MAP[raw]
+    : null;
+}

@@ -12,7 +12,7 @@ import {
   getCleanerHolidayOvertimeDays,
   calculateOvertimeCompensation,
 } from '../../utils/overtimePolicy';
-import { getDec2026SsTaxOverride } from '../../data/dec2026SsTaxOverrides';
+import { getDec2026SsTaxOverride, getDec2026OvertimeOverride } from '../../data/dec2026SsTaxOverrides';
 
 function normalizeHeader(h: string): string {
   return String(h || '').trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -271,8 +271,11 @@ async function computeLiveHrisPayrollRows(
         : Number(adj.transportation ?? adj.transportationExtra ?? 0);
     const fixed_bonus =
       adj.fixedBonus !== undefined ? Number(adj.fixedBonus) : Number(emp.fixedBonus ?? emp.fixed_bonus ?? 0);
+    const isDec2026Period = selectedYear === 2026 && selectedMonth === 12;
     let autoOvertime = 0;
-    if (isCleanerOrSupervisor(emp)) {
+    if (isDec2026Period) {
+      autoOvertime = getDec2026OvertimeOverride(emp) ?? 0;
+    } else if (isCleanerOrSupervisor(emp)) {
       const otDays = getCleanerHolidayOvertimeDays(emp);
       autoOvertime = calculateOvertimeCompensation(basic_salary, otDays);
     }
