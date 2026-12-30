@@ -44,7 +44,7 @@ import {
   updateDocumentFormData,
   runDocumentRoutingAcceptanceTests
 } from './database/documentRoutingEngine.js';
-import { testGraphConnection, getGraphConfig } from './database/msGraphService.js';
+import { testGraphConnection, getGraphConfig, sendEmailViaGraph } from './database/msGraphService.js';
 import { getPushNotificationStatus } from './database/mobilePushService.js';
 import { registerTaxModuleRoutes } from './src/tax_module/server/taxRoutes.js';
 import { registerLebanonRegionalRoutes } from './database/lebanonRegionalRoutes.js';
@@ -11334,6 +11334,108 @@ app.delete('/api/payroll/finalized-periods/:year/:month', async (req, res) => {
     res.json({ success: true, periodKey });
   } catch (err) {
     console.error('Error in DELETE /api/payroll/finalized-periods:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Send office payslips via email exclusively to the Office Manager or Acting/Deputy Manager
+app.post('/api/payroll/send-office-payslips', async (req, res) => {
+  try {
+    const {
+      officeName,
+      month,
+      year,
+      recipientType,
+      recipientName,
+      recipientEmail,
+      ccEmails,
+      subject,
+      body,
+      employeesSummary
+    } = req.body || {};
+
+    const cleanTo = String(recipientEmail || '').trim();
+    if (!cleanTo || !cleanTo.includes('@') || cleanTo.startsWith('no-email-')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Valid recipient email address is required.',
+        error_ar: 'يرجى إدخال بريد إلكتروني صالح للمستلم (مدير المكتب أو من ينوب عنه).'
+      });
+    }
+
+    const escapeHtml = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const rowsHtml = Array.isArray(employeesSummary) && employeesSummary.length > 0
+      ? `
+        <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;direction:rtl;">
+          <thead>
+            <tr style="background:#0f766e;color:#ffffff;">
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">#</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">البادج</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">اسم الموظف</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">الراتب الأساسي</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">إجمالي المخصصات</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">إجمالي الاستقطاعات</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">صافي الراتب</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${employeesSummary.map((r, i) => `
+              <tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${i + 1}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(r.badgeNo)}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;font-weight:bold;">${escapeHtml(r.name)}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${Number(r.basicSalary || 0).toLocaleString('en-US')}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${Number(r.allowances || 0).toLocaleString('en-US')}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${Number(r.deductions || 0).toLocaleString('en-US')}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;font-weight:bold;color:#0f766e;">${Number(r.netSalary || 0).toLocaleString('en-US')} IQD</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`
+      : '';
+
+    const roleLabel = recipientType === 'deputy' ? 'من ينوب عن مدير المكتب' : 'مدير المكتب';
+    const bodyHtml = `
+      <div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#0f172a;line-height:1.7;">
+        <div style="background:#0f766e;color:#ffffff;padding:14px 18px;border-radius:8px 8px 0 0;">
+          <h2 style="margin:0;font-size:16px;">مؤسسة فيتاس العراق - قسائم رواتب مكتب (${escapeHtml(officeName)})</h2>
+          <p style="margin:4px 0 0;font-size:12px;opacity:0.9;">الفترة: ${escapeHtml(month)}/${escapeHtml(year)} | موجه حصراً إلى ${roleLabel}: ${escapeHtml(recipientName || cleanTo)}</p>
+        </div>
+        <div style="padding:16px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px;background:#ffffff;">
+          <p style="white-space:pre-line;margin:0 0 12px;">${escapeHtml(body || '')}</p>
+          ${rowsHtml}
+        </div>
+      </div>`;
+
+    const extraCc = String(ccEmails || '')
+      .split(/[,;\s]+/)
+      .map(s => s.trim())
+      .filter(s => s.includes('@'));
+
+    const result = await sendEmailViaGraph({
+      to: [cleanTo, ...extraCc],
+      subject: subject || `قسائم رواتب مكتب ${officeName} - ${month}/${year}`,
+      bodyHtml,
+      queryFn: query
+    });
+
+    if (!result.success) {
+      return res.status(result.isConfigMissing ? 400 : 500).json(result);
+    }
+
+    res.json({
+      success: true,
+      recipientEmail: cleanTo,
+      officeName,
+      count: Array.isArray(employeesSummary) ? employeesSummary.length : 0,
+      providerMessageId: result.providerMessageId
+    });
+  } catch (err) {
+    console.error('Error in POST /api/payroll/send-office-payslips:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });

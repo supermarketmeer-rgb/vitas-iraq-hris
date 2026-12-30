@@ -361,24 +361,34 @@ export const Category5PayrollView: React.FC = () => {
   };
   const [emailForm, setEmailForm] = useState<{
     officeName: string;
+    recipientMode: 'manager' | 'deputy';
     managerEmail: string;
     managerName?: string;
-    creditAssistantEmail: string;
-    creditAssistantName?: string;
+    deputyEmpId: string;
+    deputyName: string;
+    deputyEmail: string;
     additionalEmails: string;
     subject: string;
     body: string;
     isSending: boolean;
     sendSuccess: boolean;
+    sendError: string;
+    isConfigMissing: boolean;
   }>({
-    officeName: 'All',
+    officeName: '',
+    recipientMode: 'manager',
     managerEmail: '',
-    creditAssistantEmail: '',
+    managerName: '',
+    deputyEmpId: '',
+    deputyName: '',
+    deputyEmail: '',
     additionalEmails: '',
     subject: '',
     body: '',
     isSending: false,
-    sendSuccess: false
+    sendSuccess: false,
+    sendError: '',
+    isConfigMissing: false
   });
 
   useEffect(() => {
@@ -2204,52 +2214,67 @@ interface SalaryHoldRecord {
     }
   }, [selectedPayslipOffice, payslipOfficeFilteredRows, selectedEmpId]);
 
-  // Function to open office email modal with auto-populated emails for Manager & Credit Assistant
-  const handleOpenEmailModal = (officeName: string) => {
-    const targetOffice = officeName === 'All' ? 'جميع الفروع والمكاتب' : officeName;
-    const officeEmps = employees.filter(e => {
-      if (officeName === 'All') return true;
+  const isMainOfficeName = (name?: string) => {
+    const n = String(name || '').trim().toLowerCase();
+    return n === 'main office' || n === 'المكتب الرئيسي' || n === 'head office' || n === 'hq' || n === 'المركز الرئيسي';
+  };
+
+  const getCleanEmployeeEmail = (emp?: any) => {
+    if (!emp) return '';
+    if (emp.email && !emp.email.startsWith('no-email-') && emp.email !== 'N/A' && emp.email.includes('@')) {
+      return emp.email;
+    }
+    if (emp.orgEmail && emp.orgEmail.includes('@')) return emp.orgEmail;
+    if (emp.personalEmail && emp.personalEmail.includes('@')) return emp.personalEmail;
+    const cleanName = (emp.fullNameEn || emp.fullName || '').toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9.]/gi, '');
+    return cleanName ? `${cleanName}@vitasiraq.com` : '';
+  };
+
+  const getOfficeEmployeesList = (officeName: string) => {
+    return employees.filter(e => {
       const official = resolveOfficialBranchOfficeName(e);
       return e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName || official.ar === officeName || official.en === officeName;
     });
+  };
 
-    // Find Manager
+  // Function to open office email modal (per office, exclusively to Office Manager or Acting/Deputy Manager)
+  const handleOpenEmailModal = (officeName: string) => {
+    const branchOfficesOnly = branchesList.filter(b => !isMainOfficeName(b));
+    const targetOffice = (officeName === 'All' || isMainOfficeName(officeName))
+      ? (branchOfficesOnly[0] || '')
+      : officeName;
+
+    if (!targetOffice) return;
+
+    const officeEmps = getOfficeEmployeesList(targetOffice);
+    const officeRows = computedPayrollRows.filter(
+      row => !row.is_on_hold && (row.location_ar === targetOffice || row.location_en === targetOffice)
+    );
+
+    // Find Branch / Office Manager
     const manager = officeEmps.find(e => {
-      const pos = (e.jobTitle || e.position_ar || e.position || '').toLowerCase();
-      return pos.includes('مدير') || pos.includes('منسق') || pos.includes('manager');
+      const pos = (e.jobTitle || e.position_ar || e.position || e.positionEn || e.position_en || '').toLowerCase();
+      return pos.includes('office manager') || pos.includes('branch manager') || pos.includes('مدير مكتب') || pos.includes('مدير فرع') || pos.includes('مدير') || pos.includes('منسق');
     });
 
-    // Find Credit Assistant
-    const creditAssistant = officeEmps.find(e => {
-      const pos = (e.jobTitle || e.position_ar || e.position || '').toLowerCase();
-      return pos.includes('مساعد ائتمان') || pos.includes('ائتمان') || pos.includes('credit');
-    });
-
-    const getCleanEmail = (emp?: any, defaultRolePrefix?: string) => {
-      if (!emp) return defaultRolePrefix ? `${defaultRolePrefix}.${targetOffice.toLowerCase().replace(/[^a-z0-9]/gi, '')}@vitasiraq.com` : '';
-      if (emp.email && !emp.email.startsWith('no-email-') && emp.email !== 'N/A' && emp.email.includes('@')) {
-        return emp.email;
-      }
-      if (emp.orgEmail && emp.orgEmail.includes('@')) return emp.orgEmail;
-      if (emp.personalEmail && emp.personalEmail.includes('@')) return emp.personalEmail;
-      const cleanName = (emp.fullNameEn || emp.fullName || 'employee').toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9.]/gi, '');
-      return `${cleanName}@vitasiraq.com`;
-    };
-
-    const mgrEmail = getCleanEmail(manager, 'manager');
-    const caEmail = getCleanEmail(creditAssistant, 'credit.assistant');
+    const mgrEmail = getCleanEmployeeEmail(manager);
+    const mgrName = manager ? (manager.fullName || manager.full_name_ar || manager.fullNameEn) : t('مدير المكتب المعين', 'Branch Manager');
 
     setEmailForm({
       officeName: targetOffice,
+      recipientMode: 'manager',
       managerEmail: mgrEmail,
-      managerName: manager ? (manager.fullName || manager.full_name_ar) : 'مدير المكتب المعين',
-      creditAssistantEmail: caEmail,
-      creditAssistantName: creditAssistant ? (creditAssistant.fullName || creditAssistant.full_name_ar) : 'مساعد الائتمان للمكتب',
-      additionalEmails: 'hr.payroll@vitasiraq.com',
+      managerName: mgrName,
+      deputyEmpId: '',
+      deputyName: '',
+      deputyEmail: '',
+      additionalEmails: '',
       subject: `كشف وقسائم رواتب موظفي مكتب (${targetOffice}) - شهر ${getMonthName(selectedMonth)} ${selectedYear}`,
-      body: `السادة المحترمون،\n\nنرفق لكم كشف وقسائم رواتب موظفي مكتب (${targetOffice}) لشهر ${getMonthName(selectedMonth)} ${selectedYear} المعتمدة من إدارة الموارد البشرية والمالية.\n\nعدد الموظفين المشمولين في هذا التقرير: ${officeEmps.length} موظف.\n\nيرجى الاطلاع والاعتماد.\n\nمع وافر الاحترام والتقدير،\nقسم الرواتب والعمليات المالية - مؤسسة فيتاس العراق`,
+      body: `السيد مدير مكتب (${targetOffice}) المحترم،\n\nنرفق لسيادتكم كشف وقسائم رواتب موظفي مكتب (${targetOffice}) لشهر ${getMonthName(selectedMonth)} ${selectedYear} المعتمدة من قسم الموارد البشرية.\n\nعدد الموظفين المشمولين: ${officeRows.length || officeEmps.length} موظف.\n\nمع وافر الاحترام والتقدير،\nقسم الموارد البشرية والرواتب - مؤسسة فيتاس العراق`,
       isSending: false,
-      sendSuccess: false
+      sendSuccess: false,
+      sendError: '',
+      isConfigMissing: false
     });
     setShowEmailModal(true);
   };
@@ -3853,7 +3878,7 @@ interface SalaryHoldRecord {
 
       {/* MODULE VIEW 2: MONTHLY PAYSLIP VIEWER & EXPORTER */}
       {activeModuleId === 'payroll-payslip' && (
-        <div className="max-w-4xl mx-auto space-y-6">
+        <div className="max-w-4xl mx-auto space-y-6 payslip-print-root">
           {/* Top Control Bar & Filters */}
           <div className="p-5 rounded-3xl bg-[#111827] border border-white/10 shadow-xl space-y-4 print:hidden">
             {/* Header Title & Month Info */}
@@ -3946,31 +3971,44 @@ interface SalaryHoldRecord {
                 <button
                   onClick={() => {
                     setIsBatchPrinting(true);
+                    const onAfterPrint = () => setIsBatchPrinting(false);
+                    window.addEventListener('afterprint', onAfterPrint, { once: true });
                     setTimeout(() => {
                       window.print();
-                      setIsBatchPrinting(false);
                     }, 250);
                   }}
                   className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
                 >
                   <span className="material-symbols-outlined text-sm">print_connect</span>
                   <span>
-                    {t(
-                      `طباعة PDF لجميع موظفي المكتب (${selectedPayslipOffice === 'All' ? 'الكل' : selectedPayslipOffice}) (${payslipOfficeFilteredRows.length})`,
-                      `Batch Print PDF for Office (${payslipOfficeFilteredRows.length})`
-                    )}
+                    {isMainOfficeName(selectedPayslipOffice)
+                      ? t(
+                          `طباعة قسائم المكتب الرئيسي عبر الموارد البشرية (${payslipOfficeFilteredRows.length})`,
+                          `Print Main Office Payslips (HR Dept) (${payslipOfficeFilteredRows.length})`
+                        )
+                      : t(
+                          `طباعة PDF لجميع موظفي المكتب (${selectedPayslipOffice === 'All' ? 'الكل' : selectedPayslipOffice}) (${payslipOfficeFilteredRows.length})`,
+                          `Batch Print PDF for Office (${payslipOfficeFilteredRows.length})`
+                        )}
                   </span>
                 </button>
               </div>
 
-              {/* Send Email to Office */}
-              <button
-                onClick={() => handleOpenEmailModal(selectedPayslipOffice)}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
-              >
-                <span className="material-symbols-outlined text-sm">mail</span>
-                <span>{t('إرسال القسائم عبر البريد الإلكتروني للمكتب', 'Send Office Payslips via Email')}</span>
-              </button>
+              {/* Send Email to Office Manager (Not applicable to Main Office — Main Office is printed by HR) */}
+              {isMainOfficeName(selectedPayslipOffice) ? (
+                <div className="px-3.5 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-300 text-[11px] font-semibold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm">info</span>
+                  <span>{t('المكتب الرئيسي يتكون من أقسام: تُطبع القسائم مباشرة بواسطة قسم الموارد البشرية', 'Main Office consists of departments: Payslips are printed directly by HR')}</span>
+                </div>
+              ) : (
+                <button
+                  onClick={() => handleOpenEmailModal(selectedPayslipOffice)}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
+                >
+                  <span className="material-symbols-outlined text-sm">mail</span>
+                  <span>{t('إرسال القسائم لمدير المكتب عبر الإيميل', 'Email Payslips to Office Manager')}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -3982,7 +4020,7 @@ interface SalaryHoldRecord {
             const isExempt = pRow.is_ss_tax_exempt === 1;
 
             return (
-              <div className="p-8 rounded-3xl bg-white border border-slate-200 space-y-6 text-xs shadow-xl font-['Cairo'] relative text-slate-900">
+              <div className="payslip-printable-area p-8 rounded-3xl bg-white border border-slate-200 space-y-6 text-xs shadow-xl font-['Cairo'] relative text-slate-900">
                 {/* Watermark / Header */}
                 <div className="flex items-start justify-between border-b-2 border-teal-600 pb-4">
                   <div>
@@ -4179,7 +4217,7 @@ interface SalaryHoldRecord {
               {payslipOfficeFilteredRows.map((pRow, idx) => {
                 const isExempt = pRow.is_ss_tax_exempt === 1;
                 return (
-                  <div key={pRow.id} className="p-8 rounded-3xl bg-white text-black space-y-6 text-xs font-['Cairo'] relative page-break-after-always">
+                  <div key={pRow.id} className="payslip-printable-area p-8 rounded-3xl bg-white text-black space-y-6 text-xs font-['Cairo'] relative page-break-after-always">
                     <div className="flex items-start justify-between border-b-2 border-teal-700 pb-4">
                       <div>
                         <h3 className="text-lg font-black text-black">{t('مؤسسة فيتاس العراق للتمويل الأصغر', 'VITAS Iraq Microfinance Institution')}</h3>
@@ -4320,18 +4358,105 @@ interface SalaryHoldRecord {
       )}
 
       {/* OFFICE EMAIL SENDING MODAL */}
-      {showEmailModal && (
+      {showEmailModal && (() => {
+        const branchOfficesOnly = branchesList.filter(b => !isMainOfficeName(b));
+        const modalOfficeEmps = getOfficeEmployeesList(emailForm.officeName);
+        const modalOfficeRows = computedPayrollRows.filter(
+          row => !row.is_on_hold && (row.location_ar === emailForm.officeName || row.location_en === emailForm.officeName)
+        );
+        const activeRecipientEmail = emailForm.recipientMode === 'deputy' ? emailForm.deputyEmail : emailForm.managerEmail;
+        const activeRecipientName = emailForm.recipientMode === 'deputy' ? (emailForm.deputyName || t('من ينوب عن مدير المكتب', 'Acting Manager')) : (emailForm.managerName || t('مدير المكتب', 'Office Manager'));
+
+        const handleOfficeChangeInModal = (newOffice: string) => {
+          const officeEmps = getOfficeEmployeesList(newOffice);
+          const officeRows = computedPayrollRows.filter(
+            row => !row.is_on_hold && (row.location_ar === newOffice || row.location_en === newOffice)
+          );
+          const mgr = officeEmps.find(e => {
+            const pos = (e.jobTitle || e.position_ar || e.position || e.positionEn || e.position_en || '').toLowerCase();
+            return pos.includes('office manager') || pos.includes('branch manager') || pos.includes('مدير مكتب') || pos.includes('مدير فرع') || pos.includes('مدير') || pos.includes('منسق');
+          });
+          setEmailForm(prev => ({
+            ...prev,
+            officeName: newOffice,
+            managerEmail: getCleanEmployeeEmail(mgr),
+            managerName: mgr ? (mgr.fullName || mgr.full_name_ar || mgr.fullNameEn) : t('مدير المكتب المعين', 'Branch Manager'),
+            deputyEmpId: '',
+            deputyName: '',
+            deputyEmail: '',
+            subject: `كشف وقسائم رواتب موظفي مكتب (${newOffice}) - شهر ${getMonthName(selectedMonth)} ${selectedYear}`,
+            body: `السيد مدير مكتب (${newOffice}) المحترم،\n\nنرفق لسيادتكم كشف وقسائم رواتب موظفي مكتب (${newOffice}) لشهر ${getMonthName(selectedMonth)} ${selectedYear} المعتمدة من قسم الموارد البشرية.\n\nعدد الموظفين المشمولين: ${officeRows.length || officeEmps.length} موظف.\n\nمع وافر الاحترام والتقدير،\nقسم الموارد البشرية والرواتب - مؤسسة فيتاس العراق`,
+            sendError: '',
+            isConfigMissing: false,
+          }));
+        };
+
+        const handleSendOfficeEmail = async () => {
+          const targetEmail = String(activeRecipientEmail || '').trim();
+          if (!targetEmail || !targetEmail.includes('@')) {
+            setEmailForm(prev => ({
+              ...prev,
+              sendError: t('يرجى إدخال بريد إلكتروني صحيح للمستلم.', 'Please enter a valid recipient email address.')
+            }));
+            return;
+          }
+          setEmailForm(prev => ({ ...prev, isSending: true, sendError: '', isConfigMissing: false }));
+          try {
+            const res = await fetch('/api/payroll/send-office-payslips', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                officeName: emailForm.officeName,
+                month: selectedMonth,
+                year: selectedYear,
+                recipientType: emailForm.recipientMode,
+                recipientName: activeRecipientName,
+                recipientEmail: targetEmail,
+                ccEmails: emailForm.additionalEmails,
+                subject: emailForm.subject,
+                body: emailForm.body,
+                employeesSummary: modalOfficeRows.map(r => ({
+                  badgeNo: r.badge_no,
+                  name: language === 'en' ? r.employee_name_en : r.employee_name_ar,
+                  basicSalary: r.current_month_basic,
+                  allowances: r.allowances_total,
+                  deductions: r.total_deductions,
+                  netSalary: r.net_salary,
+                }))
+              })
+            });
+            const data = await res.json();
+            if (res.ok && data?.success) {
+              setEmailForm(prev => ({ ...prev, isSending: false, sendSuccess: true }));
+            } else {
+              setEmailForm(prev => ({
+                ...prev,
+                isSending: false,
+                isConfigMissing: Boolean(data?.isConfigMissing),
+                sendError: data?.error_ar || data?.error || t('فشل إرسال البريد الإلكتروني.', 'Failed to send email.')
+              }));
+            }
+          } catch (err: any) {
+            setEmailForm(prev => ({
+              ...prev,
+              isSending: false,
+              sendError: err?.message || t('حدث خطأ في الاتصال بالخادم.', 'Server connection error.')
+            }));
+          }
+        };
+
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#111827] border border-white/15 rounded-3xl max-w-xl w-full p-6 space-y-5 shadow-2xl text-xs font-['Cairo'] relative">
+          <div className="bg-[#111827] border border-white/15 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-xs font-['Cairo'] relative max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
                   <span className="material-symbols-outlined text-xl">mark_email_read</span>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">{t('إرسال قسائم الرواتب عبر البريد الإلكتروني للمكتب', 'Send Office Payslips via Email')}</h3>
-                  <p className="text-[11px] text-amber-400 font-semibold">{emailForm.officeName}</p>
+                  <h3 className="text-sm font-bold text-white">{t('إرسال قسائم الرواتب حسب المكتب', 'Send Office Payslips via Email')}</h3>
+                  <p className="text-[11px] text-amber-400 font-semibold">{t('موجه حصراً لمدير المكتب أو من ينوب عنه', 'Addressed exclusively to Office Manager or Acting Manager')}</p>
                 </div>
               </div>
               <button
@@ -4350,8 +4475,8 @@ interface SalaryHoldRecord {
                 <h4 className="text-sm font-bold text-emerald-400">{t('تم إرسال البريد الإلكتروني بنجاح!', 'Email Sent Successfully!')}</h4>
                 <p className="text-xs text-slate-300">
                   {t(
-                    `تم إرسال كشف وقسائم رواتب مكتب (${emailForm.officeName}) إلى مدير المكتب ومساعد الائتمان.`,
-                    `Payslips sent to Office Manager and Credit Assistant.`
+                    `تم إرسال كشف وقسائم رواتب مكتب (${emailForm.officeName}) حصراً إلى (${activeRecipientName} - ${activeRecipientEmail}).`,
+                    `Payslips for (${emailForm.officeName}) sent exclusively to (${activeRecipientName} - ${activeRecipientEmail}).`
                   )}
                 </p>
                 <button
@@ -4363,51 +4488,118 @@ interface SalaryHoldRecord {
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Office Manager Email (Pre-filled) */}
+                {/* Office Selection (Per Office, excluding Main Office) */}
                 <div className="space-y-1">
                   <label className="text-slate-300 font-bold flex items-center justify-between">
-                    <span>{t('إيميل مدير المكتب (Office Manager Email):', 'Office Manager Email:')}</span>
-                    <span className="text-[10px] text-teal-400 font-normal">({emailForm.managerName})</span>
+                    <span>{t('المكتب المستهدف:', 'Target Office:')}</span>
+                    <span className="text-[10px] text-sky-400 font-normal">{t('المكتب الرئيسي يُطبع عبر الموارد البشرية', 'Main Office is printed by HR')}</span>
                   </label>
-                  <div className="relative">
-                    <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">manage_accounts</span>
-                    <input
-                      type="email"
-                      value={emailForm.managerEmail}
-                      onChange={e => setEmailForm(prev => ({ ...prev, managerEmail: e.target.value }))}
-                      className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
-                      placeholder="manager@vitasiraq.com"
-                    />
+                  <select
+                    value={emailForm.officeName}
+                    onChange={e => handleOfficeChangeInModal(e.target.value)}
+                    className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold focus:outline-none focus:border-amber-500/50"
+                  >
+                    {branchOfficesOnly.map(b => (
+                      <option key={b} value={b} className="bg-[#0a0c10] text-white">{b}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Exclusive Recipient Mode Toggle: Office Manager vs Acting/Deputy Manager */}
+                <div className="space-y-2">
+                  <label className="text-slate-300 font-bold block">{t('توجيه الإيميل حصراً إلى:', 'Address Email Exclusively To:')}</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEmailForm(prev => ({ ...prev, recipientMode: 'manager', sendError: '' }))}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        emailForm.recipientMode === 'manager'
+                          ? 'bg-amber-600/20 border-amber-500 text-amber-300'
+                          : 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm">manage_accounts</span>
+                      <span>{t('مدير المكتب حصراً', 'Office Manager')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEmailForm(prev => ({ ...prev, recipientMode: 'deputy', sendError: '' }))}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        emailForm.recipientMode === 'deputy'
+                          ? 'bg-teal-600/20 border-teal-500 text-teal-300'
+                          : 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm">supervisor_account</span>
+                      <span>{t('من ينوب عن مدير المكتب', 'Acting / Deputy Manager')}</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Credit Assistant Email (Pre-filled) */}
-                <div className="space-y-1">
-                  <label className="text-slate-300 font-bold flex items-center justify-between">
-                    <span>{t('إيميل مساعد الائتمان (Credit Assistant Email):', 'Credit Assistant Email:')}</span>
-                    <span className="text-[10px] text-teal-400 font-normal">({emailForm.creditAssistantName})</span>
-                  </label>
-                  <div className="relative">
-                    <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">badge</span>
-                    <input
-                      type="email"
-                      value={emailForm.creditAssistantEmail}
-                      onChange={e => setEmailForm(prev => ({ ...prev, creditAssistantEmail: e.target.value }))}
-                      className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
-                      placeholder="credit.assistant@vitasiraq.com"
-                    />
+                {emailForm.recipientMode === 'manager' ? (
+                  <div className="space-y-1">
+                    <label className="text-slate-300 font-bold flex items-center justify-between">
+                      <span>{t('إيميل مدير المكتب:', 'Office Manager Email:')}</span>
+                      <span className="text-[10px] text-teal-400 font-normal">({emailForm.managerName})</span>
+                    </label>
+                    <div className="relative">
+                      <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">manage_accounts</span>
+                      <input
+                        type="email"
+                        value={emailForm.managerEmail}
+                        onChange={e => setEmailForm(prev => ({ ...prev, managerEmail: e.target.value }))}
+                        className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
+                        placeholder="manager@vitasiraq.com"
+                      />
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-2.5 p-3 rounded-2xl bg-teal-500/5 border border-teal-500/20">
+                    <div className="space-y-1">
+                      <label className="text-teal-300 font-bold block">{t('اختيار من ينوب عن مدير المكتب:', 'Select Acting / Deputy Manager:')}</label>
+                      <select
+                        value={emailForm.deputyEmpId}
+                        onChange={e => {
+                          const emp = modalOfficeEmps.find(x => String(x.id) === e.target.value);
+                          setEmailForm(prev => ({
+                            ...prev,
+                            deputyEmpId: e.target.value,
+                            deputyName: emp ? (emp.fullName || emp.full_name_ar || emp.fullNameEn) : '',
+                            deputyEmail: emp ? getCleanEmployeeEmail(emp) : prev.deputyEmail
+                          }));
+                        }}
+                        className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500/50"
+                      >
+                        <option value="">{t('-- اختر موظفاً من المكتب أو أدخل الإيميل أدناه --', '-- Select office staff or enter email below --')}</option>
+                        {modalOfficeEmps.map(emp => (
+                          <option key={emp.id} value={String(emp.id)}>
+                            {(language === 'en' ? (emp.fullNameEn || emp.fullName) : (emp.fullName || emp.full_name_ar))} — {emp.position_ar || emp.position || emp.jobTitle || ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 font-bold">{t('إيميل من ينوب عن مدير المكتب:', 'Acting Manager Email:')}</label>
+                      <input
+                        type="email"
+                        value={emailForm.deputyEmail}
+                        onChange={e => setEmailForm(prev => ({ ...prev, deputyEmail: e.target.value }))}
+                        className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-teal-300 font-mono focus:outline-none focus:border-teal-500/50"
+                        placeholder="acting.manager@vitasiraq.com"
+                      />
+                    </div>
+                  </div>
+                )}
 
-                {/* Additional Emails (CC) */}
+                {/* Optional CC */}
                 <div className="space-y-1">
-                  <label className="text-slate-300 font-bold">{t('نسخة إضافية (CC Emails):', 'CC Emails:')}</label>
+                  <label className="text-slate-300 font-bold">{t('نسخة إضافية اختيارية (CC):', 'Optional CC:')}</label>
                   <input
                     type="text"
                     value={emailForm.additionalEmails}
                     onChange={e => setEmailForm(prev => ({ ...prev, additionalEmails: e.target.value }))}
                     className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono focus:outline-none focus:border-amber-500/50"
-                    placeholder="hr@vitasiraq.com, finance@vitasiraq.com"
+                    placeholder={t('اختياري — يُترك فارغاً للإرسال الحصري', 'Optional — leave blank for exclusive delivery')}
                   />
                 </div>
 
@@ -4426,24 +4618,39 @@ interface SalaryHoldRecord {
                 <div className="space-y-1">
                   <label className="text-slate-300 font-bold">{t('نص الرسالة (Message Body):', 'Message Body:')}</label>
                   <textarea
-                    rows={4}
+                    rows={3}
                     value={emailForm.body}
                     onChange={e => setEmailForm(prev => ({ ...prev, body: e.target.value }))}
                     className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/50 resize-none"
                   />
                 </div>
 
-                {/* Attachment Summary Badge */}
+                {/* Summary Badge */}
                 <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-2 text-white font-medium">
                     <span className="material-symbols-outlined text-base">attach_file</span>
-                    <span>{t('مرفق التقرير:', 'Attachment:')} Payslips_Batch_{emailForm.officeName}.pdf</span>
+                    <span>{t('كشف قسائم مكتب:', 'Office Payslips:')} {emailForm.officeName}</span>
                   </div>
-                  <span className="font-mono font-bold text-teal-400">({payslipOfficeFilteredRows.length} {t('قسيمة موظف', 'payslips')})</span>
+                  <span className="font-mono font-bold text-teal-400">({modalOfficeRows.length} {t('قسيمة موظف', 'payslips')})</span>
                 </div>
 
+                {emailForm.sendError && (
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] space-y-2">
+                    <p className="font-semibold">{emailForm.sendError}</p>
+                    {emailForm.isConfigMissing && activeRecipientEmail && (
+                      <a
+                        href={`mailto:${encodeURIComponent(activeRecipientEmail)}?subject=${encodeURIComponent(emailForm.subject)}&body=${encodeURIComponent(emailForm.body)}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]"
+                      >
+                        <span className="material-symbols-outlined text-sm">open_in_new</span>
+                        <span>{t('فتح في برنامج البريد (Outlook / Mailto)', 'Open in Email Client (Outlook / Mailto)')}</span>
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 {/* Modal Footer Actions */}
-                <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-4">
+                <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-3">
                   <button
                     type="button"
                     onClick={() => setShowEmailModal(false)}
@@ -4454,12 +4661,7 @@ interface SalaryHoldRecord {
                   <button
                     type="button"
                     disabled={emailForm.isSending}
-                    onClick={() => {
-                      setEmailForm(prev => ({ ...prev, isSending: true }));
-                      setTimeout(() => {
-                        setEmailForm(prev => ({ ...prev, isSending: false, sendSuccess: true }));
-                      }, 1200);
-                    }}
+                    onClick={handleSendOfficeEmail}
                     className="px-6 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg flex items-center gap-1.5 disabled:opacity-50"
                   >
                     {emailForm.isSending ? (
@@ -4479,7 +4681,8 @@ interface SalaryHoldRecord {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* MODULE VIEW 3: FINANCIAL APPROVALS HUB */}
       {activeModuleId === 'payroll-approvals' && (

@@ -1020,15 +1020,63 @@ html.light .text-slate-100:not(aside *):not(header *) {
     color: #000000 !important;
   }
 
-  /* Reset application main wrapper bounds */
-  main, div:has(> main) {
+  /* Reset application main wrapper bounds & fix Chromium flex-print blank page bug */
+  #root,
+  #root > div,
+  div:has(> main),
+  main,
+  main > div {
+    display: block !important;
+    position: static !important;
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
     box-shadow: none !important;
     border: none !important;
     overflow: visible !important;
+    background: #ffffff !important;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  /* When printing a Payslip (single or batch), never let unrelated .fixed.inset-0 hide <main> */
+  body:has(.payslip-printable-area) main > div,
+  body:has(.payslip-printable-area) #root > div > *,
+  body:has(.payslip-printable-area) .payslip-print-root {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .payslip-printable-area {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 12px 0 !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .payslip-printable-area * {
+    visibility: visible !important;
+    opacity: 1 !important;
   }
 
   /* Crisp monochrome black-and-white typography and borders */
