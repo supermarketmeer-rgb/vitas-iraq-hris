@@ -2340,7 +2340,9 @@ interface SalaryHoldRecord {
         .replace(/>/g, '&gt;');
     const fmt = (n: any) => Math.round(Number(n) || 0).toLocaleString('en-US');
     const arMonth = ARABIC_MONTHS[selectedMonth] || String(selectedMonth);
-    const issueDate = new Date().toLocaleDateString('en-GB');
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const logo1 = `${origin}/logos/exit_checklist_image1.jpeg`;
+    const logo2 = `${origin}/logos/exit_checklist_image2.jpeg`;
 
     const pagesHtml = rows
       .map((pRow, idx) => {
@@ -2354,6 +2356,10 @@ interface SalaryHoldRecord {
 
         return `
         <div class="payslip-page" style="${pageBreak}">
+          <div class="logos-row">
+            <img src="${logo1}" alt="VITAS Iraq Logo" class="hdr-logo" />
+            <img src="${logo2}" alt="Global Communities Iraq Logo" class="hdr-logo" />
+          </div>
           <div class="header">
             <div>
               <div class="org-title">مؤسسة فيتاس العراق للتمويل الأصغر</div>
@@ -2363,7 +2369,6 @@ interface SalaryHoldRecord {
             <div class="meta">
               <div class="conf">قسيمة راتب سرية</div>
               <div>رقم المرجع: VTS-PAY-${esc(pRow.badge_no || pRow.employee_id)}</div>
-              <div>تاريخ الإصدار: ${esc(issueDate)}</div>
             </div>
           </div>
 
@@ -2420,8 +2425,12 @@ interface SalaryHoldRecord {
           </div>
 
           <div class="footer-signs">
-            <div>إعداد قسم الرواتب والموارد البشرية</div>
-            <div>توقيع الموظف بالاستلام: ____________________</div>
+            <div class="prep-line">إعداد قسم الرواتب والموارد البشرية</div>
+            <div class="sign-row">
+              <span>اسم الموظف: ________________________</span>
+              <span>تاريخ الاستلام: ________________</span>
+              <span>التوقيع: ____________________</span>
+            </div>
           </div>
         </div>`;
       })
@@ -2470,6 +2479,17 @@ interface SalaryHoldRecord {
       padding: 12px 14px;
       page-break-inside: avoid;
       break-inside: avoid;
+    }
+    .logos-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .hdr-logo {
+      height: 34px;
+      width: auto;
+      object-fit: contain;
     }
     .header {
       display: flex;
@@ -2546,11 +2566,26 @@ interface SalaryHoldRecord {
     .net-sub { font-size: 9.5px; color: #475569; }
     .net-val { font-size: 16px; font-weight: 900; color: #0f766e; font-family: Consolas, monospace; direction: ltr; }
     .footer-signs {
+      font-size: 10px;
+      color: #334155;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .prep-line {
+      font-weight: 700;
+      color: #475569;
+    }
+    .sign-row {
       display: flex;
       justify-content: space-between;
-      font-size: 10px;
-      color: #475569;
-      padding-top: 4px;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      padding-top: 2px;
     }
   </style>
 </head>
@@ -4359,6 +4394,11 @@ interface SalaryHoldRecord {
 
             return (
               <div className="payslip-printable-area p-8 rounded-3xl bg-white border border-slate-200 space-y-6 text-xs shadow-xl font-['Cairo'] relative text-slate-900">
+                {/* Official VITAS & Global Communities Logos Header */}
+                <div className="flex items-center justify-between px-1">
+                  <img src="/logos/exit_checklist_image1.jpeg" alt="VITAS Iraq Logo" className="h-10 object-contain" />
+                  <img src="/logos/exit_checklist_image2.jpeg" alt="Global Communities Iraq Logo" className="h-10 object-contain" />
+                </div>
                 {/* Watermark / Header */}
                 <div className="flex items-start justify-between border-b-2 border-teal-600 pb-4">
                   <div>
@@ -4371,7 +4411,6 @@ interface SalaryHoldRecord {
                   <div className="text-left font-mono text-[11px] text-slate-600">
                     <p className="font-bold text-teal-700">CONFIDENTIAL PAYSLIP</p>
                     <p>Doc Ref: VTS-PAY-{pRow.badge_no}</p>
-                    <p>Issue Date: {new Date().toLocaleDateString('en-US')}</p>
                   </div>
                 </div>
 
@@ -4543,6 +4582,16 @@ interface SalaryHoldRecord {
                     <span className="material-symbols-outlined text-sm">print</span>
                     <span>{t('طباعة القسيمة', 'Print Payslip')}</span>
                   </button>
+                </div>
+
+                {/* Receipt Signature Footer */}
+                <div className="pt-3 border-t border-dashed border-slate-300 space-y-2 text-[11px] text-slate-700">
+                  <div className="font-semibold text-slate-600">{t('إعداد قسم الرواتب والموارد البشرية', 'Prepared by Payroll & HR Department')}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-4 font-bold text-slate-900 pt-1">
+                    <span>{t('اسم الموظف:', 'Employee Name:')} ________________________</span>
+                    <span>{t('تاريخ الاستلام:', 'Receipt Date:')} ________________</span>
+                    <span>{t('التوقيع:', 'Signature:')} ____________________</span>
+                  </div>
                 </div>
               </div>
             );
