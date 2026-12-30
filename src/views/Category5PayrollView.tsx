@@ -3372,9 +3372,9 @@ interface SalaryHoldRecord {
                 </div>
               </div>
 
-              {/* Master Table Viewport (Solid Corporate Blue Header - Zero Lag) */}
-              <div className={`overflow-x-auto rounded-2xl border ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-300 bg-white'
-                }`} style={{ willChange: 'transform' }}>
+              {/* Master Table Viewport (Solid Corporate Blue Header - Freeze Pane) */}
+              <div className={`overflow-auto max-h-[72vh] rounded-2xl border ${isDark ? 'border-white/10 bg-[#0a0c10]' : 'border-slate-300 bg-white'
+                }`}>
                 <table className="payroll-table w-full text-left text-xs border-collapse" dir="ltr">
                   <thead className="sticky top-0 z-20 shadow-md" style={{ backgroundColor: '#0284c7' }}>
                     <tr style={{ backgroundColor: '#0284c7' }} className="select-none font-bold text-white text-xs whitespace-nowrap">
