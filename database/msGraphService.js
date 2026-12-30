@@ -170,6 +170,7 @@ async function getAccessToken(config) {
  */
 export async function sendEmailViaGraph({
   to,
+  cc = [],
   subject,
   bodyHtml,
   attachments = [],
@@ -206,6 +207,10 @@ export async function sendEmailViaGraph({
     };
   }
 
+  const ccList = (Array.isArray(cc) ? cc : [cc])
+    .map(e => String(e || '').trim())
+    .filter(e => e.length > 3 && e.includes('@') && !e.includes('no-email'));
+
   try {
     const accessToken = await getAccessToken(config);
 
@@ -220,6 +225,11 @@ export async function sendEmailViaGraph({
         toRecipients: validRecipients.map(addr => ({
           emailAddress: { address: addr }
         })),
+        ...(ccList.length > 0 ? {
+          ccRecipients: ccList.map(addr => ({
+            emailAddress: { address: addr }
+          }))
+        } : {}),
         attachments: attachments.map(att => ({
           '@odata.type': '#microsoft.graph.fileAttachment',
           name: att.name || 'document.pdf',

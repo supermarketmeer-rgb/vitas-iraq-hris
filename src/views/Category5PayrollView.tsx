@@ -364,6 +364,7 @@ export const Category5PayrollView: React.FC = () => {
     recipientMode: 'manager' | 'deputy';
     managerEmail: string;
     managerName?: string;
+    includeDeputyAsCc: boolean;
     deputyEmpId: string;
     deputyName: string;
     deputyEmail: string;
@@ -379,6 +380,7 @@ export const Category5PayrollView: React.FC = () => {
     recipientMode: 'manager',
     managerEmail: '',
     managerName: '',
+    includeDeputyAsCc: false,
     deputyEmpId: '',
     deputyName: '',
     deputyEmail: '',
@@ -2221,19 +2223,43 @@ interface SalaryHoldRecord {
 
   const getCleanEmployeeEmail = (emp?: any) => {
     if (!emp) return '';
-    if (emp.email && !emp.email.startsWith('no-email-') && emp.email !== 'N/A' && emp.email.includes('@')) {
-      return emp.email;
+    const candidates = [
+      emp.workEmail,
+      emp.work_email,
+      emp.email,
+      emp.orgEmail,
+      emp.org_email,
+      emp.personalEmail,
+      emp.personal_email,
+    ];
+    for (const c of candidates) {
+      const val = String(c || '').trim();
+      if (val && !val.startsWith('no-email-') && val !== 'N/A' && val.includes('@')) {
+        return val;
+      }
     }
-    if (emp.orgEmail && emp.orgEmail.includes('@')) return emp.orgEmail;
-    if (emp.personalEmail && emp.personalEmail.includes('@')) return emp.personalEmail;
-    const cleanName = (emp.fullNameEn || emp.fullName || '').toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9.]/gi, '');
-    return cleanName ? `${cleanName}@vitasiraq.com` : '';
+    return '';
   };
 
   const getOfficeEmployeesList = (officeName: string) => {
+    const target = String(officeName || '').trim().toLowerCase();
+    if (!target) return [];
     return employees.filter(e => {
+      const st = String(e.status || 'Active').toLowerCase().trim();
+      if (st === 'inactive' || st === 'resigned' || st === 'terminated') return false;
       const official = resolveOfficialBranchOfficeName(e);
-      return e.branch === officeName || e.branchEn === officeName || e.location_ar === officeName || official.ar === officeName || official.en === officeName;
+      const vals = [
+        e.branch,
+        e.branchEn,
+        e.branch_en,
+        e.branch_ar,
+        e.location,
+        e.location_ar,
+        e.location_en,
+        official.ar,
+        official.en,
+      ].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+      return vals.includes(target);
     });
   };
 
@@ -2265,6 +2291,7 @@ interface SalaryHoldRecord {
       recipientMode: 'manager',
       managerEmail: mgrEmail,
       managerName: mgrName,
+      includeDeputyAsCc: false,
       deputyEmpId: '',
       deputyName: '',
       deputyEmail: '',
@@ -4366,6 +4393,16 @@ interface SalaryHoldRecord {
         );
         const activeRecipientEmail = emailForm.recipientMode === 'deputy' ? emailForm.deputyEmail : emailForm.managerEmail;
         const activeRecipientName = emailForm.recipientMode === 'deputy' ? (emailForm.deputyName || t('من ينوب عن مدير المكتب', 'Acting Manager')) : (emailForm.managerName || t('مدير المكتب', 'Office Manager'));
+        const combinedCcList = [
+          ...(emailForm.recipientMode === 'manager' && emailForm.includeDeputyAsCc && emailForm.deputyEmail.trim()
+            ? [emailForm.deputyEmail.trim()]
+            : []),
+          ...String(emailForm.additionalEmails || '')
+            .split(/[,;\s]+/)
+            .map(s => s.trim())
+            .filter(s => s.includes('@'))
+        ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+        const combinedCcString = combinedCcList.join(', ');
 
         const handleOfficeChangeInModal = (newOffice: string) => {
           const officeEmps = getOfficeEmployeesList(newOffice);
@@ -4381,6 +4418,7 @@ interface SalaryHoldRecord {
             officeName: newOffice,
             managerEmail: getCleanEmployeeEmail(mgr),
             managerName: mgr ? (mgr.fullName || mgr.full_name_ar || mgr.fullNameEn) : t('مدير المكتب المعين', 'Branch Manager'),
+            includeDeputyAsCc: false,
             deputyEmpId: '',
             deputyName: '',
             deputyEmail: '',
@@ -4412,7 +4450,7 @@ interface SalaryHoldRecord {
                 recipientType: emailForm.recipientMode,
                 recipientName: activeRecipientName,
                 recipientEmail: targetEmail,
-                ccEmails: emailForm.additionalEmails,
+                ccEmails: combinedCcString,
                 subject: emailForm.subject,
                 body: emailForm.body,
                 employeesSummary: modalOfficeRows.map(r => ({
@@ -4514,8 +4552,8 @@ interface SalaryHoldRecord {
                       onClick={() => setEmailForm(prev => ({ ...prev, recipientMode: 'manager', sendError: '' }))}
                       className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                         emailForm.recipientMode === 'manager'
-                          ? 'bg-amber-600/20 border-amber-500 text-amber-300'
-                          : 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                          ? (isDark ? 'bg-amber-600/25 border-amber-500 text-amber-200' : 'bg-amber-600 border-amber-600 text-white shadow-sm')
+                          : (isDark ? 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25' : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200')
                       }`}
                     >
                       <span className="material-symbols-outlined text-sm">manage_accounts</span>
@@ -4526,8 +4564,8 @@ interface SalaryHoldRecord {
                       onClick={() => setEmailForm(prev => ({ ...prev, recipientMode: 'deputy', sendError: '' }))}
                       className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
                         emailForm.recipientMode === 'deputy'
-                          ? 'bg-teal-600/20 border-teal-500 text-teal-300'
-                          : 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                          ? (isDark ? 'bg-teal-600/25 border-teal-500 text-teal-200' : 'bg-teal-600 border-teal-600 text-white shadow-sm')
+                          : (isDark ? 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25' : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200')
                       }`}
                     >
                       <span className="material-symbols-outlined text-sm">supervisor_account</span>
@@ -4537,26 +4575,45 @@ interface SalaryHoldRecord {
                 </div>
 
                 {emailForm.recipientMode === 'manager' ? (
-                  <div className="space-y-1">
-                    <label className="text-slate-300 font-bold flex items-center justify-between">
-                      <span>{t('إيميل مدير المكتب:', 'Office Manager Email:')}</span>
-                      <span className="text-[10px] text-teal-400 font-normal">({emailForm.managerName})</span>
-                    </label>
-                    <div className="relative">
-                      <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">manage_accounts</span>
-                      <input
-                        type="email"
-                        value={emailForm.managerEmail}
-                        onChange={e => setEmailForm(prev => ({ ...prev, managerEmail: e.target.value }))}
-                        className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
-                        placeholder="manager@vitasiraq.com"
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 p-3 rounded-2xl bg-teal-500/5 border border-teal-500/20">
+                  <div className="space-y-3">
                     <div className="space-y-1">
-                      <label className="text-teal-300 font-bold block">{t('اختيار من ينوب عن مدير المكتب:', 'Select Acting / Deputy Manager:')}</label>
+                      <label className="text-slate-300 font-bold flex items-center justify-between">
+                        <span>{t('إيميل مدير المكتب:', 'Office Manager Email:')}</span>
+                        <span className="text-[10px] text-teal-500 font-semibold">({emailForm.managerName})</span>
+                      </label>
+                      <div className="relative">
+                        <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">manage_accounts</span>
+                        <input
+                          type="email"
+                          value={emailForm.managerEmail}
+                          onChange={e => setEmailForm(prev => ({ ...prev, managerEmail: e.target.value }))}
+                          className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
+                          placeholder="manager@vitasiraq.com"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Option to also CC the Deputy / Acting Manager so both receive the email */}
+                    <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-teal-500">
+                      <input
+                        type="checkbox"
+                        checked={emailForm.includeDeputyAsCc}
+                        onChange={e => setEmailForm(prev => ({ ...prev, includeDeputyAsCc: e.target.checked }))}
+                        className="w-4 h-4 accent-teal-600 rounded"
+                      />
+                      <span>{t('إضافة من ينوب عن مدير المكتب كـ CC (ليصل الإيميل لكليهما)', 'Add Acting / Deputy Manager as CC (send to both)')}</span>
+                    </label>
+                  </div>
+                ) : null}
+
+                {(emailForm.recipientMode === 'deputy' || emailForm.includeDeputyAsCc) && (
+                  <div className="space-y-2.5 p-3 rounded-2xl bg-teal-500/5 border border-teal-500/25">
+                    <div className="space-y-1">
+                      <label className="text-teal-600 dark:text-teal-300 font-bold block">
+                        {emailForm.recipientMode === 'deputy'
+                          ? t('اختيار من ينوب عن مدير المكتب:', 'Select Acting / Deputy Manager:')
+                          : t('اختيار نائب / بديل مدير المكتب (CC):', 'Select Acting / Deputy Manager (CC):')}
+                      </label>
                       <select
                         value={emailForm.deputyEmpId}
                         onChange={e => {
@@ -4565,27 +4622,32 @@ interface SalaryHoldRecord {
                             ...prev,
                             deputyEmpId: e.target.value,
                             deputyName: emp ? (emp.fullName || emp.full_name_ar || emp.fullNameEn) : '',
-                            deputyEmail: emp ? getCleanEmployeeEmail(emp) : prev.deputyEmail
+                            deputyEmail: emp ? getCleanEmployeeEmail(emp) : ''
                           }));
                         }}
                         className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500/50"
                       >
-                        <option value="">{t('-- اختر موظفاً من المكتب أو أدخل الإيميل أدناه --', '-- Select office staff or enter email below --')}</option>
-                        {modalOfficeEmps.map(emp => (
-                          <option key={emp.id} value={String(emp.id)}>
-                            {(language === 'en' ? (emp.fullNameEn || emp.fullName) : (emp.fullName || emp.full_name_ar))} — {emp.position_ar || emp.position || emp.jobTitle || ''}
-                          </option>
-                        ))}
+                        <option value="">{t(`-- اختر موظفاً من مكتب ${emailForm.officeName} (${modalOfficeEmps.length}) --`, `-- Select staff from ${emailForm.officeName} (${modalOfficeEmps.length}) --`)}</option>
+                        {modalOfficeEmps.map(emp => {
+                          const empMail = getCleanEmployeeEmail(emp);
+                          const empName = language === 'en' ? (emp.fullNameEn || emp.fullName) : (emp.fullName || emp.full_name_ar);
+                          const empPos = emp.position_ar || emp.position || emp.jobTitle || '';
+                          return (
+                            <option key={emp.id} value={String(emp.id)}>
+                              {empName}{empPos ? ` — ${empPos}` : ''}{empMail ? ` (${empMail})` : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-slate-300 font-bold">{t('إيميل من ينوب عن مدير المكتب:', 'Acting Manager Email:')}</label>
+                      <label className="text-slate-300 font-bold">{t('إيميل من ينوب عن مدير المكتب:', 'Acting / Deputy Manager Email:')}</label>
                       <input
                         type="email"
                         value={emailForm.deputyEmail}
                         onChange={e => setEmailForm(prev => ({ ...prev, deputyEmail: e.target.value }))}
                         className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-teal-300 font-mono focus:outline-none focus:border-teal-500/50"
-                        placeholder="acting.manager@vitasiraq.com"
+                        placeholder={emailForm.deputyEmpId && !emailForm.deputyEmail ? t('لا يوجد إيميل في البروفايل — أدخله يدوياً', 'No email in profile — enter manually') : 'acting.manager@vitasiraq.com'}
                       />
                     </div>
                   </div>
@@ -4639,7 +4701,7 @@ interface SalaryHoldRecord {
                     <p className="font-semibold">{emailForm.sendError}</p>
                     {emailForm.isConfigMissing && activeRecipientEmail && (
                       <a
-                        href={`mailto:${encodeURIComponent(activeRecipientEmail)}?subject=${encodeURIComponent(emailForm.subject)}&body=${encodeURIComponent(emailForm.body)}`}
+                        href={`mailto:${encodeURIComponent(activeRecipientEmail)}?${combinedCcString ? `cc=${encodeURIComponent(combinedCcString)}&` : ''}subject=${encodeURIComponent(emailForm.subject)}&body=${encodeURIComponent(emailForm.body)}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]"
                       >
                         <span className="material-symbols-outlined text-sm">open_in_new</span>

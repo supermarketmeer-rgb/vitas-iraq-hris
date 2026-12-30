@@ -11417,7 +11417,8 @@ app.post('/api/payroll/send-office-payslips', async (req, res) => {
       .filter(s => s.includes('@'));
 
     const result = await sendEmailViaGraph({
-      to: [cleanTo, ...extraCc],
+      to: [cleanTo],
+      cc: extraCc,
       subject: subject || `قسائم رواتب مكتب ${officeName} - ${month}/${year}`,
       bodyHtml,
       queryFn: query
