@@ -2314,23 +2314,117 @@ interface SalaryHoldRecord {
     });
   };
 
-  const printPayslipsViaIframe = (onDone?: () => void) => {
-    const nodes = Array.from(document.querySelectorAll('.payslip-printable-area'));
-    if (nodes.length === 0) {
-      window.print();
-      onDone?.();
-      return;
-    }
+  const ARABIC_MONTHS: Record<number, string> = {
+    1: 'كانون الثاني',
+    2: 'شباط',
+    3: 'آذار',
+    4: 'نيسان',
+    5: 'أيار',
+    6: 'حزيران',
+    7: 'تموز',
+    8: 'آب',
+    9: 'أيلول',
+    10: 'تشرين الأول',
+    11: 'تشرين الثاني',
+    12: 'كانون الأول',
+  };
 
-    const headStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-      .map((el) => el.outerHTML)
-      .join('\n');
+  const printPayslipsViaIframe = (rowsToPrint: any[]) => {
+    const rows = (rowsToPrint || []).filter(Boolean);
+    if (rows.length === 0) return;
 
-    const pagesHtml = nodes
-      .map(
-        (node, idx) =>
-          `<div class="payslip-iframe-page" style="${idx < nodes.length - 1 ? 'page-break-after: always; break-after: page;' : ''} margin-bottom: 12px;">${node.outerHTML}</div>`
-      )
+    const esc = (v: any) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const fmt = (n: any) => Math.round(Number(n) || 0).toLocaleString('en-US');
+    const arMonth = ARABIC_MONTHS[selectedMonth] || String(selectedMonth);
+    const issueDate = new Date().toLocaleDateString('en-GB');
+
+    const pagesHtml = rows
+      .map((pRow, idx) => {
+        const isExempt = pRow.is_ss_tax_exempt === 1;
+        const empName = pRow.employee_name_ar || pRow.employee_name_en || '-';
+        const branchName = pRow.location_ar || pRow.location_en || '-';
+        const posName = pRow.position_ar || pRow.position_en || '-';
+        const deptName = pRow.department || '-';
+        const taxStatus = isExempt ? 'معفى من الضمان والضريبة' : 'خاضع للضمان والضريبة';
+        const pageBreak = idx < rows.length - 1 ? 'page-break-after: always; break-after: page;' : '';
+
+        return `
+        <div class="payslip-page" style="${pageBreak}">
+          <div class="header">
+            <div>
+              <div class="org-title">مؤسسة فيتاس العراق للتمويل الأصغر</div>
+              <div class="doc-sub">كشف وقسيمة الراتب الشهري الرسمية</div>
+              <div class="period">عن شهر: <strong>${esc(arMonth)} ${esc(selectedYear)}</strong></div>
+            </div>
+            <div class="meta">
+              <div class="conf">قسيمة راتب سرية</div>
+              <div>رقم المرجع: VTS-PAY-${esc(pRow.badge_no || pRow.employee_id)}</div>
+              <div>تاريخ الإصدار: ${esc(issueDate)}</div>
+            </div>
+          </div>
+
+          <div class="info-grid">
+            <div><span class="lbl">اسم الموظف:</span><span class="val">${esc(empName)}</span></div>
+            <div><span class="lbl">الرقم الوظيفي / البادج:</span><span class="val mono">${esc(pRow.employee_id)} (${esc(pRow.badge_no)})</span></div>
+            <div><span class="lbl">الفرع / المكتب:</span><span class="val">${esc(branchName)}</span></div>
+            <div><span class="lbl">العنوان الوظيفي:</span><span class="val">${esc(posName)}</span></div>
+            <div><span class="lbl">القسم:</span><span class="val">${esc(deptName)}</span></div>
+            <div><span class="lbl">المصرف / الحساب:</span><span class="val mono">${esc(pRow.bank_name || '-')} ${pRow.iban ? `(${esc(pRow.iban)})` : ''}</span></div>
+            <div><span class="lbl">تاريخ المباشرة:</span><span class="val mono">${esc(pRow.original_start_date || '-')}</span></div>
+            <div><span class="lbl">الحالة الضريبية:</span><span class="val">${esc(taxStatus)}</span></div>
+          </div>
+
+          <div class="two-cols">
+            <div class="col-box">
+              <div class="col-title earn-title">المستحقات والبدلات</div>
+              <table>
+                <tr><td>الراتب الاسمي الأساسي</td><td class="num">${fmt(pRow.basic_salary)} د.ع</td></tr>
+                <tr><td>الراتب الاسمي الفعلي للشهر</td><td class="num">${fmt(pRow.current_month_basic)} د.ع</td></tr>
+                <tr><td>بدل الهاتف</td><td class="num">${fmt(pRow.phone_allowance)} د.ع</td></tr>
+                <tr><td>بدل الزوجية والأولاد</td><td class="num">${fmt(pRow.family_allowance)} د.ع</td></tr>
+                <tr><td>بدل الشهادة</td><td class="num">${fmt(pRow.cert_allowance)} د.ع</td></tr>
+                <tr><td>الحوافز الثابتة والتشجيعية</td><td class="num">${fmt((pRow.fixed_incentives || 0) + (pRow.incentives || 0))} د.ع</td></tr>
+                <tr><td>بدل النقل والمواصلات</td><td class="num">${fmt((pRow.fixed_transportation || 0) + (pRow.transportation || 0))} د.ع</td></tr>
+                <tr><td>المكافآت والعلاوات</td><td class="num">${fmt((pRow.fixed_bonus || 0) + (pRow.bonus || 0))} د.ع</td></tr>
+                <tr><td>أجر العمل الإضافي</td><td class="num">${fmt(pRow.overtime)} د.ع</td></tr>
+                <tr><td>بدل الإجازات المكتسبة</td><td class="num">${fmt(pRow.earned_leave)} د.ع</td></tr>
+                <tr class="sub-row"><td>مجموع البدلات المضافة</td><td class="num">${fmt(pRow.allowances_total)} د.ع</td></tr>
+                <tr class="tot-earn"><td>إجمالي الراتب الإجمالي</td><td class="num">${fmt(pRow.gross_salary)} د.ع</td></tr>
+              </table>
+            </div>
+
+            <div class="col-box">
+              <div class="col-title ded-title">الاستقطاعات والتأمين</div>
+              <table>
+                <tr><td>استقطاع التقاعد والضمان الاجتماعي</td><td class="num">${isExempt ? 'معفى (0)' : `-${fmt(pRow.social_security)} د.ع`}</td></tr>
+                <tr><td>استقطاع ضريبة الدخل</td><td class="num">${isExempt ? 'معفى (0)' : `-${fmt(pRow.income_tax)} د.ع`}</td></tr>
+                <tr><td>قسط التأمين الصحي</td><td class="num">${isExempt ? 'معفى (0)' : `-${fmt(pRow.insurance)} د.ع`}</td></tr>
+                <tr><td>استقطاع القروض والسلف</td><td class="num">-${fmt(pRow.loan_payment)} د.ع</td></tr>
+                <tr><td>أيام الغياب</td><td class="num">${Number(pRow.absence_days || 0).toFixed(2)} يوم</td></tr>
+                <tr><td>استقطاعات أخرى</td><td class="num">-${fmt(pRow.other_deductions)} د.ع</td></tr>
+                <tr class="tot-ded"><td>إجمالي الاستقطاعات</td><td class="num">-${fmt(pRow.total_deductions)} د.ع</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="net-box">
+            <div>
+              <div class="net-lbl">صافي الراتب النهائي مستحق الدفع</div>
+              <div class="net-sub">بعد احتساب كافة البدلات والاستقطاعات القانونية</div>
+            </div>
+            <div class="net-val">${fmt(pRow.net_salary)} د.ع</div>
+          </div>
+
+          <div class="footer-signs">
+            <div>إعداد قسم الرواتب والموارد البشرية</div>
+            <div>توقيع الموظف بالاستلام: ____________________</div>
+          </div>
+        </div>`;
+      })
       .join('\n');
 
     const iframe = document.createElement('iframe');
@@ -2346,37 +2440,117 @@ interface SalaryHoldRecord {
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
     if (!doc) {
       document.body.removeChild(iframe);
-      window.print();
-      onDone?.();
       return;
     }
 
     doc.open();
     doc.write(`<!DOCTYPE html>
-<html dir="${document.documentElement.dir || 'rtl'}" lang="${document.documentElement.lang || 'ar'}">
+<html dir="rtl" lang="ar">
 <head>
   <meta charset="UTF-8" />
-  <title>VITAS Iraq Payslip</title>
-  ${headStyles}
+  <title>قسيمة الراتب - فيتاس العراق</title>
   <style>
-    @page { size: A4 portrait; margin: 10mm; }
+    @page { size: A4 portrait; margin: 8mm; }
+    * { box-sizing: border-box; }
     html, body {
-      background: #ffffff !important;
-      color: #0f172a !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+      font-size: 11px;
+      line-height: 1.35;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .print\\:hidden, button { display: none !important; }
-    .payslip-printable-area {
-      box-shadow: none !important;
-      border: 1px solid #cbd5e1 !important;
-      border-radius: 12px !important;
-      background: #ffffff !important;
-      color: #0f172a !important;
-      page-break-inside: avoid !important;
-      break-inside: avoid !important;
+    .payslip-page {
+      width: 100%;
+      border: 1.5px solid #0f766e;
+      border-radius: 10px;
+      padding: 12px 14px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .org-title { font-size: 15px; font-weight: 800; color: #0f172a; }
+    .doc-sub { font-size: 11.5px; font-weight: 700; color: #0f766e; margin-top: 2px; }
+    .period { font-size: 10.5px; color: #334155; margin-top: 2px; }
+    .meta { text-align: left; font-size: 10px; color: #475569; }
+    .conf { font-weight: 800; color: #0f766e; font-size: 11px; }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .lbl { display: block; font-size: 9.5px; color: #64748b; font-weight: 600; }
+    .val { display: block; font-size: 10.5px; color: #0f172a; font-weight: 700; word-break: break-word; }
+    .mono { font-family: Consolas, monospace; direction: ltr; text-align: right; }
+    .two-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .col-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .col-title {
+      padding: 6px 8px;
+      font-weight: 800;
+      font-size: 11px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .earn-title { background: #ecfdf5; color: #065f46; }
+    .ded-title { background: #fff1f2; color: #9f1239; }
+    table { width: 100%; border-collapse: collapse; }
+    td {
+      padding: 4px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 10.2px;
+    }
+    td.num {
+      text-align: left;
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      white-space: nowrap;
+      direction: ltr;
+    }
+    .sub-row td { background: #f0fdfa; color: #115e59; font-weight: 700; }
+    .tot-earn td { background: #dcfce7; color: #14532d; font-weight: 800; border-bottom: none; }
+    .tot-ded td { background: #ffe4e6; color: #881337; font-weight: 800; border-bottom: none; }
+    .net-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f0fdfa;
+      border: 1.5px solid #0f766e;
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+    }
+    .net-lbl { font-size: 12px; font-weight: 800; color: #0f172a; }
+    .net-sub { font-size: 9.5px; color: #475569; }
+    .net-val { font-size: 16px; font-weight: 900; color: #0f766e; font-family: Consolas, monospace; direction: ltr; }
+    .footer-signs {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #475569;
+      padding-top: 4px;
     }
   </style>
 </head>
@@ -2387,7 +2561,6 @@ interface SalaryHoldRecord {
     const cleanup = () => {
       setTimeout(() => {
         if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        onDone?.();
       }, 300);
     };
 
@@ -2404,7 +2577,7 @@ interface SalaryHoldRecord {
       } catch {
         cleanup();
       }
-    }, 350);
+    }, 250);
   };
 
   // Function to open office email modal (per office, exclusively to Office Manager or Acting/Deputy Manager)
@@ -4126,8 +4299,10 @@ interface SalaryHoldRecord {
                 {/* Print Single Employee PDF */}
                 <button
                   onClick={() => {
-                    setIsBatchPrinting(false);
-                    setTimeout(() => printPayslipsViaIframe(), 120);
+                    const targetRow = currentPayslipEmp
+                      ? (computedPayrollRows.find(r => String(r.id) === String(currentPayslipEmp.id)) || computedPayrollRows[0])
+                      : computedPayrollRows[0];
+                    if (targetRow) printPayslipsViaIframe([targetRow]);
                   }}
                   className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
                 >
@@ -4138,10 +4313,7 @@ interface SalaryHoldRecord {
                 {/* Print Office Batch PDF */}
                 <button
                   onClick={() => {
-                    setIsBatchPrinting(true);
-                    setTimeout(() => {
-                      printPayslipsViaIframe(() => setIsBatchPrinting(false));
-                    }, 200);
+                    printPayslipsViaIframe(payslipOfficeFilteredRows);
                   }}
                   className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
                 >
@@ -4364,8 +4536,7 @@ interface SalaryHoldRecord {
                   </div>
                   <button
                     onClick={() => {
-                      setIsBatchPrinting(false);
-                      setTimeout(() => printPayslipsViaIframe(), 120);
+                      printPayslipsViaIframe([pRow]);
                     }}
                     className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-lg flex items-center gap-1.5 print:hidden"
                   >
