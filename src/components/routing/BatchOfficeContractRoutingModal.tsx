@@ -11,16 +11,88 @@ interface BatchOfficeContractRoutingModalProps {
   onSuccess?: (result: any) => void;
 }
 
-interface OfficeGroup {
-  branchName: string;
-  branchId: string;
-  employees: Employee[];
-  manager: any | null;
-  isSelected: boolean;
-  isExpanded: boolean;
-  status: 'idle' | 'sending' | 'success' | 'failed';
-  resultInfo?: string;
-}
+const isMainOfficeName = (name?: string) => {
+  const n = String(name || '').trim().toLowerCase();
+  return (
+    n === 'main office' ||
+    n === 'المكتب الرئيسي' ||
+    n === 'head office' ||
+    n === 'hq' ||
+    n === 'المركز الرئيسي'
+  );
+};
+
+const getCleanEmployeeEmail = (emp?: any): string => {
+  if (!emp) return '';
+  const candidates = [
+    emp.workEmail,
+    emp.work_email,
+    emp.email,
+    emp.orgEmail,
+    emp.org_email,
+    emp.personalEmail,
+    emp.personal_email,
+  ];
+  for (const c of candidates) {
+    const val = String(c || '').trim();
+    if (val && !val.startsWith('no-email-') && val !== 'N/A' && val.includes('@')) {
+      return val;
+    }
+  }
+  return '';
+};
+
+const findOfficeManager = (officeEmps: any[]) => {
+  const getPos = (e: any) =>
+    `${e.jobTitle || ''} ${e.position_ar || ''} ${e.position || ''} ${e.positionEn || ''} ${e.position_en || ''}`
+      .toLowerCase()
+      .trim();
+  const isSubordinate = (pos: string) =>
+    pos.includes('assistant') ||
+    pos.includes('deputy') ||
+    pos.includes('acting') ||
+    pos.includes('مساعد') ||
+    pos.includes('نائب') ||
+    pos.includes('وكالة') ||
+    pos.includes('متدرب');
+
+  const exactMgr = officeEmps.find((e) => {
+    const pos = getPos(e);
+    if (isSubordinate(pos)) return false;
+    return (
+      pos.includes('senior office manager') ||
+      pos.includes('office manager') ||
+      pos.includes('branch manager') ||
+      pos.includes('مدير مكتب') ||
+      pos.includes('مدير فرع')
+    );
+  });
+  if (exactMgr) return exactMgr;
+
+  const generalMgr = officeEmps.find((e) => {
+    const pos = getPos(e);
+    if (isSubordinate(pos)) return false;
+    return pos.includes('manager') || pos.includes('مدير');
+  });
+  if (generalMgr) return generalMgr;
+
+  const deputyMgr = officeEmps.find((e) => {
+    const pos = getPos(e);
+    return (
+      pos.includes('acting office manager') ||
+      pos.includes('deputy office manager') ||
+      pos.includes('assistant office manager') ||
+      pos.includes('نائب مدير') ||
+      pos.includes('مساعد مدير')
+    );
+  });
+  if (deputyMgr) return deputyMgr;
+
+  return officeEmps.find((e) => {
+    const pos = getPos(e);
+    return pos.includes('office coordinator') || pos.includes('coordinator') || pos.includes('منسق');
+  });
+};
 
 export const BatchOfficeContractRoutingModal: React.FC<BatchOfficeContractRoutingModalProps> = ({
   isOpen,
@@ -28,633 +100,496 @@ export const BatchOfficeContractRoutingModal: React.FC<BatchOfficeContractRoutin
   employees: propEmployees,
   language = 'ar',
   theme = 'dark',
-  onSuccess
+  onSuccess,
 }) => {
-  const { employees: ctxEmployees, currentUser, t } = useApp();
-  const isAr = language === 'ar';
+  const { employees: ctxEmployees } = useApp();
+  const isEn = language === 'en';
   const isDark = theme === 'dark';
+  const t = (ar: string, en: string) => (isEn ? en : ar);
 
   const employeeSource = propEmployees && propEmployees.length > 0 ? propEmployees : ctxEmployees;
 
-  // Options State
-  const [sendToMode, setSendToMode] = useState<'manager_and_employees' | 'manager_only' | 'employees_only'>('manager_and_employees');
-  const [channel, setChannel] = useState<'both' | 'email' | 'app'>('both');
-  const [subjectTemplate, setSubjectTemplate] = useState('[فيتاس العراق] توجيه عقود العمل الرسمية المعتمدة - {office}');
-  const [messageTemplate, setMessageTemplate] = useState('تحية طيبة،\nنرفق لكم حزمة عقود العمل المعتمدة رسمياً الخاصة بكادر ({office}) للمراجعة وتوثيق الاستلام بموجب تعليمات الإدارة العامة.');
-  const [searchQuery, setSearchQuery] = useState('');
+  const activeEmployees = useMemo(() => {
+    return (employeeSource || []).filter((e: any) => {
+      const st = String(e.status || 'Active').toLowerCase().trim();
+      return st !== 'inactive' && st !== 'resigned' && st !== 'terminated' && st !== 'مفصول';
+    });
+  }, [employeeSource]);
 
-  // Processing State
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [progressPercent, setProgressPercent] = useState(0);
-  const [batchSummary, setBatchSummary] = useState<any | null>(null);
+  const branchOfficesOnly = useMemo(() => {
+    const set = new Set<string>();
+    activeEmployees.forEach((e: any) => {
+      const b = String(e.branch || e.location_ar || e.branchEn || '').trim();
+      if (b && !isMainOfficeName(b)) set.add(b);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activeEmployees]);
 
-  // Group employees by Branch/Office
-  const [officeGroups, setOfficeGroups] = useState<OfficeGroup[]>([]);
+  const getOfficeEmployeesList = (officeName: string) => {
+    const target = String(officeName || '').trim().toLowerCase();
+    if (!target) return [];
+    return activeEmployees.filter((e: any) => {
+      const vals = [e.branch, e.branchEn, e.branch_en, e.branch_ar, e.location, e.location_ar, e.location_en]
+        .map((v) => String(v || '').trim().toLowerCase())
+        .filter(Boolean);
+      return vals.includes(target);
+    });
+  };
+
+  const [emailForm, setEmailForm] = useState<{
+    officeName: string;
+    recipientMode: 'manager' | 'deputy';
+    managerEmail: string;
+    managerName: string;
+    includeDeputyAsCc: boolean;
+    deputyEmpId: string;
+    deputyName: string;
+    deputyEmail: string;
+    additionalEmails: string;
+    subject: string;
+    body: string;
+    isSending: boolean;
+    sendSuccess: boolean;
+    sendError: string;
+    isConfigMissing: boolean;
+  }>({
+    officeName: '',
+    recipientMode: 'manager',
+    managerEmail: '',
+    managerName: '',
+    includeDeputyAsCc: false,
+    deputyEmpId: '',
+    deputyName: '',
+    deputyEmail: '',
+    additionalEmails: '',
+    subject: '',
+    body: '',
+    isSending: false,
+    sendSuccess: false,
+    sendError: '',
+    isConfigMissing: false,
+  });
+
+  const initForOffice = (targetOffice: string) => {
+    if (!targetOffice) return;
+    const officeEmps = getOfficeEmployeesList(targetOffice);
+    const mgr = findOfficeManager(officeEmps);
+    const mgrEmail = getCleanEmployeeEmail(mgr);
+    const mgrName = mgr
+      ? mgr.fullName || mgr.full_name_ar || mgr.fullNameEn || t('مدير المكتب المعين', 'Branch Manager')
+      : t('مدير المكتب المعين', 'Branch Manager');
+
+    setEmailForm({
+      officeName: targetOffice,
+      recipientMode: 'manager',
+      managerEmail: mgrEmail,
+      managerName: mgrName,
+      includeDeputyAsCc: false,
+      deputyEmpId: '',
+      deputyName: '',
+      deputyEmail: '',
+      additionalEmails: '',
+      subject: `عقود عمل موظفي مكتب (${targetOffice}) المعتمدة`,
+      body: `السيد مدير مكتب (${targetOffice}) المحترم،\n\nنرفق لسيادتكم عقود العمل المعتمدة الخاصة بموظفي مكتب (${targetOffice}) الصادرة من قسم الموارد البشرية.\n\nعدد العقود المشمولة: ${officeEmps.length} عقد موظف.\n\nمع وافر الاحترام والتقدير،\nقسم الموارد البشرية - مؤسسة فيتاس العراق`,
+      isSending: false,
+      sendSuccess: false,
+      sendError: '',
+      isConfigMissing: false,
+    });
+  };
 
   useEffect(() => {
-    if (!isOpen || !employeeSource || employeeSource.length === 0) return;
-
-    // Filter active employees with contract data
-    const activeEmps = employeeSource.filter((e: any) => {
-      const status = String(e.status || '').toLowerCase().trim();
-      return status !== 'terminated' && status !== 'مفصول';
-    });
-
-    // Group by branch
-    const map = new Map<string, Employee[]>();
-    activeEmps.forEach((emp: any) => {
-      const branchRaw = String(emp.branch || emp.location_ar || emp.department || 'المكتب الرئيسي').trim();
-      const branchKey = branchRaw || 'المكتب الرئيسي';
-      if (!map.has(branchKey)) {
-        map.set(branchKey, []);
-      }
-      map.get(branchKey)!.push(emp);
-    });
-
-    const groups: OfficeGroup[] = Array.from(map.entries()).map(([branchName, emps]) => {
-      // Find Office Manager
-      const mgr = emps.find((e: any) => {
-        const pos = String(e.position_ar || e.position || e.jobTitle || '').toLowerCase();
-        const posEn = String(e.position_en || e.jobTitleEn || '').toLowerCase();
-        return (
-          pos.includes('مدير المكتب') ||
-          pos.includes('مدير فرع') ||
-          pos.includes('مدير مكتب') ||
-          posEn.includes('branch manager') ||
-          posEn.includes('office manager')
-        );
-      }) || null;
-
-      return {
-        branchName,
-        branchId: branchName.replace(/\s+/g, '_'),
-        employees: emps,
-        manager: mgr,
-        isSelected: true,
-        isExpanded: false,
-        status: 'idle'
-      };
-    });
-
-    // Sort by employee count descending
-    groups.sort((a, b) => b.employees.length - a.employees.length);
-
-    setOfficeGroups(groups);
-    setBatchSummary(null);
-    setProgressPercent(0);
-    setIsProcessing(false);
-  }, [isOpen, employeeSource]);
+    if (!isOpen) return;
+    const firstOffice = branchOfficesOnly[0] || '';
+    if (firstOffice) {
+      initForOffice(firstOffice);
+    }
+  }, [isOpen, branchOfficesOnly.join('|')]);
 
   if (!isOpen) return null;
 
-  // Toggle office selection
-  const toggleOfficeSelect = (branchName: string) => {
-    setOfficeGroups(prev =>
-      prev.map(g => (g.branchName === branchName ? { ...g, isSelected: !g.isSelected } : g))
-    );
-  };
+  const modalOfficeEmps = getOfficeEmployeesList(emailForm.officeName);
+  const activeRecipientEmail =
+    emailForm.recipientMode === 'deputy' ? emailForm.deputyEmail : emailForm.managerEmail;
+  const activeRecipientName =
+    emailForm.recipientMode === 'deputy'
+      ? emailForm.deputyName || t('من ينوب عن مدير المكتب', 'Acting Manager')
+      : emailForm.managerName || t('مدير المكتب', 'Office Manager');
 
-  // Toggle select all
-  const toggleSelectAll = (select: boolean) => {
-    setOfficeGroups(prev => prev.map(g => ({ ...g, isSelected: select })));
-  };
+  const combinedCcList = [
+    ...(emailForm.recipientMode === 'manager' &&
+    emailForm.includeDeputyAsCc &&
+    emailForm.deputyEmail.trim()
+      ? [emailForm.deputyEmail.trim()]
+      : []),
+    ...String(emailForm.additionalEmails || '')
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.includes('@')),
+  ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+  const combinedCcString = combinedCcList.join(', ');
 
-  // Toggle office accordion
-  const toggleOfficeAccordion = (branchName: string) => {
-    setOfficeGroups(prev =>
-      prev.map(g => (g.branchName === branchName ? { ...g, isExpanded: !g.isExpanded } : g))
-    );
-  };
-
-  // Filtered offices based on search
-  const filteredOffices = officeGroups.filter(g =>
-    g.branchName.toLowerCase().includes(searchQuery.toLowerCase().trim())
-  );
-
-  const selectedOffices = officeGroups.filter(g => g.isSelected);
-  const totalSelectedContracts = selectedOffices.reduce((acc, g) => acc + g.employees.length, 0);
-
-  // Execute Batch Routing by Office
-  const handleExecuteBatchRouting = async () => {
-    if (selectedOffices.length === 0) {
-      alert(isAr ? 'يرجى تحديد مكتب واحد على الأقل للمتابعة.' : 'Please select at least one office.');
+  const handleSendContractsEmail = async () => {
+    const targetEmail = String(activeRecipientEmail || '').trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setEmailForm((prev) => ({
+        ...prev,
+        sendError: t('يرجى إدخال بريد إلكتروني صحيح للمستلم.', 'Please enter a valid recipient email address.'),
+      }));
       return;
     }
 
-    const confirmMsg = isAr
-      ? `هل أنت متأكد من بدء التوجيه الجماعي المنفصل لـ (${selectedOffices.length}) مكتب بعدد إجمالي (${totalSelectedContracts}) عقد؟\nسيتم فصل عقود كل مكتب وإرسالها لمدير وموظفي الفرع المعني فقط.`
-      : `Are you sure you want to dispatch separated contract packages to ${selectedOffices.length} offices (${totalSelectedContracts} contracts)?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
-    setIsProcessing(true);
-    setProgressPercent(5);
-
+    setEmailForm((prev) => ({ ...prev, isSending: true, sendError: '', isConfigMissing: false }));
     try {
-      // Build office packages payload
-      const officePackages = selectedOffices.map(g => ({
-        branchName: g.branchName,
-        branchId: g.branchId,
-        manager: g.manager
-          ? {
-              id: String(g.manager.id),
-              employee_id: g.manager.employee_id || g.manager.employeeId,
-              name_ar: g.manager.full_name_ar || g.manager.fullName,
-              email: g.manager.org_email || g.manager.email,
-              position_ar: g.manager.position_ar || g.manager.jobTitle,
-              branch: g.branchName,
-              recipient_type: 'office_manager'
-            }
-          : null,
-        sendTo: sendToMode,
-        employees: g.employees.map(e => ({
-          id: String(e.id),
-          employee_id: e.employee_id || e.employeeId,
-          badge_no: e.badge_no || e.badgeNo,
-          full_name_ar: e.full_name_ar || e.fullName,
-          email: e.org_email || e.email,
-          position_ar: e.position_ar || e.jobTitle,
-          branch: g.branchName,
-          basicSalary: e.basicSalary || (e as any).salary
-        }))
-      }));
-
-      // Call dedicated batch endpoint
-      const response = await fetch('/api/routing/batch-by-office', {
+      const res = await fetch('/api/contracts/send-office-contracts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          officePackages,
-          channelRequested: channel,
-          subjectTemplate,
-          messageTemplate,
-          currentUser: {
-            id: currentUser?.id || 'admin',
-            name: currentUser?.name || 'مسؤول الموارد البشرية'
-          }
-        })
+          officeName: emailForm.officeName,
+          recipientType: emailForm.recipientMode,
+          recipientName: activeRecipientName,
+          recipientEmail: targetEmail,
+          ccEmails: combinedCcString,
+          subject: emailForm.subject,
+          body: emailForm.body,
+          employeesSummary: modalOfficeEmps.map((e: any) => ({
+            badgeNo: e.badgeNo || e.badge_no || e.employeeId || '-',
+            name: isEn ? e.fullNameEn || e.fullName : e.fullName || e.full_name_ar,
+            position: e.position_ar || e.position || e.jobTitle || '-',
+            contractStartDate: e.contractStartDate || e.contract_start_date || e.joinDate || '-',
+            contractEndDate: e.contractEndDate || e.contract_end_date || '-',
+          })),
+        }),
       });
-
-      const data = await response.json();
-      setProgressPercent(100);
-
-      if (data.success) {
-        // Update per-office status
-        setOfficeGroups(prev =>
-          prev.map(g => {
-            const foundPkg = data.packages?.find((p: any) => p.officeName === g.branchName);
-            if (foundPkg) {
-              return {
-                ...g,
-                status: 'success',
-                resultInfo: isAr
-                  ? `تم التسليم: ${foundPkg.recipientsCount} مستلم (${foundPkg.hasManager ? 'مدير الفرع معتمد' : 'كادر الفرع'})`
-                  : `Delivered: ${foundPkg.recipientsCount} recipients`
-              };
-            }
-            return g;
-          })
-        );
-
-        setBatchSummary(data);
-        if (onSuccess) onSuccess(data);
+      const data = await res.json();
+      if (res.ok && data?.success) {
+        setEmailForm((prev) => ({ ...prev, isSending: false, sendSuccess: true }));
+        onSuccess?.(data);
       } else {
-        alert(data.error || 'Batch routing failed');
+        setEmailForm((prev) => ({
+          ...prev,
+          isSending: false,
+          isConfigMissing: Boolean(data?.isConfigMissing),
+          sendError: data?.error_ar || data?.error || t('فشل إرسال البريد الإلكتروني.', 'Failed to send email.'),
+        }));
       }
     } catch (err: any) {
-      alert(err.message || 'Error occurred during batch routing');
-    } finally {
-      setIsProcessing(false);
+      setEmailForm((prev) => ({
+        ...prev,
+        isSending: false,
+        sendError: err?.message || t('حدث خطأ في الاتصال بالخادم.', 'Server connection error.'),
+      }));
     }
   };
 
   return (
-    <div
-      dir={isAr ? 'rtl' : 'ltr'}
-      className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200"
-    >
-      <div
-        className={`w-full max-w-5xl rounded-3xl shadow-2xl border flex flex-col max-h-[94vh] overflow-hidden transition-all ${
-          isDark
-            ? 'bg-[#0f172a] border-white/10 text-white shadow-teal-950/40'
-            : 'bg-white border-slate-200 text-slate-900 shadow-2xl'
-        }`}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-[#111827] border border-white/15 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-xs font-['Cairo'] relative max-h-[90vh] overflow-y-auto">
         {/* Modal Header */}
-        <div
-          className={`px-6 py-4 border-b flex items-center justify-between gap-4 ${
-            isDark ? 'bg-[#0a0c10] border-white/10' : 'bg-slate-50 border-slate-200'
-          }`}
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 via-teal-500 to-emerald-500 text-white flex items-center justify-center shadow-lg shadow-teal-600/30 shrink-0">
-              <span className="material-symbols-outlined text-2xl">hub</span>
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
+              <span className="material-symbols-outlined text-xl">mark_email_read</span>
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-bold text-base sm:text-lg">
-                  {t('التوجيه الجماعي لعقود العمل مقسمة حسب المكاتب', 'Batch Contract Routing Grouped by Office')}
-                </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/15 text-teal-400 border border-teal-500/30">
-                  {officeGroups.length} {t('مكاتب وفروع', 'Offices')}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
-                  {totalSelectedContracts} {t('عقد محدد للإرسال', 'Selected Contracts')}
-                </span>
-              </div>
-              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {t(
-                  'فصل عقود كل مكتب بشكل مستقل وإرسالها لمدير وموظفي ذلك المكتب المعني فقط لحماية الخصوصية ومنع تداخل الملفات',
-                  'Isolates contracts by branch and dispatches each package strictly to its respective Office Manager and local staff'
-                )}
+              <h3 className="text-sm font-bold text-white">
+                {t('إرسال عقود العمل حسب المكتب عبر الإيميل', 'Send Office Contracts via Email')}
+              </h3>
+              <p className="text-[11px] text-amber-400 font-semibold">
+                {t('موجه حصراً لمدير المكتب أو من ينوب عنه', 'Addressed exclusively to Office Manager or Acting Manager')}
               </p>
             </div>
           </div>
-
           <button
-            type="button"
             onClick={onClose}
-            disabled={isProcessing}
-            className={`p-2 rounded-xl transition cursor-pointer ${
-              isDark
-                ? 'text-slate-400 hover:text-white hover:bg-white/10'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200'
-            }`}
+            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 flex items-center justify-center transition-colors"
           >
-            <span className="material-symbols-outlined text-xl">close</span>
+            <span className="material-symbols-outlined text-sm">close</span>
           </button>
         </div>
 
-        {/* Modal Scrollable Body */}
-        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
-          {/* Progress Bar (Visible while sending) */}
-          {isProcessing && (
-            <div className="p-4 rounded-2xl bg-teal-500/10 border border-teal-500/30 space-y-2 animate-in fade-in">
-              <div className="flex items-center justify-between text-xs font-bold text-teal-400">
-                <span className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base animate-spin">sync</span>
-                  <span>{t('جاري فصل العقود والتوجيه الإلكتروني لكافة المكاتب...', 'Routing separated packages by office...')}</span>
-                </span>
-                <span>{progressPercent}%</span>
-              </div>
-              <div className="w-full bg-teal-950/40 rounded-full h-2.5 overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-teal-500 to-emerald-400 h-2.5 rounded-full transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+        {emailForm.sendSuccess ? (
+          <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-2xl">
+              ✓
             </div>
-          )}
-
-          {/* Success Summary Banner */}
-          {batchSummary && (
-            <div className="p-4 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500/30 text-emerald-300 space-y-2 animate-in fade-in">
-              <div className="flex items-center gap-2 font-bold text-sm">
-                <span className="material-symbols-outlined text-xl text-emerald-400">check_circle</span>
-                <span>
-                  {t(
-                    `تم إنجاز التوجيه بنجاح لـ (${batchSummary.processedOfficesCount}) مكتب، بإجمالي (${batchSummary.totalContracts}) عقد عمل رسمي.`,
-                    `Successfully dispatched packages to ${batchSummary.processedOfficesCount} offices (${batchSummary.totalContracts} contracts).`
-                  )}
-                </span>
-              </div>
-              <p className="text-xs text-emerald-200/80">
-                {t(
-                  'تم إرسال الإشعارات وحفظ سجلات التسليم في سجل التدقيق المركزي (Delivery Audit Trail).',
-                  'Audit records and delivery logs have been recorded centrally.'
-                )}
-              </p>
-            </div>
-          )}
-
-          {/* 1. Dispatch Strategy & Target Selection */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {/* Strategy 1: Manager + Employees */}
+            <h4 className="text-sm font-bold text-emerald-400">
+              {t('تم إرسال البريد الإلكتروني بنجاح!', 'Email Sent Successfully!')}
+            </h4>
+            <p className="text-xs text-slate-300">
+              {t(
+                `تم إرسال عقود موظفي مكتب (${emailForm.officeName}) حصراً إلى (${activeRecipientName} - ${activeRecipientEmail}).`,
+                `Contracts for (${emailForm.officeName}) sent exclusively to (${activeRecipientName} - ${activeRecipientEmail}).`
+              )}
+            </p>
             <button
-              type="button"
-              onClick={() => setSendToMode('manager_and_employees')}
-              className={`p-3.5 rounded-2xl border text-right transition cursor-pointer flex flex-col justify-between ${
-                sendToMode === 'manager_and_employees'
-                  ? 'bg-teal-600/15 border-teal-500 text-teal-300 shadow-md shadow-teal-600/10'
-                  : isDark
-                  ? 'bg-slate-900/50 border-white/5 text-slate-400 hover:border-white/20'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-              }`}
+              onClick={onClose}
+              className="px-6 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs"
             >
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="material-symbols-outlined text-teal-400 text-lg">supervisor_account</span>
-                <span className="text-xs font-bold text-white">{t('مدير المكتب + موظفي الفرع', 'Manager & Staff')}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 font-bold mr-auto">
-                  {t('الموصى به', 'Recommended')}
-                </span>
-              </div>
-              <p className="text-[11px] leading-relaxed opacity-80">
-                {t(
-                  'تسليم حزمة العقود لمدير كل مكتب، مع إرسال كل عقد مباشرة للموظف الخاص به عبر التطبيق.',
-                  'Delivers office bundle to branch manager, plus individual contract to each staff member.'
-                )}
-              </p>
-            </button>
-
-            {/* Strategy 2: Manager Only */}
-            <button
-              type="button"
-              onClick={() => setSendToMode('manager_only')}
-              className={`p-3.5 rounded-2xl border text-right transition cursor-pointer flex flex-col justify-between ${
-                sendToMode === 'manager_only'
-                  ? 'bg-teal-600/15 border-teal-500 text-teal-300 shadow-md shadow-teal-600/10'
-                  : isDark
-                  ? 'bg-slate-900/50 border-white/5 text-slate-400 hover:border-white/20'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="material-symbols-outlined text-teal-400 text-lg">manage_accounts</span>
-                <span className="text-xs font-bold text-white">{t('مدير كل مكتب فقط', 'Office Manager Only')}</span>
-              </div>
-              <p className="text-[11px] leading-relaxed opacity-80">
-                {t(
-                  'توجيه حزمة عقود موظفي كل فرع إلى مدير ذلك الفرع فقط للمراجعة الإدارية والأرشفة الموقعية.',
-                  'Routes contracts package strictly to branch managers for local review and physical filing.'
-                )}
-              </p>
-            </button>
-
-            {/* Strategy 3: Employees Only */}
-            <button
-              type="button"
-              onClick={() => setSendToMode('employees_only')}
-              className={`p-3.5 rounded-2xl border text-right transition cursor-pointer flex flex-col justify-between ${
-                sendToMode === 'employees_only'
-                  ? 'bg-teal-600/15 border-teal-500 text-teal-300 shadow-md shadow-teal-600/10'
-                  : isDark
-                  ? 'bg-slate-900/50 border-white/5 text-slate-400 hover:border-white/20'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="material-symbols-outlined text-teal-400 text-lg">group</span>
-                <span className="text-xs font-bold text-white">{t('موظفي كل مكتب مباشرة', 'Direct Staff Only')}</span>
-              </div>
-              <p className="text-[11px] leading-relaxed opacity-80">
-                {t(
-                  'إرسال العقد لكل موظف على حدة في مكتبه عبر حسابه وتطبيقه دون إشراك مدير المكتب.',
-                  'Direct digital delivery to individual employees through ESS portal without notifying manager.'
-                )}
-              </p>
+              {t('إغلاق', 'Close')}
             </button>
           </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Office Selection (Per Office, excluding Main Office) */}
+            <div className="space-y-1">
+              <label className="text-slate-300 font-bold flex items-center justify-between">
+                <span>{t('المكتب المستهدف:', 'Target Office:')}</span>
+                <span className="text-[10px] text-sky-400 font-normal">
+                  {t('المكتب الرئيسي يُطبع عبر الموارد البشرية', 'Main Office is printed by HR')}
+                </span>
+              </label>
+              <select
+                value={emailForm.officeName}
+                onChange={(e) => initForOffice(e.target.value)}
+                className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-bold focus:outline-none focus:border-amber-500/50"
+              >
+                {branchOfficesOnly.map((b) => (
+                  <option key={b} value={b} className="bg-[#0a0c10] text-white">
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {/* 2. Channel & Search Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-            {/* Delivery Channel Radio */}
-            <div className="flex items-center gap-2 bg-white/5 p-1.5 rounded-xl border border-white/10 text-xs">
-              <span className="text-slate-400 px-2 font-bold">{t('قناة الإرسال:', 'Channel:')}</span>
-              {[
-                { id: 'both', label: t('تطبيق الموظف + البريد', 'Both (App + M365)'), icon: 'all_inbox' },
-                { id: 'app', label: t('تطبيق الموظف فقط', 'App Only'), icon: 'smartphone' },
-                { id: 'email', label: t('البريد المؤسسي فقط', 'Email Only'), icon: 'mail' }
-              ].map(ch => (
+            {/* Exclusive Recipient Mode Toggle: Office Manager vs Acting/Deputy Manager */}
+            <div className="space-y-2">
+              <label className="text-slate-300 font-bold block">
+                {t('توجيه الإيميل حصراً إلى:', 'Address Email Exclusively To:')}
+              </label>
+              <div className="grid grid-cols-2 gap-2">
                 <button
-                  key={ch.id}
                   type="button"
-                  onClick={() => setChannel(ch.id as any)}
-                  className={`px-3 py-1 rounded-lg font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                    channel === ch.id
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'text-slate-400 hover:text-white'
+                  onClick={() => setEmailForm((prev) => ({ ...prev, recipientMode: 'manager', sendError: '' }))}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    emailForm.recipientMode === 'manager'
+                      ? isDark
+                        ? 'bg-amber-600/25 border-amber-500 text-amber-200'
+                        : 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                      : isDark
+                      ? 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                      : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-sm">{ch.icon}</span>
-                  <span>{ch.label}</span>
+                  <span className="material-symbols-outlined text-sm">manage_accounts</span>
+                  <span>{t('مدير المكتب حصراً', 'Office Manager')}</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setEmailForm((prev) => ({ ...prev, recipientMode: 'deputy', sendError: '' }))}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    emailForm.recipientMode === 'deputy'
+                      ? isDark
+                        ? 'bg-teal-600/25 border-teal-500 text-teal-200'
+                        : 'bg-teal-600 border-teal-600 text-white shadow-sm'
+                      : isDark
+                      ? 'bg-[#0a0c10] border-white/10 text-slate-400 hover:border-white/25'
+                      : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-sm">supervisor_account</span>
+                  <span>{t('من ينوب عن مدير المكتب', 'Acting / Deputy Manager')}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Office Filter & Select All */}
-            <div className="flex items-center gap-2">
+            {emailForm.recipientMode === 'manager' && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-bold flex items-center justify-between">
+                    <span>{t('إيميل مدير المكتب:', 'Office Manager Email:')}</span>
+                    <span className="text-[10px] text-teal-500 font-semibold">({emailForm.managerName})</span>
+                  </label>
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">
+                      manage_accounts
+                    </span>
+                    <input
+                      type="email"
+                      value={emailForm.managerEmail}
+                      onChange={(e) => setEmailForm((prev) => ({ ...prev, managerEmail: e.target.value }))}
+                      className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500/50"
+                      placeholder="manager@vitasiraq.com"
+                    />
+                  </div>
+                </div>
+
+                {/* Option to also CC the Deputy / Acting Manager so both receive the email */}
+                <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-teal-500">
+                  <input
+                    type="checkbox"
+                    checked={emailForm.includeDeputyAsCc}
+                    onChange={(e) => setEmailForm((prev) => ({ ...prev, includeDeputyAsCc: e.target.checked }))}
+                    className="w-4 h-4 accent-teal-600 rounded"
+                  />
+                  <span>
+                    {t(
+                      'إضافة من ينوب عن مدير المكتب كـ CC (ليصل الإيميل لكليهما)',
+                      'Add Acting / Deputy Manager as CC (send to both)'
+                    )}
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {(emailForm.recipientMode === 'deputy' || emailForm.includeDeputyAsCc) && (
+              <div className="space-y-2.5 p-3 rounded-2xl bg-teal-500/5 border border-teal-500/25">
+                <div className="space-y-1">
+                  <label className="text-teal-600 dark:text-teal-300 font-bold block">
+                    {emailForm.recipientMode === 'deputy'
+                      ? t('اختيار من ينوب عن مدير المكتب:', 'Select Acting / Deputy Manager:')
+                      : t('اختيار نائب / بديل مدير المكتب (CC):', 'Select Acting / Deputy Manager (CC):')}
+                  </label>
+                  <select
+                    value={emailForm.deputyEmpId}
+                    onChange={(e) => {
+                      const emp = modalOfficeEmps.find((x: any) => String(x.id) === e.target.value);
+                      setEmailForm((prev) => ({
+                        ...prev,
+                        deputyEmpId: e.target.value,
+                        deputyName: emp ? emp.fullName || emp.full_name_ar || emp.fullNameEn : '',
+                        deputyEmail: emp ? getCleanEmployeeEmail(emp) : '',
+                      }));
+                    }}
+                    className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500/50"
+                  >
+                    <option value="">
+                      {t(
+                        `-- اختر موظفاً من مكتب ${emailForm.officeName} (${modalOfficeEmps.length}) --`,
+                        `-- Select staff from ${emailForm.officeName} (${modalOfficeEmps.length}) --`
+                      )}
+                    </option>
+                    {modalOfficeEmps.map((emp: any) => {
+                      const empMail = getCleanEmployeeEmail(emp);
+                      const empName = isEn ? emp.fullNameEn || emp.fullName : emp.fullName || emp.full_name_ar;
+                      const empPos = emp.position_ar || emp.position || emp.jobTitle || '';
+                      return (
+                        <option key={emp.id} value={String(emp.id)}>
+                          {empName}
+                          {empPos ? ` — ${empPos}` : ''}
+                          {empMail ? ` (${empMail})` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-slate-300 font-bold">
+                    {t('إيميل من ينوب عن مدير المكتب:', 'Acting / Deputy Manager Email:')}
+                  </label>
+                  <input
+                    type="email"
+                    value={emailForm.deputyEmail}
+                    onChange={(e) => setEmailForm((prev) => ({ ...prev, deputyEmail: e.target.value }))}
+                    className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-teal-300 font-mono focus:outline-none focus:border-teal-500/50"
+                    placeholder={
+                      emailForm.deputyEmpId && !emailForm.deputyEmail
+                        ? t('لا يوجد إيميل في البروفايل — أدخله يدوياً', 'No email in profile — enter manually')
+                        : 'acting.manager@vitasiraq.com'
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Optional CC */}
+            <div className="space-y-1">
+              <label className="text-slate-300 font-bold">
+                {t('نسخة إضافية اختيارية (CC):', 'Optional CC:')}
+              </label>
               <input
                 type="text"
-                placeholder={t('بحث عن مكتب أو فرع...', 'Search office...')}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className={`px-3 py-1.5 rounded-xl text-xs border outline-none font-bold ${
-                  isDark ? 'bg-slate-900 border-white/10 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
-                }`}
+                value={emailForm.additionalEmails}
+                onChange={(e) => setEmailForm((prev) => ({ ...prev, additionalEmails: e.target.value }))}
+                className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono focus:outline-none focus:border-amber-500/50"
+                placeholder={t('اختياري — يُترك فارغاً للإرسال الحصري', 'Optional — leave blank for exclusive delivery')}
               />
-              <button
-                type="button"
-                onClick={() => toggleSelectAll(true)}
-                className="px-2.5 py-1.5 rounded-xl text-xs bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-bold transition cursor-pointer"
-              >
-                {t('تحديد الكل', 'Select All')}
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleSelectAll(false)}
-                className="px-2.5 py-1.5 rounded-xl text-xs bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-bold transition cursor-pointer"
-              >
-                {t('إلغاء التحديد', 'Deselect All')}
-              </button>
             </div>
-          </div>
 
-          {/* 3. Offices Breakdown Cards */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-400 px-1">
-              <span>{t('قائمة المكاتب المفروزة وجاهزية الإرسال:', 'Separated Office Packages:')}</span>
-              <span>
-                {selectedOffices.length} {t('مكتب محدد', 'selected offices')} • {totalSelectedContracts} {t('عقد عمل', 'contracts')}
+            {/* Email Subject */}
+            <div className="space-y-1">
+              <label className="text-slate-300 font-bold">{t('عنوان الرسالة (Subject):', 'Subject:')}</label>
+              <input
+                type="text"
+                value={emailForm.subject}
+                onChange={(e) => setEmailForm((prev) => ({ ...prev, subject: e.target.value }))}
+                className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500/50"
+              />
+            </div>
+
+            {/* Email Body */}
+            <div className="space-y-1">
+              <label className="text-slate-300 font-bold">
+                {t('نص الرسالة (Message Body):', 'Message Body:')}
+              </label>
+              <textarea
+                rows={3}
+                value={emailForm.body}
+                onChange={(e) => setEmailForm((prev) => ({ ...prev, body: e.target.value }))}
+                className="w-full bg-[#0a0c10] border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500/50 resize-none"
+              />
+            </div>
+
+            {/* Summary Badge */}
+            <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-between text-[11px]">
+              <div className="flex items-center gap-2 text-white font-medium">
+                <span className="material-symbols-outlined text-base">description</span>
+                <span>
+                  {t('عقود موظفي مكتب:', 'Office Contracts:')} {emailForm.officeName}
+                </span>
+              </div>
+              <span className="font-mono font-bold text-teal-400">
+                ({modalOfficeEmps.length} {t('عقد موظف', 'contracts')})
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredOffices.map(group => {
-                const isSelected = group.isSelected;
-                return (
-                  <div
-                    key={group.branchName}
-                    className={`rounded-2xl border transition-all ${
-                      isSelected
-                        ? isDark
-                          ? 'bg-slate-900/80 border-teal-500/40 shadow-sm'
-                          : 'bg-white border-teal-500/50 shadow-md'
-                        : isDark
-                        ? 'bg-slate-900/20 border-white/5 opacity-60'
-                        : 'bg-slate-50 border-slate-200 opacity-60'
-                    }`}
+            {emailForm.sendError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-[11px] space-y-2">
+                <p className="font-semibold">{emailForm.sendError}</p>
+                {emailForm.isConfigMissing && activeRecipientEmail && (
+                  <a
+                    href={`mailto:${encodeURIComponent(activeRecipientEmail)}?${
+                      combinedCcString ? `cc=${encodeURIComponent(combinedCcString)}&` : ''
+                    }subject=${encodeURIComponent(emailForm.subject)}&body=${encodeURIComponent(emailForm.body)}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]"
                   >
-                    {/* Office Card Header */}
-                    <div className="p-3.5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleOfficeSelect(group.branchName)}
-                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-teal-600 focus:ring-teal-500 accent-teal-600 cursor-pointer"
-                        />
-                        <div className="w-8 h-8 rounded-xl bg-teal-500/15 text-teal-400 flex items-center justify-center shrink-0 font-bold">
-                          <span className="material-symbols-outlined text-lg">location_city</span>
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-bold text-xs sm:text-sm text-white">{group.branchName}</h4>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300">
-                              {group.employees.length} {t('عقد', 'contracts')}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                            <span className="material-symbols-outlined text-xs text-amber-400">badge</span>
-                            <span>{t('مدير المكتب:', 'Manager:')}</span>
-                            <span className="font-bold text-slate-200">
-                              {group.manager?.full_name_ar || group.manager?.fullName || t('غير محدد (سيتم التوجيه للكادر مباشرة)', 'Not assigned')}
-                            </span>
-                          </p>
-                        </div>
-                      </div>
+                    <span className="material-symbols-outlined text-sm">open_in_new</span>
+                    <span>{t('فتح في برنامج البريد (Outlook / Mailto)', 'Open in Email Client (Outlook / Mailto)')}</span>
+                  </a>
+                )}
+              </div>
+            )}
 
-                      {/* Status / Accordion toggle */}
-                      <div className="flex items-center gap-2">
-                        {group.status === 'success' && (
-                          <span className="material-symbols-outlined text-emerald-400 text-lg" title="تم الإرسال">
-                            check_circle
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => toggleOfficeAccordion(group.branchName)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
-                          title={t('عرض قائمة الموظفين', 'Toggle employee list')}
-                        >
-                          <span className="material-symbols-outlined text-base">
-                            {group.isExpanded ? 'expand_less' : 'expand_more'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Result info if sent */}
-                    {group.resultInfo && (
-                      <div className="px-3.5 pb-2 text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                        <span className="material-symbols-outlined text-xs">task_alt</span>
-                        <span>{group.resultInfo}</span>
-                      </div>
-                    )}
-
-                    {/* Expanded Employee Accordion */}
-                    {group.isExpanded && (
-                      <div className="p-3 border-t border-white/5 bg-black/20 rounded-b-2xl max-h-48 overflow-y-auto space-y-1.5 text-xs">
-                        <div className="text-[10px] font-bold text-slate-400 mb-1">
-                          {t('عقود الموظفين المشمولة بهذا المكتب:', 'Contracts included in this office package:')}
-                        </div>
-                        {group.employees.map(emp => (
-                          <div
-                            key={emp.id}
-                            className="p-1.5 rounded-lg bg-white/5 flex items-center justify-between gap-2 text-[11px]"
-                          >
-                            <span className="font-bold text-white truncate max-w-[160px]">
-                              {emp.full_name_ar || emp.fullName}
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              {emp.employee_id || emp.employeeId || emp.badge_no}
-                            </span>
-                            <span className="text-[10px] text-teal-400 truncate max-w-[120px]">
-                              {emp.position_ar || emp.jobTitle || '-'}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            {/* Modal Footer Actions */}
+            <div className="flex items-center justify-end gap-2 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-bold text-xs"
+              >
+                {t('إلغاء', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={emailForm.isSending}
+                onClick={handleSendContractsEmail}
+                className="px-6 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {emailForm.isSending ? (
+                  <>
+                    <span className="animate-spin text-sm">⏳</span>
+                    <span>{t('جاري الإرسال...', 'Sending...')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">send</span>
+                    <span>{t('إرسال البريد الإلكتروني الآن', 'Send Email Now')}</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
-
-          {/* 4. Subject and Notice Customization */}
-          <div className="space-y-3 pt-3 border-t border-white/10">
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">
-                {t('عنوان التوجيه المعتمد (يدعم متغير {office}):', 'Subject Template (supports {office}):')}
-              </label>
-              <input
-                type="text"
-                value={subjectTemplate}
-                onChange={e => setSubjectTemplate(e.target.value)}
-                className={`w-full px-3.5 py-2 rounded-xl text-xs font-semibold border outline-none ${
-                  isDark ? 'bg-slate-900 border-white/10 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
-                }`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1">
-                {t('نص الخطاب والإشعار الرسمي:', 'Official Notice Text:')}
-              </label>
-              <textarea
-                rows={2}
-                value={messageTemplate}
-                onChange={e => setMessageTemplate(e.target.value)}
-                className={`w-full px-3.5 py-2 rounded-xl text-xs font-semibold border outline-none resize-none ${
-                  isDark ? 'bg-slate-900 border-white/10 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'
-                }`}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Footer */}
-        <div
-          className={`px-6 py-4 border-t flex items-center justify-between gap-3 ${
-            isDark ? 'bg-[#0a0c10] border-white/10' : 'bg-slate-50 border-slate-200'
-          }`}
-        >
-          <div className="text-xs text-slate-400">
-            <span>{selectedOffices.length} {t('مكتب مفصول', 'isolated offices')}</span> •{' '}
-            <span className="font-bold text-teal-400">{totalSelectedContracts} {t('عقد عمل', 'contracts')}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isProcessing}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                isDark ? 'border-white/10 text-slate-300 hover:bg-white/5' : 'border-slate-300 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              {t('إلغاء', 'Cancel')}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExecuteBatchRouting}
-              disabled={isProcessing || selectedOffices.length === 0}
-              className={`px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 text-white shadow-lg transition cursor-pointer ${
-                isProcessing || selectedOffices.length === 0
-                  ? 'bg-slate-600 opacity-60 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 active:scale-95 shadow-teal-600/30'
-              }`}
-            >
-              {isProcessing ? (
-                <>
-                  <span className="material-symbols-outlined text-base animate-spin">refresh</span>
-                  <span>{t('جاري الفصل والتوجيه...', 'Processing & Routing...')}</span>
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined text-base">send</span>
-                  <span>
-                    {t(
-                      `بدء إرسال العقود مقسمة (${selectedOffices.length} مكتب)`,
-                      `Dispatch Separated Packages (${selectedOffices.length} Offices)`
-                    )}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -159,7 +159,10 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) {
-          setRoutedDeliveries(data);
+          // Strictly exclude employment contracts from Employee App (cannot be viewed or downloaded by employees, supervisors, or branch managers)
+          setRoutedDeliveries(
+            data.filter(d => d.document_type !== 'employment_contract' && !String(d.document_id || '').startsWith('CON-'))
+          );
         }
       })
       .catch(() => { });
@@ -366,10 +369,9 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
       }).catch(() => { });
     }
 
-    // For routed employment contracts, ALWAYS open the real ContractPreviewModal (with Print + Real PDF Download)
+    // Employment contracts are strictly excluded from Employee App viewing/downloading
     const isContractDoc = att.documentType === 'employment_contract' || String(att.refNo || '').startsWith('CON-');
     if (isContractDoc) {
-      openRealContractViewer(att);
       return;
     }
 
@@ -490,9 +492,8 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
     const baseName = (isEn ? (att.nameEn || att.name) : att.name).replace(/\.(pdf|html|xlsx|csv)$/i, '');
     const isContractDoc = att.documentType === 'employment_contract' || String(att.refNo || '').startsWith('CON-');
 
-    // 1. Routed employment contract -> open real 14-page contract viewer with genuine multi-page PDF download
+    // Employment contracts cannot be downloaded by employees, supervisors, or branch managers
     if (isContractDoc) {
-      openRealContractViewer(att);
       return;
     }
 

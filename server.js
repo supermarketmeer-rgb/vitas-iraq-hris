@@ -9975,6 +9975,11 @@ app.get('/api/routing/employee/:employeeId/notifications', async (req, res) => {
       ).catch(err => { console.warn('[ROUTING] own deliveries query warn:', err.message); return []; });
     }
 
+    // Strictly exclude employment contracts from Employee App notifications (contracts are never visible/downloadable by staff, supervisors, or branch managers in the app)
+    deliveries = (Array.isArray(deliveries) ? deliveries : []).filter(
+      d => d.document_type !== 'employment_contract' && !String(d.document_id || '').startsWith('CON-')
+    );
+
     // Safely enrich with access_count without failing the main query if document_access_logs differs
     if (Array.isArray(deliveries) && deliveries.length > 0) {
       const delIds = deliveries.map(d => d.id).filter(Boolean);
@@ -11437,6 +11442,105 @@ app.post('/api/payroll/send-office-payslips', async (req, res) => {
     });
   } catch (err) {
     console.error('Error in POST /api/payroll/send-office-payslips:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Send office employment contracts via email exclusively to the Office Manager or Acting/Deputy Manager
+app.post('/api/contracts/send-office-contracts', async (req, res) => {
+  try {
+    const {
+      officeName,
+      recipientType,
+      recipientName,
+      recipientEmail,
+      ccEmails,
+      subject,
+      body,
+      employeesSummary
+    } = req.body || {};
+
+    const cleanTo = String(recipientEmail || '').trim();
+    if (!cleanTo || !cleanTo.includes('@') || cleanTo.startsWith('no-email-')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Valid recipient email address is required.',
+        error_ar: 'يرجى إدخال بريد إلكتروني صالح للمستلم (مدير المكتب أو من ينوب عنه).'
+      });
+    }
+
+    const escapeHtml = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const rowsHtml = Array.isArray(employeesSummary) && employeesSummary.length > 0
+      ? `
+        <table style="width:100%;border-collapse:collapse;margin-top:16px;font-size:12px;direction:rtl;">
+          <thead>
+            <tr style="background:#0f766e;color:#ffffff;">
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">#</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">البادج</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">اسم الموظف</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">العنوان الوظيفي</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">تاريخ بداية العقد</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">تاريخ انتهاء العقد</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${employeesSummary.map((r, i) => `
+              <tr style="background:${i % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${i + 1}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(r.badgeNo)}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;font-weight:bold;">${escapeHtml(r.name)}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(r.position || '-')}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(r.contractStartDate || '-')}</td>
+                <td style="padding:6px 8px;border:1px solid #cbd5e1;">${escapeHtml(r.contractEndDate || '-')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`
+      : '';
+
+    const roleLabel = recipientType === 'deputy' ? 'من ينوب عن مدير المكتب' : 'مدير المكتب';
+    const bodyHtml = `
+      <div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;color:#0f172a;line-height:1.7;">
+        <div style="background:#0f766e;color:#ffffff;padding:14px 18px;border-radius:8px 8px 0 0;">
+          <h2 style="margin:0;font-size:16px;">مؤسسة فيتاس العراق - عقود عمل موظفي مكتب (${escapeHtml(officeName)})</h2>
+          <p style="margin:4px 0 0;font-size:12px;opacity:0.9;">موجه حصراً إلى ${roleLabel}: ${escapeHtml(recipientName || cleanTo)}</p>
+        </div>
+        <div style="padding:16px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 8px 8px;background:#ffffff;">
+          <p style="white-space:pre-line;margin:0 0 12px;">${escapeHtml(body || '')}</p>
+          ${rowsHtml}
+        </div>
+      </div>`;
+
+    const extraCc = String(ccEmails || '')
+      .split(/[,;\s]+/)
+      .map(s => s.trim())
+      .filter(s => s.includes('@'));
+
+    const result = await sendEmailViaGraph({
+      to: [cleanTo],
+      cc: extraCc,
+      subject: subject || `عقود عمل موظفي مكتب ${officeName}`,
+      bodyHtml,
+      queryFn: query
+    });
+
+    if (!result.success) {
+      return res.status(result.isConfigMissing ? 400 : 500).json(result);
+    }
+
+    res.json({
+      success: true,
+      recipientEmail: cleanTo,
+      officeName,
+      count: Array.isArray(employeesSummary) ? employeesSummary.length : 0,
+      providerMessageId: result.providerMessageId
+    });
+  } catch (err) {
+    console.error('Error in POST /api/contracts/send-office-contracts:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
