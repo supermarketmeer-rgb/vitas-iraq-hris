@@ -2314,6 +2314,99 @@ interface SalaryHoldRecord {
     });
   };
 
+  const printPayslipsViaIframe = (onDone?: () => void) => {
+    const nodes = Array.from(document.querySelectorAll('.payslip-printable-area'));
+    if (nodes.length === 0) {
+      window.print();
+      onDone?.();
+      return;
+    }
+
+    const headStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((el) => el.outerHTML)
+      .join('\n');
+
+    const pagesHtml = nodes
+      .map(
+        (node, idx) =>
+          `<div class="payslip-iframe-page" style="${idx < nodes.length - 1 ? 'page-break-after: always; break-after: page;' : ''} margin-bottom: 12px;">${node.outerHTML}</div>`
+      )
+      .join('\n');
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      window.print();
+      onDone?.();
+      return;
+    }
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html dir="${document.documentElement.dir || 'rtl'}" lang="${document.documentElement.lang || 'ar'}">
+<head>
+  <meta charset="UTF-8" />
+  <title>VITAS Iraq Payslip</title>
+  ${headStyles}
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    html, body {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .print\\:hidden, button { display: none !important; }
+    .payslip-printable-area {
+      box-shadow: none !important;
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 12px !important;
+      background: #ffffff !important;
+      color: #0f172a !important;
+      page-break-inside: avoid !important;
+      break-inside: avoid !important;
+    }
+  </style>
+</head>
+<body>${pagesHtml}</body>
+</html>`);
+    doc.close();
+
+    const cleanup = () => {
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        onDone?.();
+      }, 300);
+    };
+
+    const win = iframe.contentWindow;
+    setTimeout(() => {
+      try {
+        if (win) {
+          win.addEventListener('afterprint', cleanup, { once: true });
+          win.focus();
+          win.print();
+        } else {
+          cleanup();
+        }
+      } catch {
+        cleanup();
+      }
+    }, 350);
+  };
+
   // Function to open office email modal (per office, exclusively to Office Manager or Acting/Deputy Manager)
   const handleOpenEmailModal = (officeName: string) => {
     const branchOfficesOnly = branchesList.filter(b => !isMainOfficeName(b));
@@ -4034,7 +4127,7 @@ interface SalaryHoldRecord {
                 <button
                   onClick={() => {
                     setIsBatchPrinting(false);
-                    setTimeout(() => window.print(), 150);
+                    setTimeout(() => printPayslipsViaIframe(), 120);
                   }}
                   className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
                 >
@@ -4046,11 +4139,9 @@ interface SalaryHoldRecord {
                 <button
                   onClick={() => {
                     setIsBatchPrinting(true);
-                    const onAfterPrint = () => setIsBatchPrinting(false);
-                    window.addEventListener('afterprint', onAfterPrint, { once: true });
                     setTimeout(() => {
-                      window.print();
-                    }, 250);
+                      printPayslipsViaIframe(() => setIsBatchPrinting(false));
+                    }, 200);
                   }}
                   className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition-all"
                 >
@@ -4274,7 +4365,7 @@ interface SalaryHoldRecord {
                   <button
                     onClick={() => {
                       setIsBatchPrinting(false);
-                      setTimeout(() => window.print(), 100);
+                      setTimeout(() => printPayslipsViaIframe(), 120);
                     }}
                     className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow-lg flex items-center gap-1.5 print:hidden"
                   >
