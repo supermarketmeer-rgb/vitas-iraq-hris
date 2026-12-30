@@ -2263,6 +2263,57 @@ interface SalaryHoldRecord {
     });
   };
 
+  const findOfficeManager = (officeEmps: any[]) => {
+    const getPos = (e: any) =>
+      `${e.jobTitle || ''} ${e.position_ar || ''} ${e.position || ''} ${e.positionEn || ''} ${e.position_en || ''}`
+        .toLowerCase()
+        .trim();
+    const isSubordinate = (pos: string) =>
+      pos.includes('assistant') || pos.includes('deputy') || pos.includes('acting') ||
+      pos.includes('مساعد') || pos.includes('نائب') || pos.includes('وكالة') || pos.includes('متدرب');
+
+    // 1. Exact Senior Office / Office / Branch Manager (not assistant/deputy)
+    const exactMgr = officeEmps.find(e => {
+      const pos = getPos(e);
+      if (isSubordinate(pos)) return false;
+      return (
+        pos.includes('senior office manager') ||
+        pos.includes('office manager') ||
+        pos.includes('branch manager') ||
+        pos.includes('مدير مكتب') ||
+        pos.includes('مدير فرع')
+      );
+    });
+    if (exactMgr) return exactMgr;
+
+    // 2. Any Manager (excluding coordinator/assistant/deputy)
+    const generalMgr = officeEmps.find(e => {
+      const pos = getPos(e);
+      if (isSubordinate(pos)) return false;
+      return pos.includes('manager') || pos.includes('مدير');
+    });
+    if (generalMgr) return generalMgr;
+
+    // 3. Acting / Deputy Office Manager if no full manager exists
+    const deputyMgr = officeEmps.find(e => {
+      const pos = getPos(e);
+      return (
+        pos.includes('acting office manager') ||
+        pos.includes('deputy office manager') ||
+        pos.includes('assistant office manager') ||
+        pos.includes('نائب مدير') ||
+        pos.includes('مساعد مدير')
+      );
+    });
+    if (deputyMgr) return deputyMgr;
+
+    // 4. Office Coordinator only as last resort
+    return officeEmps.find(e => {
+      const pos = getPos(e);
+      return pos.includes('office coordinator') || pos.includes('coordinator') || pos.includes('منسق');
+    });
+  };
+
   // Function to open office email modal (per office, exclusively to Office Manager or Acting/Deputy Manager)
   const handleOpenEmailModal = (officeName: string) => {
     const branchOfficesOnly = branchesList.filter(b => !isMainOfficeName(b));
@@ -2277,11 +2328,8 @@ interface SalaryHoldRecord {
       row => !row.is_on_hold && (row.location_ar === targetOffice || row.location_en === targetOffice)
     );
 
-    // Find Branch / Office Manager
-    const manager = officeEmps.find(e => {
-      const pos = (e.jobTitle || e.position_ar || e.position || e.positionEn || e.position_en || '').toLowerCase();
-      return pos.includes('office manager') || pos.includes('branch manager') || pos.includes('مدير مكتب') || pos.includes('مدير فرع') || pos.includes('مدير') || pos.includes('منسق');
-    });
+    // Find Branch / Office Manager using strict role priority
+    const manager = findOfficeManager(officeEmps);
 
     const mgrEmail = getCleanEmployeeEmail(manager);
     const mgrName = manager ? (manager.fullName || manager.full_name_ar || manager.fullNameEn) : t('مدير المكتب المعين', 'Branch Manager');
@@ -4409,10 +4457,7 @@ interface SalaryHoldRecord {
           const officeRows = computedPayrollRows.filter(
             row => !row.is_on_hold && (row.location_ar === newOffice || row.location_en === newOffice)
           );
-          const mgr = officeEmps.find(e => {
-            const pos = (e.jobTitle || e.position_ar || e.position || e.positionEn || e.position_en || '').toLowerCase();
-            return pos.includes('office manager') || pos.includes('branch manager') || pos.includes('مدير مكتب') || pos.includes('مدير فرع') || pos.includes('مدير') || pos.includes('منسق');
-          });
+          const mgr = findOfficeManager(officeEmps);
           setEmailForm(prev => ({
             ...prev,
             officeName: newOffice,
