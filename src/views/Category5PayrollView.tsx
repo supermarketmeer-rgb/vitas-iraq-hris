@@ -2195,26 +2195,46 @@ interface SalaryHoldRecord {
     setTimeout(() => setActionMessage(null), 3500);
   };
 
-  // Search filtered rows for employee combobox
+  // Search filtered rows for employee combobox (prioritizing exact/prefix badge & ID matches)
   const payslipComboboxOptions = useMemo(() => {
-    if (!payslipEmpSearch.trim()) return payslipOfficeFilteredRows;
     const q = payslipEmpSearch.toLowerCase().trim();
-    return payslipOfficeFilteredRows.filter(e =>
+    if (!q) return payslipOfficeFilteredRows;
+    const matches = payslipOfficeFilteredRows.filter(e =>
       (e.employee_name_ar && e.employee_name_ar.toLowerCase().includes(q)) ||
       (e.employee_name_en && e.employee_name_en.toLowerCase().includes(q)) ||
       (e.employee_id && String(e.employee_id).toLowerCase().includes(q)) ||
       (e.badge_no && String(e.badge_no).toLowerCase().includes(q))
     );
+    return matches.sort((a, b) => {
+      const aBadge = String(a.badge_no || '').toLowerCase();
+      const bBadge = String(b.badge_no || '').toLowerCase();
+      const aExact = aBadge === q || String(a.employee_id || '').toLowerCase() === q ? 0 : 1;
+      const bExact = bBadge === q || String(b.employee_id || '').toLowerCase() === q ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      const aStarts = aBadge.startsWith(q) || String(a.employee_name_en || '').toLowerCase().startsWith(q) || String(a.employee_name_ar || '').toLowerCase().startsWith(q) ? 0 : 1;
+      const bStarts = bBadge.startsWith(q) || String(b.employee_name_en || '').toLowerCase().startsWith(q) || String(b.employee_name_ar || '').toLowerCase().startsWith(q) ? 0 : 1;
+      return aStarts - bStarts;
+    });
   }, [payslipOfficeFilteredRows, payslipEmpSearch]);
 
-  // Auto select first employee when office filter changes
+  // Auto select first matching employee dynamically when typing (2+ chars or badge/ID) or when office changes
   useEffect(() => {
+    const q = payslipEmpSearch.trim();
+    if (q.length >= 2 || /^\d+$/.test(q) || /^v/i.test(q)) {
+      if (payslipComboboxOptions.length > 0) {
+        const firstId = String(payslipComboboxOptions[0].id);
+        if (String(selectedEmpId) !== firstId) {
+          setSelectedEmpId(firstId);
+        }
+      }
+      return;
+    }
     if (payslipOfficeFilteredRows.length > 0) {
       if (!payslipOfficeFilteredRows.some(e => String(e.id) === String(selectedEmpId))) {
         setSelectedEmpId(String(payslipOfficeFilteredRows[0].id));
       }
     }
-  }, [selectedPayslipOffice, payslipOfficeFilteredRows, selectedEmpId]);
+  }, [selectedPayslipOffice, payslipEmpSearch, payslipComboboxOptions, payslipOfficeFilteredRows]);
 
   const isMainOfficeName = (name?: string) => {
     const n = String(name || '').trim().toLowerCase();
@@ -4304,7 +4324,7 @@ interface SalaryHoldRecord {
                   <span className="material-symbols-outlined absolute right-3 top-2.5 text-slate-500 text-sm">search</span>
                   <input
                     type="text"
-                    placeholder={t('بحث باسم الموظف أو الرقم...', 'Search employee name or ID...')}
+                    placeholder={t('اكتب أول حرفين أو رقم البادج...', 'Type 2+ letters or Badge No...')}
                     value={payslipEmpSearch}
                     onChange={e => setPayslipEmpSearch(e.target.value)}
                     className="w-full bg-[#0a0c10] border border-white/15 rounded-xl pr-9 pl-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-500/50"
@@ -4320,7 +4340,7 @@ interface SalaryHoldRecord {
                   >
                     {payslipComboboxOptions.map(e => (
                       <option key={e.id} value={e.id} className="bg-white text-slate-900 font-bold py-1">
-                        {language === 'en' ? e.employee_name_en : e.employee_name_ar} ({e.employee_id}) - {e.location_ar}
+                        {language === 'en' ? e.employee_name_en : e.employee_name_ar} ({e.badge_no || e.employee_id}) - {e.location_ar}
                       </option>
                     ))}
                   </select>
