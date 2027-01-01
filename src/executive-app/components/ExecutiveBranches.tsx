@@ -36,10 +36,10 @@ export const ExecutiveBranches: React.FC = () => {
     return true;
   });
 
-  const totalHeadcount = branches.reduce((acc, b) => acc + b.headcount, 0);
-  const totalPayroll = branches.reduce((acc, b) => acc + b.monthlyPayrollIqd, 0);
-  const avgAttendance = branches.length > 0
-    ? Math.round((branches.reduce((acc, b) => acc + b.attendanceRate, 0) / branches.length) * 10) / 10
+  const totalHeadcount = filteredBranches.reduce((acc, b) => acc + b.headcount, 0);
+  const totalPayroll = filteredBranches.reduce((acc, b) => acc + b.monthlyPayrollIqd, 0);
+  const avgAttendance = filteredBranches.length > 0
+    ? Math.round((filteredBranches.reduce((acc, b) => acc + b.attendanceRate, 0) / filteredBranches.length) * 10) / 10
     : 0;
 
   const formatIqd = (val: number) => new Intl.NumberFormat('en-US').format(val);
@@ -53,11 +53,11 @@ export const ExecutiveBranches: React.FC = () => {
             {t('شبكة الفروع والأقاليم العراقية', 'Iraqi Branches & Regional Network')}
           </h2>
           <p className="text-xs text-slate-400">
-            {t(`المتابعة المباشرة لـ ${branches.length} فرعاً وموقعاً في كافة المحافظات`, `Direct operational telemetry of ${branches.length} active locations across Iraq`)}
+            {t(`المتابعة المباشرة لـ ${filteredBranches.length} فرعاً وموقعاً`, `Direct operational telemetry of ${filteredBranches.length} active location(s)`)}
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-300 font-mono text-xs font-bold">
-          {branches.length} {t('فرعاً نشطاً', 'Active')}
+          {filteredBranches.length} {t('فرعاً نشطاً', 'Active')}
         </span>
       </div>
 
