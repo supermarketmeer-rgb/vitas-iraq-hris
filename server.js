@@ -11823,6 +11823,10 @@ app.get('*', (req, res) => {
 // Start server
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on http://0.0.0.0:${PORT} (accessible via LAN/WiFi and localhost)`);
+  // Normalize Basrah-Mudayna -> المدينة in employees table so Mudayna stays a single office (15 offices total)
+  const normMudaynaSql = `UPDATE employees SET branch = 'المدينة' WHERE branch IN ('البصرة - المدينة', 'البصرة-المدينة', 'Basrah-Mudayna', 'Basrah - Mudayna')`;
+  query(normMudaynaSql).catch(() => {});
+  executeCloudQuery(normMudaynaSql).catch(() => {});
 });
 
 server.on('error', (err) => {
