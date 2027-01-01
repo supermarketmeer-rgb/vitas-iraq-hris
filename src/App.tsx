@@ -104,6 +104,7 @@ function AppContent() {
     normRole === 'branch manager' ||
     normRole === 'department manager' ||
     normRole === 'office manager' ||
+    normRole === 'general manager' ||
     normRole === 'manager' ||
     !currentUser?.role;
 
@@ -115,15 +116,8 @@ function AppContent() {
     currentUser?.can_manage_settings
   );
 
-  // Only treat modulePermissions/allowed_screens as ERP access for non-mobile roles (or when explicit ERP flags are set)
-  const hasSystemUserPrivileges = hasExplicitErpFlags || (
-    !isMobilePortalRole && Boolean(
-      (currentUser?.modulePermissions && Object.keys(currentUser.modulePermissions).some(k => currentUser.modulePermissions![k] !== 'none' && currentUser.modulePermissions![k] !== false)) ||
-      (currentUser?.allowed_screens && Object.keys(currentUser.allowed_screens).some(k => (currentUser.allowed_screens as any)[k] !== 'none' && (currentUser.allowed_screens as any)[k] !== false))
-    )
-  );
-
-  const isRegularEmployee = isMobilePortalRole && !hasSystemUserPrivileges;
+  // Mobile portal roles (Employees, Supervisors, Branch/Office/Dept/General Managers) always route to /employee-app
+  const isRegularEmployee = isMobilePortalRole;
 
   if (isRegularEmployee) {
     try {

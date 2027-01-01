@@ -156,9 +156,10 @@ export const Login: React.FC = () => {
             normalizedAssignedRole === 'branch manager' ||
             normalizedAssignedRole === 'department manager' ||
             normalizedAssignedRole === 'office manager' ||
+            normalizedAssignedRole === 'general manager' ||
             normalizedAssignedRole === 'manager';
 
-          if (isMobilePortalAccount && !hasDbSystemPrivileges) {
+          if (isMobilePortalAccount && !isAdmin && !isSuperAdmin && !isHR) {
             try {
               sessionStorage.removeItem('employee_logged_out');
               localStorage.setItem('employee_auth', JSON.stringify({
@@ -694,6 +695,7 @@ export const Login: React.FC = () => {
           normFinalRole === 'branch manager' ||
           normFinalRole === 'department manager' ||
           normFinalRole === 'office manager' ||
+          normFinalRole === 'general manager' ||
           normFinalRole === 'manager';
 
         if (isMobileRole) {
