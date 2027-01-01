@@ -338,13 +338,14 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
     try {
       const today = new Date().toISOString().split('T')[0];
 
-      const [empRes, settingsRes, leavesRes, attRes, newsRes, ticketsRes] = await Promise.all([
+      const [empRes, settingsRes, leavesRes, attRes, newsRes, ticketsRes, hodRes] = await Promise.all([
         fetch('/api/employees').catch(() => null),
         fetch('/api/settings/app').catch(() => null),
         fetch('/api/leave-requests').catch(() => null),
         fetch(`/api/attendance?start_date=${today}&end_date=${today}`).catch(() => null),
         fetch('/api/news').catch(() => null),
-        fetch('/api/support-tickets').catch(() => null)
+        fetch('/api/support-tickets').catch(() => null),
+        fetch('/api/department-heads').catch(() => null)
       ]);
 
       const rawEmployees: any[] = empRes && empRes.ok ? await empRes.json() : [];
@@ -353,6 +354,13 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       const rawAttendance: any[] = attRes && attRes.ok ? await attRes.json() : [];
       const rawNews: any[] = newsRes && newsRes.ok ? await newsRes.json() : [];
       const rawTickets: any[] = ticketsRes && ticketsRes.ok ? await ticketsRes.json() : [];
+      const rawHods: any[] = hodRes && hodRes.ok ? await hodRes.json() : [];
+
+      const hodBadgeSet = new Set<string>();
+      (Array.isArray(rawHods) ? rawHods : []).forEach((h: any) => {
+        const b = String(h?.badge_no || h?.badgeNo || h?.employee_id || '').trim().toUpperCase();
+        if (b) hodBadgeSet.add(b);
+      });
 
       const usdToIqd = Number(settings.usd_to_iqd_rate || 1310);
 
@@ -493,23 +501,45 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         }));
       setDepartments(liveDepts);
 
-      // Build live executive/leadership team: prioritize direct reports of the logged-in executive per Org Chart
-      const directReports = activeEmps.filter((e: any) => isDirectReportOfExecutive(e, activeGmUser));
-      const leadersPool = directReports.length > 0
-        ? directReports
-        : activeEmps.filter((e: any) => {
-            const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
-            return (
-              p.includes('head of') ||
-              p.includes('director') ||
-              p.includes('chief') ||
-              p.includes('general manager') ||
-              p.includes('مدير ادارة') ||
-              p.includes('مدير إدارة') ||
-              p.includes('رئيس قسم') ||
-              p.includes('المدير العام')
-            );
-          });
+      // Build live executive/leadership team: STRICTLY HODs only under General Managers
+      const isEmployeeHod = (e: any): boolean => {
+        const candidates = [e.badge_no, e.badgeNo, e.employee_id, e.employeeId]
+          .map((v: any) => String(v || '').trim().toUpperCase())
+          .filter(Boolean);
+        if (hodBadgeSet.size > 0) {
+          return candidates.some(c => hodBadgeSet.has(c));
+        }
+        const p = `${e.position || ''} ${e.position_ar || ''} ${e.job_title || ''}`.toLowerCase();
+        if (
+          p.includes('assistant') ||
+          p.includes('officer') ||
+          p.includes('coordinator') ||
+          p.includes('deputy') ||
+          p.includes('مساعد') ||
+          p.includes('موظف') ||
+          p.includes('منسق') ||
+          p.includes('نائب')
+        ) {
+          return false;
+        }
+        return (
+          p.includes('head of') ||
+          p.includes('director') ||
+          p.includes('chief') ||
+          p.includes('مدير ادارة') ||
+          p.includes('مدير إدارة') ||
+          p.includes('مدير قسم') ||
+          p.includes('رئيس قسم') ||
+          p.includes('مدير')
+        );
+      };
+
+      const directHodReports = activeEmps.filter(
+        (e: any) => isEmployeeHod(e) && isDirectReportOfExecutive(e, activeGmUser)
+      );
+      const leadersPool = directHodReports.length > 0
+        ? directHodReports
+        : activeEmps.filter(isEmployeeHod);
       const leaders: LeadershipMember[] = leadersPool
         .slice(0, 20)
         .map((e: any) => ({
