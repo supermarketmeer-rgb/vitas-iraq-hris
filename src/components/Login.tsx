@@ -149,7 +149,16 @@ export const Login: React.FC = () => {
             (parsedScreens && Object.keys(parsedScreens).some(k => parsedScreens[k] !== 'none' && parsedScreens[k] !== false))
           );
 
-          if (assignedRole === 'Employee' && !hasDbSystemPrivileges) {
+          const normalizedAssignedRole = String(assignedRole || 'Employee').trim().toLowerCase();
+          const isMobilePortalAccount =
+            normalizedAssignedRole === 'employee' ||
+            normalizedAssignedRole === 'supervisor' ||
+            normalizedAssignedRole === 'branch manager' ||
+            normalizedAssignedRole === 'department manager' ||
+            normalizedAssignedRole === 'office manager' ||
+            normalizedAssignedRole === 'manager';
+
+          if (isMobilePortalAccount && !hasDbSystemPrivileges) {
             try {
               sessionStorage.removeItem('employee_logged_out');
               localStorage.setItem('employee_auth', JSON.stringify({
@@ -161,14 +170,14 @@ export const Login: React.FC = () => {
                   fullNameAr: userProfile.name,
                   email: userProfile.email,
                   department: userProfile.department,
-                  position: (userProfile as any).jobTitle || userProfile.job_title || 'موظف',
+                  position: (userProfile as any).jobTitle || userProfile.job_title || assignedRole || 'موظف',
                   branch: userProfile.branch,
-                  role: 'Employee'
+                  role: assignedRole || 'Employee'
                 },
                 timestamp: new Date().toISOString()
               }));
             } catch {}
-            console.log('Login successful via DB Auth - Regular Employee -> Redirecting to Mobile App');
+            console.log('Login successful via DB Auth - Employee/Manager -> Redirecting to Mobile App');
             setTimeout(() => navigate('/employee-app/profile'), 100);
             return;
           }
@@ -676,9 +685,18 @@ export const Login: React.FC = () => {
         setCurrentUserRole(finalRoleToStore);
         setCurrentUser(employeeUser);
 
-        // If regular employee without admin/delegated privileges:
-        // Strictly direct them to the Employee Mobile App (/employee-app) and NEVER show ERP desktop portal
-        if (finalRoleToStore === 'Employee') {
+        // If regular employee or branch/department manager/supervisor without ERP admin privileges:
+        // Strictly direct them to the Mobile App (/employee-app)
+        const normFinalRole = String(finalRoleToStore || 'Employee').trim().toLowerCase();
+        const isMobileRole =
+          normFinalRole === 'employee' ||
+          normFinalRole === 'supervisor' ||
+          normFinalRole === 'branch manager' ||
+          normFinalRole === 'department manager' ||
+          normFinalRole === 'office manager' ||
+          normFinalRole === 'manager';
+
+        if (isMobileRole) {
           const empPayload = {
             id: String(matchedEmp.id),
             badgeNo: matchedEmp.badgeNo || (matchedEmp as any).badge_no || '',
@@ -701,7 +719,7 @@ export const Login: React.FC = () => {
             joinDate: (matchedEmp as any).hireDate || (matchedEmp as any).joinDate || (matchedEmp as any).start_date || '',
             salary: (matchedEmp as any).basicSalary || (matchedEmp as any).basic_salary || (matchedEmp as any).salary || 0,
             photoUrl: matchedEmp.photoUrl || (matchedEmp as any).photo_url || '',
-            role: 'Employee'
+            role: finalRoleToStore || 'Employee'
           };
 
           try {

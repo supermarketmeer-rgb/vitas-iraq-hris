@@ -107,7 +107,17 @@ function AppContent() {
     (currentUser?.allowed_screens && Object.keys(currentUser.allowed_screens).some(k => (currentUser.allowed_screens as any)[k] !== 'none' && (currentUser.allowed_screens as any)[k] !== false))
   );
 
-  const isRegularEmployee = (currentUser?.role === 'Employee' || !currentUser?.role) && !hasSystemUserPrivileges;
+  const normRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
+  const isMobilePortalRole =
+    normRole === 'employee' ||
+    normRole === 'supervisor' ||
+    normRole === 'branch manager' ||
+    normRole === 'department manager' ||
+    normRole === 'office manager' ||
+    normRole === 'manager' ||
+    !currentUser?.role;
+
+  const isRegularEmployee = isMobilePortalRole && !hasSystemUserPrivileges;
 
   if (isRegularEmployee) {
     try {
@@ -129,7 +139,7 @@ function AppContent() {
           department: currentUser.department || '',
           position: currentUser.jobTitle || 'موظف',
           branch: currentUser.branch || '',
-          role: 'Employee'
+          role: currentUser.role || 'Employee'
         };
         sessionStorage.removeItem('employee_logged_out');
         localStorage.setItem('employee_auth', JSON.stringify({
