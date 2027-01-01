@@ -542,15 +542,32 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         }));
       setDepartments(liveDepts);
 
-      // Build live executive/leadership team: STRICTLY HODs only under General Managers
+      // Build live executive/leadership team: STRICTLY HODs only under General Managers (never include other General Managers)
+      const gmBadgeSet = new Set<string>();
+      gms.forEach((g: any) => {
+        const b = String(g?.badge_no || g?.badgeNo || g?.employee_id || '').trim().toUpperCase();
+        if (b) gmBadgeSet.add(b);
+      });
+
       const isEmployeeHod = (e: any): boolean => {
         const candidates = [e.badge_no, e.badgeNo, e.employee_id, e.employeeId]
           .map((v: any) => String(v || '').trim().toUpperCase())
           .filter(Boolean);
+        const p = `${e.position || ''} ${e.position_ar || ''} ${e.job_title || ''}`.toLowerCase();
+        if (
+          candidates.some(c => gmBadgeSet.has(c)) ||
+          p.includes('general manager') ||
+          p.includes('co-general') ||
+          p.includes('ceo') ||
+          p.includes('managing director') ||
+          p.includes('المدير العام') ||
+          p.includes('مدير عام')
+        ) {
+          return false;
+        }
         if (hodBadgeSet.size > 0) {
           return candidates.some(c => hodBadgeSet.has(c));
         }
-        const p = `${e.position || ''} ${e.position_ar || ''} ${e.job_title || ''}`.toLowerCase();
         if (
           p.includes('assistant') ||
           p.includes('officer') ||
