@@ -592,28 +592,63 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         );
       };
 
-      const leadersPool = isLoggedInHrMgr
-        ? activeEmps.filter((e: any) => isDirectReportOfExecutive(e, activeGmUser))
+      const leaders: LeadershipMember[] = isLoggedInHrMgr
+        ? activeEmps
+            .filter((e: any) => isDirectReportOfExecutive(e, activeGmUser))
+            .map((e: any) => ({
+              id: String(e.id),
+              nameAr: e.full_name_ar || e.full_name_en || '—',
+              nameEn: e.full_name_en || e.full_name_ar || '—',
+              roleAr: e.position_ar || e.position || e.job_title || '—',
+              roleEn: e.position || e.job_title || '—',
+              phone: e.phone || e.mobile || '',
+              nationality: e.nationality || 'Iraq',
+              email: e.email || e.work_email || '',
+              status: e.status || 'Active'
+            }))
         : (() => {
-            const directHodReports = activeEmps.filter(
-              (e: any) => isEmployeeHod(e) && isDirectReportOfExecutive(e, activeGmUser)
-            );
-            return directHodReports.length > 0
-              ? directHodReports
-              : activeEmps.filter(isEmployeeHod);
+            const nonGmHods = (Array.isArray(rawHods) ? rawHods : []).filter((h: any) => {
+              const b = String(h?.badge_no || h?.badgeNo || h?.employee_id || '').trim().toUpperCase();
+              const pos = String(h?.hod_position || h?.position || '').toLowerCase();
+              return (
+                !gmBadgeSet.has(b) &&
+                !pos.includes('general manager') &&
+                !pos.includes('co-general') &&
+                !pos.includes('المدير العام') &&
+                !pos.includes('مدير عام')
+              );
+            });
+            if (nonGmHods.length > 0) {
+              return nonGmHods.map((h: any, i: number) => {
+                const b = String(h?.badge_no || h?.badgeNo || h?.employee_id || '').trim().toUpperCase();
+                const emp = activeEmps.find(
+                  (e: any) => String(e.badge_no || e.badgeNo || e.employee_id || '').trim().toUpperCase() === b
+                );
+                return {
+                  id: String(emp?.id || h?.id || `hod-${i}`),
+                  nameAr: emp?.full_name_ar || h?.hod_name || emp?.full_name_en || '—',
+                  nameEn: emp?.full_name_en || h?.hod_name || emp?.full_name_ar || '—',
+                  roleAr: emp?.position_ar || h?.hod_position || emp?.position || '—',
+                  roleEn: h?.hod_position || emp?.position || emp?.job_title || '—',
+                  phone: emp?.phone || emp?.mobile || '',
+                  nationality: emp?.nationality || (String(h?.office_name || '').toLowerCase().includes('lebanon') || String(h?.office_name || '').includes('بيروت') ? 'Lebanon' : 'Iraq'),
+                  email: emp?.email || emp?.work_email || '',
+                  status: emp?.status || 'Active'
+                };
+              });
+            }
+            return activeEmps.filter(isEmployeeHod).map((e: any) => ({
+              id: String(e.id),
+              nameAr: e.full_name_ar || e.full_name_en || '—',
+              nameEn: e.full_name_en || e.full_name_ar || '—',
+              roleAr: e.position_ar || e.position || e.job_title || '—',
+              roleEn: e.position || e.job_title || '—',
+              phone: e.phone || e.mobile || '',
+              nationality: e.nationality || 'Iraq',
+              email: e.email || e.work_email || '',
+              status: e.status || 'Active'
+            }));
           })();
-      const leaders: LeadershipMember[] = leadersPool
-        .map((e: any) => ({
-          id: String(e.id),
-          nameAr: e.full_name_ar || e.full_name_en || '—',
-          nameEn: e.full_name_en || e.full_name_ar || '—',
-          roleAr: e.position_ar || e.position || e.job_title || '—',
-          roleEn: e.position || e.job_title || '—',
-          phone: e.phone || e.mobile || '',
-          nationality: e.nationality || 'Iraq',
-          email: e.email || e.work_email || '',
-          status: e.status || 'Active'
-        }));
       setExecutiveTeam(leaders);
 
       setWorkforceStats({
