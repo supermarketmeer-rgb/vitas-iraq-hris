@@ -10581,6 +10581,8 @@ app.get(['/api/department-heads', '/api/hods'], async (req, res) => {
              h.updated_at
       FROM department_heads h
       LEFT JOIN employees e ON UPPER(TRIM(h.badge_no)) COLLATE utf8mb4_unicode_ci = UPPER(TRIM(e.badge_no)) COLLATE utf8mb4_unicode_ci
+      WHERE e.id IS NULL
+         OR LOWER(TRIM(COALESCE(e.status, 'active'))) NOT IN ('inactive', 'resigned', 'terminated', 'مستقيل', 'مفصول', 'منتهي')
       ORDER BY COALESCE(NULLIF(TRIM(e.full_name_en), ''), h.hod_name) ASC
     `);
     res.json(rows);

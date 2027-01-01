@@ -610,6 +610,10 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
             const nonGmHods = (Array.isArray(rawHods) ? rawHods : []).filter((h: any) => {
               const b = String(h?.badge_no || h?.badgeNo || h?.employee_id || '').trim().toUpperCase();
               const pos = String(h?.hod_position || h?.position || '').toLowerCase();
+              const matchedAll = allEmps.find(
+                (e: any) => String(e.badge_no || e.badgeNo || e.employee_id || '').trim().toUpperCase() === b
+              );
+              if (matchedAll && !isActiveEmployee(matchedAll)) return false;
               return (
                 !gmBadgeSet.has(b) &&
                 !pos.includes('general manager') &&
