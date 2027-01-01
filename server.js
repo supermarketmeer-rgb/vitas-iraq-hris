@@ -46,6 +46,15 @@ import {
 } from './database/documentRoutingEngine.js';
 import { testGraphConnection, getGraphConfig, sendEmailViaGraph } from './database/msGraphService.js';
 import { getPushNotificationStatus } from './database/mobilePushService.js';
+import {
+  ensureWebPushTables,
+  ensureVapidKeys,
+  upsertPushSubscription,
+  dispatchWebPushForNotification,
+  syncBadgeAcrossUserDevices,
+  getUnreadCountForUser,
+  getUserPushPreferences
+} from './database/webPushEngine.js';
 import { registerTaxModuleRoutes } from './src/tax_module/server/taxRoutes.js';
 import { registerLebanonRegionalRoutes } from './database/lebanonRegionalRoutes.js';
 import { registerM365Routes } from './database/m365Routes.js';
@@ -4642,6 +4651,17 @@ async function sendSystemNotification({
       origin: isRailway ? 'cloud' : 'local',
       timestamp: new Date().toISOString()
     });
+    // Non-blocking Web Push + App Badge dispatch to authorized subscribed devices
+    dispatchWebPushForNotification(query, {
+      id: notifId,
+      title: String(title || 'تنبيه نظام'),
+      message: String(message || ''),
+      type: type || 'info',
+      priority: priority || 'medium',
+      target_audience: target_audience || 'all',
+      user_id: user_id || null,
+      link_url: link_url || null
+    }).catch(() => {});
     return notifId;
   } catch (err) {
     console.warn('[NOTIFY] sendSystemNotification warn:', err.message);
@@ -4688,6 +4708,7 @@ app.put('/api/notifications/read-all', async (req, res) => {
     executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW()').catch(() => { });
     executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW()').catch(() => { });
     triggerRealtimeSync(db, 'system_notifications');
+    syncBadgeAcrossUserDevices(query, req.body?.userId || null).catch(() => {});
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -4702,9 +4723,169 @@ app.put('/api/notifications/:id/read', async (req, res) => {
     executeCloudQuery('UPDATE system_notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => { });
     executeCloudQuery('UPDATE notifications SET is_read = 1, updated_at = NOW() WHERE id = ?', [id]).catch(() => { });
     triggerRealtimeSync(db, 'system_notifications');
+    syncBadgeAcrossUserDevices(query, req.body?.userId || null).catch(() => {});
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// =========================================================================
+// WEB PUSH NOTIFICATIONS & APP ICON BADGE SYNC API
+// =========================================================================
+app.get('/api/push/vapid-public-key', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const { publicKey } = await ensureVapidKeys(query);
+    res.json({ publicKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/push/subscribe', async (req, res) => {
+  try {
+    const result = await upsertPushSubscription(query, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/push/resubscribe', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const { oldEndpoint, subscription } = req.body || {};
+    if (!oldEndpoint || !subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+      return res.status(400).json({ success: false, error: 'Invalid resubscribe payload' });
+    }
+    const existing = await query(`SELECT * FROM push_subscriptions WHERE endpoint = ? LIMIT 1`, [oldEndpoint]).catch(() => []);
+    if (!existing || existing.length === 0) {
+      return res.status(404).json({ success: false, error: 'Original subscription not found' });
+    }
+    const prev = existing[0];
+    await upsertPushSubscription(query, {
+      userId: prev.user_id,
+      userRole: prev.user_role,
+      branch: prev.branch,
+      deviceId: prev.device_id,
+      deviceName: prev.device_name,
+      platform: prev.platform,
+      browser: prev.browser,
+      subscription
+    });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/push/unsubscribe', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const userId = String(req.body?.userId || req.query?.userId || '').trim();
+    const deviceId = String(req.body?.deviceId || req.query?.deviceId || '').trim();
+    if (!userId || !deviceId) {
+      return res.status(400).json({ success: false, error: 'userId and deviceId are required' });
+    }
+    await query(`UPDATE push_subscriptions SET is_active = 0 WHERE user_id = ? AND device_id = ?`, [userId, deviceId]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/push/devices', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const userId = String(req.query.userId || '').trim();
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    const rows = await query(
+      `SELECT ps.id, ps.device_id, ps.device_name, ps.platform, ps.browser, ps.is_active, ps.last_seen_at, ps.created_at,
+              dns.last_synced_unread_count, dns.last_synced_at
+       FROM push_subscriptions ps
+       LEFT JOIN device_notification_status dns ON dns.user_id = ps.user_id AND dns.device_id = ps.device_id
+       WHERE ps.user_id = ? AND ps.is_active = 1
+       ORDER BY ps.last_seen_at DESC`,
+      [userId]
+    );
+    res.json(Array.isArray(rows) ? rows : []);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/push/preferences', async (req, res) => {
+  try {
+    const userId = String(req.query.userId || '').trim();
+    if (!userId) return res.status(400).json({ error: 'userId is required' });
+    const prefs = await getUserPushPreferences(query, userId);
+    res.json(prefs);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/push/preferences', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const { userId, webPushEnabled = true, allowMobile = true, allowDesktop = true, allowedTypes = [] } = req.body || {};
+    if (!userId) return res.status(400).json({ success: false, error: 'userId is required' });
+    await query(
+      `INSERT INTO push_user_preferences (user_id, web_push_enabled, allow_mobile, allow_desktop, allowed_types_json)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         web_push_enabled = VALUES(web_push_enabled),
+         allow_mobile = VALUES(allow_mobile),
+         allow_desktop = VALUES(allow_desktop),
+         allowed_types_json = VALUES(allowed_types_json),
+         updated_at = NOW()`,
+      [
+        String(userId),
+        webPushEnabled ? 1 : 0,
+        allowMobile ? 1 : 0,
+        allowDesktop ? 1 : 0,
+        JSON.stringify(Array.isArray(allowedTypes) ? allowedTypes : [])
+      ]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/push/unread-count', async (req, res) => {
+  try {
+    await ensureWebPushTables(query);
+    const userId = String(req.query.userId || '').trim();
+    if (!userId) return res.json({ unreadCount: 0 });
+    const unreadCount = await getUnreadCountForUser(query, {
+      userId,
+      role: String(req.query.role || 'Employee'),
+      branch: String(req.query.branch || ''),
+      username: String(req.query.username || '')
+    });
+    res.json({ unreadCount });
+  } catch (err) {
+    res.status(500).json({ unreadCount: 0, error: err.message });
+  }
+});
+
+app.post('/api/push/test', async (req, res) => {
+  try {
+    const { userId, title } = req.body || {};
+    if (!userId) return res.status(400).json({ success: false, error: 'userId is required' });
+    const result = await dispatchWebPushForNotification(query, {
+      id: `TEST-PUSH-${Date.now()}`,
+      title: title || 'اختبار إشعارات Web Push - فيتاس العراق',
+      message: 'تم إرسال إشعار تجريبي بنجاح.',
+      user_id: String(userId),
+      target_audience: 'all',
+      link_url: 'supp-notif-settings'
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

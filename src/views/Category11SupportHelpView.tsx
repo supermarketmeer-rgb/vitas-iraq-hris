@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { WebPushSettingsPanel } from '../components/WebPushSettingsPanel';
 import { EmptyState } from '../components/EmptyState';
 import { CompanyNews } from '../components/CompanyNews';
 import {
@@ -1511,6 +1512,7 @@ export const Category11SupportHelpView: React.FC = () => {
           ========================================================================= */}
       {activeModuleId === 'supp-notif-settings' && (
         <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in duration-200 text-xs">
+          <WebPushSettingsPanel />
           {settingsSavedToast && (
             <div className="p-3.5 rounded-2xl bg-teal-600 text-white font-bold text-xs shadow-xl flex items-center gap-2">
               <span className="material-symbols-outlined text-base">check_circle</span>

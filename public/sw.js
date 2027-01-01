@@ -111,7 +111,22 @@ self.addEventListener('fetch', event => {
   );
 });
 
-// ─── Update Detection ─────────────────────────────────────────────────────────
+// ─── Update Detection & App Badge Sync ───────────────────────────────────────
+async function applySwAppBadge(count) {
+  try {
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (typeof self.navigator !== 'undefined' && typeof self.navigator.setAppBadge === 'function') {
+      if (n > 0) {
+        await self.navigator.setAppBadge(n);
+      } else if (typeof self.navigator.clearAppBadge === 'function') {
+        await self.navigator.clearAppBadge();
+      } else {
+        await self.navigator.setAppBadge(0);
+      }
+    }
+  } catch (e) {}
+}
+
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
@@ -119,6 +134,119 @@ self.addEventListener('message', event => {
   if (event.data && event.data.type === 'CHECK_VERSION') {
     event.ports[0]?.postMessage({ version: APP_VERSION });
   }
+  if (event.data && event.data.type === 'SET_APP_BADGE') {
+    event.waitUntil(applySwAppBadge(event.data.count));
+  }
+  if (event.data && event.data.type === 'CLEAR_APP_BADGE') {
+    event.waitUntil(applySwAppBadge(0));
+  }
+});
+
+// ─── Web Push Event (Works even when app is closed / backgrounded) ────────────
+self.addEventListener('push', event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: 'VITAS IRAQ HRMS', body: event.data ? event.data.text() : '' };
+  }
+
+  const unreadCount = typeof payload.unreadCount === 'number' ? payload.unreadCount : undefined;
+
+  const tasks = [];
+  if (unreadCount !== undefined) {
+    tasks.push(applySwAppBadge(unreadCount));
+  }
+
+  // Notify any open client windows so UI & badge stay synchronized in real time
+  tasks.push(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        client.postMessage({
+          type: payload.silentBadgeSync ? 'BADGE_SYNC' : 'PUSH_RECEIVED',
+          unreadCount,
+          notificationId: payload.notificationId || null
+        });
+      }
+    })
+  );
+
+  if (!payload.silentBadgeSync) {
+    const title = payload.title || 'إشعار جديد - VITAS IRAQ HRMS';
+    const options = {
+      body: payload.body || 'لديك إشعار جديد في نظام الموارد البشرية.',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-96.png',
+      tag: payload.tag || payload.notificationId || 'vitas-hris-notification',
+      renotify: false,
+      dir: 'rtl',
+      lang: 'ar',
+      data: {
+        url: payload.url || '/',
+        moduleId: payload.moduleId || null,
+        notificationId: payload.notificationId || null
+      }
+    };
+    tasks.push(self.registration.showNotification(title, options));
+  }
+
+  event.waitUntil(Promise.all(tasks));
+});
+
+// ─── Notification Click (Deep-link or prompt login if unauthenticated) ──────────
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.postMessage({
+            type: 'NOTIFICATION_CLICKED',
+            url: targetUrl,
+            moduleId: event.notification.data?.moduleId || null
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
+// ─── Push Subscription Rotation / Renewal ─────────────────────────────────────
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => {
+    try {
+      const keyRes = await fetch('/api/push/vapid-public-key');
+      const keyData = await keyRes.json();
+      if (!keyRes.ok || !keyData?.publicKey) return;
+
+      const padding = '='.repeat((4 - (keyData.publicKey.length % 4)) % 4);
+      const base64 = (keyData.publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(base64);
+      const appServerKey = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) appServerKey[i] = raw.charCodeAt(i);
+
+      const newSub = await self.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey
+      });
+
+      const oldEndpoint = event.oldSubscription ? event.oldSubscription.endpoint : null;
+      await fetch('/api/push/resubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          oldEndpoint,
+          subscription: newSub.toJSON()
+        })
+      });
+    } catch (e) {}
+  })());
 });
 
 // ─── Offline Fallback Page ────────────────────────────────────────────────────

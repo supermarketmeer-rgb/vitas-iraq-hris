@@ -85,6 +85,16 @@ function AppContent() {
   const isDriversRoute = location.pathname.startsWith('/drivers') || location.pathname.startsWith('/hr/drivers');
   const isDark = theme === 'dark';
 
+  // Deep-link to ?module=... when opened from a Web Push notification (after authentication)
+  useEffect(() => {
+    if (!currentUser) return;
+    const params = new URLSearchParams(location.search);
+    const targetModule = params.get('module');
+    if (targetModule) {
+      setActiveModuleId(targetModule);
+    }
+  }, [currentUser, location.search, setActiveModuleId]);
+
   // If the logged in person is a regular employee (not an administrative system user),
   // they must strictly be redirected to the Employee Mobile App (/employee-app) and never see the ERP portal.
   const hasSystemUserPrivileges = Boolean(

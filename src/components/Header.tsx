@@ -18,6 +18,7 @@ import {
 } from '../utils/nameHelper';
 import { getBranchName } from '../utils/branchHelper';
 import { getUserEffectivePermissions } from '../utils/permissionHelper';
+import { syncAppBadge, clearAppBadgeOnLogout, fetchAuthoritativeUnreadCount } from '../utils/webPushClient';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -130,6 +131,42 @@ export const Header: React.FC = () => {
   const activeNotifications = scopedNotifications;
   const isNotifUnread = (n: any) => !(n.read === true || n.read === 1 || n.is_read === 1 || n.is_read === true);
   const unreadCount = activeNotifications.filter(isNotifUnread).length;
+
+  // Sync App Icon Badge counter with authoritative unread count & handle SW/online events
+  useEffect(() => {
+    if (!currentUser) {
+      clearAppBadgeOnLogout();
+      return;
+    }
+    syncAppBadge(unreadCount);
+  }, [unreadCount, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const handleOnline = () => {
+      fetchAuthoritativeUnreadCount({
+        userId: String(currentUser.id || currentUser.username || ''),
+        role: currentUser.role,
+        branch: (currentUser as any).branch || '',
+        username: currentUser.username,
+      });
+    };
+    const handleSwMsg = (event: MessageEvent) => {
+      if (event.data?.type === 'BADGE_SYNC' || event.data?.type === 'PUSH_RECEIVED') {
+        if (typeof event.data.unreadCount === 'number') {
+          syncAppBadge(event.data.unreadCount);
+        }
+      } else if (event.data?.type === 'NOTIFICATION_CLICKED' && event.data.moduleId) {
+        setActiveModuleId(event.data.moduleId);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    navigator.serviceWorker?.addEventListener('message', handleSwMsg);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      navigator.serviceWorker?.removeEventListener('message', handleSwMsg);
+    };
+  }, [currentUser, setActiveModuleId]);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'urgent'>('all');
 
   const urgentNotifCount = activeNotifications.filter(n => n.type === 'warning' || n.type === 'error').length;
