@@ -460,13 +460,46 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       });
 
       // Build live branches array
+      const isMainOffice = (name: string) => {
+        const n = String(name || '').trim().toLowerCase();
+        return n === 'main office' || n === 'المكتب الرئيسي' || n === 'head office' || n === 'hq' || n === 'المركز الرئيسي' || n.includes('hq -');
+      };
+
+      const findStrictBranchManager = (emps: any[]) => {
+        const getPos = (e: any) =>
+          `${e.position || ''} ${e.position_ar || ''} ${e.position_en || ''} ${e.job_title || ''}`.toLowerCase().trim();
+        const isSub = (pos: string) =>
+          pos.includes('assistant') || pos.includes('deputy') || pos.includes('acting') ||
+          pos.includes('مساعد') || pos.includes('نائب') || pos.includes('وكالة') || pos.includes('متدرب');
+
+        return (
+          emps.find(e => {
+            const p = getPos(e);
+            if (isSub(p)) return false;
+            return p.includes('senior office manager') || p.includes('office manager') || p.includes('branch manager') || p.includes('مدير مكتب') || p.includes('مدير فرع');
+          }) ||
+          emps.find(e => {
+            const p = getPos(e);
+            if (isSub(p)) return false;
+            return p.includes('manager') || p.includes('مدير');
+          }) ||
+          emps.find(e => {
+            const p = getPos(e);
+            return p.includes('acting office manager') || p.includes('deputy office manager') || p.includes('assistant office manager') || p.includes('نائب مدير') || p.includes('مساعد مدير');
+          }) ||
+          emps.find(e => {
+            const p = getPos(e);
+            return p.includes('office coordinator') || p.includes('coordinator') || p.includes('منسق');
+          }) ||
+          (emps.length === 1 ? emps[0] : null)
+        );
+      };
+
       const liveBranches: BranchPerformance[] = Array.from(branchMap.values())
         .sort((a, b) => b.employees.length - a.employees.length)
         .map((b, idx) => {
-          const mgr = b.employees.find((e: any) => {
-            const p = `${e.position || ''} ${e.job_title || ''}`.toLowerCase();
-            return p.includes('branch manager') || p.includes('manager') || p.includes('مدير فرع') || p.includes('مدير');
-          }) || b.employees[0];
+          const mainFlag = isMainOffice(b.name);
+          const mgr = mainFlag ? null : findStrictBranchManager(b.employees);
           const hc = b.employees.length;
           const attRate = hc > 0 && presentIds.size > 0 ? Math.round((b.activeToday / hc) * 1000) / 10 : 0;
           return {
@@ -475,7 +508,11 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
             nameAr: b.name,
             nameEn: b.name,
             governorate: b.governorate,
-            managerName: mgr ? (mgr.full_name_ar || mgr.full_name_en || mgr.fullName || '—') : '—',
+            managerName: mainFlag
+              ? 'مدراء الأقسام (المكتب الرئيسي)'
+              : mgr
+                ? (mgr.full_name_ar || mgr.full_name_en || mgr.fullName || '—')
+                : '—',
             managerPhone: mgr ? (mgr.phone || mgr.mobile || '') : '',
             managerNationality: mgr ? (mgr.nationality || 'Iraq') : 'Iraq',
             headcount: hc,
