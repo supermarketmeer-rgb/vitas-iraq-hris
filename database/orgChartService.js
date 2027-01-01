@@ -363,8 +363,20 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
   };
 
   for (const dept of uniqueDepts) {
+    // Merge MIS and IT employees together when department is MIS / IT / MIS and IT (overseen by MIS & IT Manager)
+    const isMisOrItDept = (d) => {
+      const n = `${d.name || ''} ${d.name_ar || ''} ${d.name_en || ''}`.toLowerCase();
+      return /\bmis\b/.test(n) || /\bit\b/.test(n) || n.includes('تكنولوجيا المعلومات');
+    };
+    const isEmpMisOrIt = (e) => {
+      const d = String(e.department || '').toLowerCase();
+      return /\bmis\b/.test(d) || /\bit\b/.test(d) || d.includes('تكنولوجيا المعلومات');
+    };
+
     // All employees belonging to this department (across all branches)
-    const deptEmps = employees.filter(e => isEmployeeInDept(e, dept));
+    const deptEmps = employees.filter(e =>
+      isMisOrItDept(dept) ? isEmpMisOrIt(e) : isEmployeeInDept(e, dept)
+    );
     deptManagerLocation = dept.manager_location_status === 'abroad' ? 'abroad' : 'in_country';
 
     // Branches where this department has staff
@@ -462,7 +474,16 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
           mg_name_ar: responsibleMg?.mg_name_ar || '',
           mg_badge: responsibleMg?.badge_no || '',
           manager_location_status: mgrLocation,
-          offices_count: deptBranches.length
+          offices_count: deptBranches.length,
+          employees: staffEmps.map(e => ({
+            id: e.id,
+            name: e.full_name_ar || e.name || e.full_name_en || 'Employee',
+            name_ar: e.full_name_ar || e.name || '',
+            name_en: e.full_name_en || e.name_en || '',
+            badge_no: e.badge_no || '',
+            position: e.position_ar || e.position_en || e.job_title || '',
+            branch: e.branch || e.location_ar || ''
+          }))
         },
         children: posNodes
       });
@@ -623,7 +644,16 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
           mg_name_ar: responsibleMg?.mg_name_ar || '',
           mg_badge: responsibleMg?.badge_no || '',
           manager_location_status: mgrLocation,
-          offices_count: deptBranches.length
+          offices_count: deptBranches.length,
+          employees: deptEmps.filter(e => !e.is_lebanon && e.id !== hodEmp?.id).map(e => ({
+            id: e.id,
+            name: e.full_name_ar || e.name || e.full_name_en || 'Employee',
+            name_ar: e.full_name_ar || e.name || '',
+            name_en: e.full_name_en || e.name_en || '',
+            badge_no: e.badge_no || '',
+            position: e.position_ar || e.position_en || e.job_title || '',
+            branch: e.branch || e.location_ar || ''
+          }))
         },
         children: [...hqPositionNodes, singleOfficeNode]
       });
