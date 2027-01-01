@@ -95,18 +95,8 @@ function AppContent() {
     }
   }, [currentUser, location.search, setActiveModuleId]);
 
-  // If the logged in person is a regular employee (not an administrative system user),
-  // they must strictly be redirected to the Employee Mobile App (/employee-app) and never see the ERP portal.
-  const hasSystemUserPrivileges = Boolean(
-    currentUser?.can_manage_employees ||
-    currentUser?.can_manage_users ||
-    currentUser?.can_manage_finance ||
-    currentUser?.can_manage_recruitment ||
-    currentUser?.can_manage_settings ||
-    (currentUser?.modulePermissions && Object.keys(currentUser.modulePermissions).some(k => currentUser.modulePermissions![k] !== 'none' && currentUser.modulePermissions![k] !== false)) ||
-    (currentUser?.allowed_screens && Object.keys(currentUser.allowed_screens).some(k => (currentUser.allowed_screens as any)[k] !== 'none' && (currentUser.allowed_screens as any)[k] !== false))
-  );
-
+  // If the logged in person is a regular employee or branch/office manager without explicit ERP admin flags,
+  // they must strictly be directed to the Employee/Manager Mobile App (/employee-app) and never see the ERP desktop portal.
   const normRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
   const isMobilePortalRole =
     normRole === 'employee' ||
@@ -116,6 +106,22 @@ function AppContent() {
     normRole === 'office manager' ||
     normRole === 'manager' ||
     !currentUser?.role;
+
+  const hasExplicitErpFlags = Boolean(
+    currentUser?.can_manage_employees ||
+    currentUser?.can_manage_users ||
+    currentUser?.can_manage_finance ||
+    currentUser?.can_manage_recruitment ||
+    currentUser?.can_manage_settings
+  );
+
+  // Only treat modulePermissions/allowed_screens as ERP access for non-mobile roles (or when explicit ERP flags are set)
+  const hasSystemUserPrivileges = hasExplicitErpFlags || (
+    !isMobilePortalRole && Boolean(
+      (currentUser?.modulePermissions && Object.keys(currentUser.modulePermissions).some(k => currentUser.modulePermissions![k] !== 'none' && currentUser.modulePermissions![k] !== false)) ||
+      (currentUser?.allowed_screens && Object.keys(currentUser.allowed_screens).some(k => (currentUser.allowed_screens as any)[k] !== 'none' && (currentUser.allowed_screens as any)[k] !== false))
+    )
+  );
 
   const isRegularEmployee = isMobilePortalRole && !hasSystemUserPrivileges;
 
