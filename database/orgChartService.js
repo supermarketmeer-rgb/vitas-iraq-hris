@@ -448,7 +448,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         department_id: dept.id,
         department_name: dept.name_en || dept.name,
         manager_location_status: mgrLocation,
-        employee_count: staffEmps.length,
+        employee_count: deptEmps.filter(e => !e.is_lebanon).length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
           manager_name: hodNameAr,
@@ -609,7 +609,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         department_id: dept.id,
         department_name: dept.name_en || dept.name,
         manager_location_status: mgrLocation,
-        employee_count: staffEmps.length,
+        employee_count: deptEmps.filter(e => !e.is_lebanon).length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
           manager_name: hodNameAr,
