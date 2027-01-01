@@ -592,14 +592,17 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         );
       };
 
-      const directHodReports = activeEmps.filter(
-        (e: any) => isEmployeeHod(e) && isDirectReportOfExecutive(e, activeGmUser)
-      );
-      const leadersPool = directHodReports.length > 0
-        ? directHodReports
-        : activeEmps.filter(isEmployeeHod);
+      const leadersPool = isLoggedInHrMgr
+        ? activeEmps.filter((e: any) => isDirectReportOfExecutive(e, activeGmUser))
+        : (() => {
+            const directHodReports = activeEmps.filter(
+              (e: any) => isEmployeeHod(e) && isDirectReportOfExecutive(e, activeGmUser)
+            );
+            return directHodReports.length > 0
+              ? directHodReports
+              : activeEmps.filter(isEmployeeHod);
+          })();
       const leaders: LeadershipMember[] = leadersPool
-        .slice(0, 20)
         .map((e: any) => ({
           id: String(e.id),
           nameAr: e.full_name_ar || e.full_name_en || '—',
