@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { formatDistrictName } from '../../data/iraqLocations';
 
 export interface ExecutiveDecision {
   id: string;
@@ -413,6 +414,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
 
       const branchMap = new Map<string, {
         name: string;
+        nameEn?: string;
         governorate: string;
         employees: any[];
         payrollIqd: number;
@@ -441,12 +443,14 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
         const contract = String(e.contract_type || e.employment_type || '').toLowerCase();
         if (!contract || contract.includes('permanent') || contract.includes('دائم') || contract.includes('full')) permanentCount++;
 
-        const branchName = String(e.branch || e.location || e.work_location || 'HQ - Baghdad').trim();
-        const gov = String(e.governorate || e.city || branchName.split('-')[0] || branchName).trim();
-        if (!branchMap.has(branchName)) {
-          branchMap.set(branchName, { name: branchName, governorate: gov, employees: [], payrollIqd: 0, activeToday: 0 });
+        const rawBranch = String(e.branch || e.location || e.work_location || 'HQ - Baghdad').trim();
+        const normKey = formatDistrictName(rawBranch, 'ar') || rawBranch;
+        const nameEn = formatDistrictName(rawBranch, 'en') || rawBranch;
+        const gov = String(e.governorate || e.city || normKey.split('-')[0] || normKey).trim();
+        if (!branchMap.has(normKey)) {
+          branchMap.set(normKey, { name: normKey, nameEn, governorate: gov, employees: [], payrollIqd: 0, activeToday: 0 });
         }
-        const bEntry = branchMap.get(branchName)!;
+        const bEntry = branchMap.get(normKey)!;
         bEntry.employees.push(e);
         bEntry.payrollIqd += empTotalIqd;
         const empIdStr = String(e.id || '');
@@ -506,7 +510,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
             id: `br-${idx + 1}`,
             code: `BR-${String(idx + 1).padStart(2, '0')}`,
             nameAr: b.name,
-            nameEn: b.name,
+            nameEn: b.nameEn || b.name,
             governorate: b.governorate,
             managerName: mainFlag
               ? 'مدراء الأقسام (المكتب الرئيسي)'
