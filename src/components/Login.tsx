@@ -150,7 +150,17 @@ export const Login: React.FC = () => {
           );
 
           const normalizedAssignedRole = String(assignedRole || 'Employee').trim().toLowerCase();
-          if (normalizedAssignedRole === 'general manager' && !isAdmin && !isSuperAdmin && !isHR) {
+          const isMobileOrPwa = typeof window !== 'undefined' && (
+            window.innerWidth < 1024 ||
+            window.matchMedia?.('(display-mode: standalone)')?.matches ||
+            (window.navigator as any)?.standalone === true
+          );
+          const isExecMobileAccount =
+            (normalizedAssignedRole === 'general manager' && !isAdmin && !isSuperAdmin && !isHR) ||
+            ((normalizedAssignedRole === 'hr manager' || normalizedAssignedRole.includes('مدير الموارد البشرية')) && isMobileOrPwa);
+
+          if (isExecMobileAccount) {
+            const isHrExec = normalizedAssignedRole === 'hr manager' || normalizedAssignedRole.includes('مدير الموارد البشرية');
             try {
               localStorage.setItem('vitas_exec_user', JSON.stringify({
                 id: userProfile.id,
@@ -159,13 +169,13 @@ export const Login: React.FC = () => {
                 username: matchedDbUser.username || cleanUser,
                 fullNameAr: userProfile.name,
                 fullNameEn: userProfile.name,
-                role: 'General Manager',
-                titleAr: (userProfile as any).job_title || 'المدير العام',
-                titleEn: (userProfile as any).job_title || 'General Manager',
-                organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
-                organizationEn: 'VITAS Iraq Microfinance',
+                role: isHrExec ? 'HR Manager' : 'General Manager',
+                titleAr: isHrExec ? 'مدير الموارد البشرية (فرع لبنان)' : ((userProfile as any).job_title || 'المدير العام'),
+                titleEn: isHrExec ? 'HR Manager (Lebanon Branch)' : ((userProfile as any).job_title || 'General Manager'),
+                organizationAr: isHrExec ? 'فيتاس العراق — فرع لبنان (الموارد البشرية)' : 'شركة فيتاس العراق للتمويل الأصغر',
+                organizationEn: isHrExec ? 'VITAS Iraq — Lebanon Branch (HR)' : 'VITAS Iraq Microfinance',
                 email: userProfile.email,
-                isHrManager: false
+                isHrManager: isHrExec
               }));
               localStorage.setItem('vitas_exec_auth', 'true');
             } catch {}

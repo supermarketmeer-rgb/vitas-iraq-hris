@@ -98,27 +98,38 @@ function AppContent() {
   // If the logged in person is a regular employee or branch/office manager without explicit ERP admin flags,
   // they must strictly be directed to the Employee/Manager Mobile App (/employee-app) and never see the ERP desktop portal.
   const normRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
+  const isMobileOrPwa = typeof window !== 'undefined' && (
+    window.innerWidth < 1024 ||
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    (window.navigator as any)?.standalone === true
+  );
+  const isHrMgrRole = normRole === 'hr manager' || normRole.includes('مدير الموارد البشرية');
 
-  // General Manager routes strictly to the Executive Suite (/executive-app) showing management dashboard & subordinates
-  if (normRole === 'general manager') {
+  // General Manager (always) and HR Manager (on mobile/PWA) route to the Executive Suite (/executive-app)
+  if (normRole === 'general manager' || (isHrMgrRole && isMobileOrPwa)) {
     try {
-      if (typeof window !== 'undefined' && localStorage.getItem('vitas_exec_auth') !== 'true' && currentUser) {
-        localStorage.setItem('vitas_exec_user', JSON.stringify({
-          id: currentUser.id || 'exec-gm',
-          employeeId: currentUser.employeeId || '',
-          badgeNo: currentUser.badgeNo || currentUser.employeeId || (currentUser as any).username || 'GM',
-          username: (currentUser as any).username || '',
-          fullNameAr: currentUser.fullNameAr || currentUser.name || 'المدير العام',
-          fullNameEn: currentUser.fullNameEn || currentUser.name || 'General Manager',
-          role: 'General Manager',
-          titleAr: currentUser.jobTitle || 'المدير العام',
-          titleEn: currentUser.jobTitle || 'General Manager',
-          organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
-          organizationEn: 'VITAS Iraq Microfinance',
-          email: currentUser.email || '',
-          isHrManager: false
-        }));
-        localStorage.setItem('vitas_exec_auth', 'true');
+      if (typeof window !== 'undefined' && currentUser) {
+        const existingAuth = localStorage.getItem('vitas_exec_auth') === 'true';
+        const existingUser = localStorage.getItem('vitas_exec_user');
+        const parsedExisting = existingUser ? JSON.parse(existingUser) : null;
+        if (!existingAuth || Boolean(parsedExisting?.isHrManager) !== isHrMgrRole) {
+          localStorage.setItem('vitas_exec_user', JSON.stringify({
+            id: currentUser.id || (isHrMgrRole ? 'exec-hr' : 'exec-gm'),
+            employeeId: currentUser.employeeId || '',
+            badgeNo: currentUser.badgeNo || currentUser.employeeId || (currentUser as any).username || (isHrMgrRole ? 'HR' : 'GM'),
+            username: (currentUser as any).username || '',
+            fullNameAr: currentUser.fullNameAr || currentUser.name || (isHrMgrRole ? 'مدير الموارد البشرية' : 'المدير العام'),
+            fullNameEn: currentUser.fullNameEn || currentUser.name || (isHrMgrRole ? 'HR Manager' : 'General Manager'),
+            role: isHrMgrRole ? 'HR Manager' : 'General Manager',
+            titleAr: isHrMgrRole ? 'مدير الموارد البشرية (فرع لبنان)' : (currentUser.jobTitle || 'المدير العام'),
+            titleEn: isHrMgrRole ? 'HR Manager (Lebanon Branch)' : (currentUser.jobTitle || 'General Manager'),
+            organizationAr: isHrMgrRole ? 'فيتاس العراق — فرع لبنان (الموارد البشرية)' : 'شركة فيتاس العراق للتمويل الأصغر',
+            organizationEn: isHrMgrRole ? 'VITAS Iraq — Lebanon Branch (HR)' : 'VITAS Iraq Microfinance',
+            email: currentUser.email || '',
+            isHrManager: isHrMgrRole
+          }));
+          localStorage.setItem('vitas_exec_auth', 'true');
+        }
       }
     } catch {}
     return <Navigate to="/executive-app" replace />;
