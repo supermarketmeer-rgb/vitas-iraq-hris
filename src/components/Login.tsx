@@ -150,13 +150,35 @@ export const Login: React.FC = () => {
           );
 
           const normalizedAssignedRole = String(assignedRole || 'Employee').trim().toLowerCase();
+          if (normalizedAssignedRole === 'general manager' && !isAdmin && !isSuperAdmin && !isHR) {
+            try {
+              localStorage.setItem('vitas_exec_user', JSON.stringify({
+                id: userProfile.id,
+                employeeId: userProfile.employeeId,
+                badgeNo: userProfile.employeeId || matchedDbUser.username,
+                username: matchedDbUser.username || cleanUser,
+                fullNameAr: userProfile.name,
+                fullNameEn: userProfile.name,
+                role: 'General Manager',
+                titleAr: (userProfile as any).job_title || 'المدير العام',
+                titleEn: (userProfile as any).job_title || 'General Manager',
+                organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
+                organizationEn: 'VITAS Iraq Microfinance',
+                email: userProfile.email,
+                isHrManager: false
+              }));
+              localStorage.setItem('vitas_exec_auth', 'true');
+            } catch {}
+            setTimeout(() => navigate('/executive-app'), 100);
+            return;
+          }
+
           const isMobilePortalAccount =
             normalizedAssignedRole === 'employee' ||
             normalizedAssignedRole === 'supervisor' ||
             normalizedAssignedRole === 'branch manager' ||
             normalizedAssignedRole === 'department manager' ||
             normalizedAssignedRole === 'office manager' ||
-            normalizedAssignedRole === 'general manager' ||
             normalizedAssignedRole === 'manager';
 
           if (isMobilePortalAccount && !isAdmin && !isSuperAdmin && !isHR) {
@@ -689,13 +711,35 @@ export const Login: React.FC = () => {
         // If regular employee or branch/department manager/supervisor without ERP admin privileges:
         // Strictly direct them to the Mobile App (/employee-app)
         const normFinalRole = String(finalRoleToStore || 'Employee').trim().toLowerCase();
+        if (normFinalRole === 'general manager') {
+          try {
+            localStorage.setItem('vitas_exec_user', JSON.stringify({
+              id: String(matchedEmp.id),
+              employeeId: matchedEmp.employeeId || '',
+              badgeNo: matchedEmp.badgeNo || matchedEmp.employeeId || cleanUser.toUpperCase(),
+              username: cleanUser,
+              fullNameAr: matchedEmp.fullNameAr || employeeUser.name,
+              fullNameEn: matchedEmp.fullNameEn || employeeUser.name,
+              role: 'General Manager',
+              titleAr: matchedEmp.jobTitle || 'المدير العام',
+              titleEn: (matchedEmp as any).jobTitleEn || 'General Manager',
+              organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
+              organizationEn: 'VITAS Iraq Microfinance',
+              email: matchedEmp.email || employeeUser.email,
+              isHrManager: false
+            }));
+            localStorage.setItem('vitas_exec_auth', 'true');
+          } catch {}
+          setTimeout(() => navigate('/executive-app'), 100);
+          return;
+        }
+
         const isMobileRole =
           normFinalRole === 'employee' ||
           normFinalRole === 'supervisor' ||
           normFinalRole === 'branch manager' ||
           normFinalRole === 'department manager' ||
           normFinalRole === 'office manager' ||
-          normFinalRole === 'general manager' ||
           normFinalRole === 'manager';
 
         if (isMobileRole) {

@@ -98,13 +98,38 @@ function AppContent() {
   // If the logged in person is a regular employee or branch/office manager without explicit ERP admin flags,
   // they must strictly be directed to the Employee/Manager Mobile App (/employee-app) and never see the ERP desktop portal.
   const normRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
+
+  // General Manager routes strictly to the Executive Suite (/executive-app) showing management dashboard & subordinates
+  if (normRole === 'general manager') {
+    try {
+      if (typeof window !== 'undefined' && localStorage.getItem('vitas_exec_auth') !== 'true' && currentUser) {
+        localStorage.setItem('vitas_exec_user', JSON.stringify({
+          id: currentUser.id || 'exec-gm',
+          employeeId: currentUser.employeeId || '',
+          badgeNo: currentUser.badgeNo || currentUser.employeeId || (currentUser as any).username || 'GM',
+          username: (currentUser as any).username || '',
+          fullNameAr: currentUser.fullNameAr || currentUser.name || 'المدير العام',
+          fullNameEn: currentUser.fullNameEn || currentUser.name || 'General Manager',
+          role: 'General Manager',
+          titleAr: currentUser.jobTitle || 'المدير العام',
+          titleEn: currentUser.jobTitle || 'General Manager',
+          organizationAr: 'شركة فيتاس العراق للتمويل الأصغر',
+          organizationEn: 'VITAS Iraq Microfinance',
+          email: currentUser.email || '',
+          isHrManager: false
+        }));
+        localStorage.setItem('vitas_exec_auth', 'true');
+      }
+    } catch {}
+    return <Navigate to="/executive-app" replace />;
+  }
+
   const isMobilePortalRole =
     normRole === 'employee' ||
     normRole === 'supervisor' ||
     normRole === 'branch manager' ||
     normRole === 'department manager' ||
     normRole === 'office manager' ||
-    normRole === 'general manager' ||
     normRole === 'manager' ||
     !currentUser?.role;
 
