@@ -11,10 +11,11 @@ import { ExecutiveDecrees } from './components/ExecutiveDecrees';
 import { ExecutiveProfile } from './components/ExecutiveProfile';
 import { ExecutiveLogin } from './components/ExecutiveLogin';
 import { MobileShortcutPrompt } from '../components/MobileShortcutPrompt';
+import { MobilePushBanner } from '../components/MobilePushBanner';
 import { Smartphone, Monitor, Wifi, BatteryCharging, Signal } from 'lucide-react';
 
 function ExecutiveAppMain() {
-  const { isAuthenticated, theme, language, t } = useExecutiveContext();
+  const { isAuthenticated, executiveUser, decisions, theme, language, t } = useExecutiveContext();
   const [isPhoneMockup, setIsPhoneMockup] = useState(true);
   const [currentTime, setCurrentTime] = useState('');
 
@@ -107,6 +108,16 @@ function ExecutiveAppMain() {
 
         {/* Top Executive Header */}
         <ExecutiveTopHeader />
+
+        <MobilePushBanner
+          userId={String(executiveUser?.id || executiveUser?.employeeId || executiveUser?.badgeNo || '')}
+          role={String(executiveUser?.role || 'General Manager')}
+          branch="Main Office"
+          username={executiveUser?.username || executiveUser?.badgeNo || ''}
+          unreadCount={(decisions || []).filter(d => d.status === 'pending').length}
+          language={language}
+          isDark={isDark}
+        />
 
         {/* Mobile Home Screen Shortcut Prompt (auto-hides after install) */}
         <MobileShortcutPrompt
