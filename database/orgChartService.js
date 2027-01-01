@@ -406,7 +406,8 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
       // "تحت الاقسام موظفين الاقسام"
       // Employees appear directly under the Department according to supervisor hierarchy
       // ----------------------------------------------------
-      const staffEmps = deptEmps.filter(e => e.id !== hodEmp?.id);
+      // Subordinates under any HOD (including Lebanon HODs) must strictly be Iraq employees from the `employees` table
+      const staffEmps = deptEmps.filter(e => e.id !== hodEmp?.id && !e.is_lebanon);
 
       // Group staff by distinct position / normalized title
       const posGroups = new Map();
@@ -447,7 +448,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         department_id: dept.id,
         department_name: dept.name_en || dept.name,
         manager_location_status: mgrLocation,
-        employee_count: deptEmps.length,
+        employee_count: staffEmps.length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
           manager_name: hodNameAr,
@@ -608,7 +609,7 @@ export async function buildOrgChart(queryFn, statusFilter = 'active') {
         department_id: dept.id,
         department_name: dept.name_en || dept.name,
         manager_location_status: mgrLocation,
-        employee_count: deptEmps.length,
+        employee_count: staffEmps.length,
         metadata: {
           code: dept.code || `DEPT-${dept.id}`,
           manager_name: hodNameAr,
