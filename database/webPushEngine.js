@@ -133,9 +133,10 @@ export function isNotificationAuthorizedForUser(notif, user) {
   const branch = String(user?.branch || '').trim().toLowerCase();
 
   // Direct user target takes strict precedence (never leak another user's private notification)
-  const notifUserId = String(notif?.user_id || '').trim().toLowerCase();
-  if (notifUserId) {
-    return Boolean(notifUserId === uid || (uname && notifUserId === uname));
+  const notifUserRaw = String(notif?.user_id || '').trim().toLowerCase();
+  if (notifUserRaw) {
+    const targetIds = notifUserRaw.split(',').map(s => s.trim()).filter(Boolean);
+    return targetIds.some(t => t === uid || (uname && t === uname));
   }
 
   const aud = String(notif?.target_audience || 'all').trim().toLowerCase();

@@ -3562,7 +3562,7 @@ async function createLeaveRequestAndNotify(data = {}) {
 
   // Resolve applicant in `employees` (handling id, employee_id, badge_no, or linked `users` record like VTS-NRAZAQ)
   let empRows = await query(
-    `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
+    `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
      WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
     [rawEmpId, rawEmpId, rawEmpId]
   ).catch(() => []);
@@ -3576,7 +3576,7 @@ async function createLeaveRequestAndNotify(data = {}) {
       const u = usrRows[0];
       const uName = String(u.full_name || u.name || '').trim();
       empRows = await query(
-        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
+        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
          WHERE LOWER(email) = LOWER(?) OR full_name_ar = ? OR full_name_en = ? LIMIT 1`,
         [String(u.email || ''), uName, uName]
       ).catch(() => []);
@@ -3595,7 +3595,45 @@ async function createLeaveRequestAndNotify(data = {}) {
   const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employee_name_ar || rawEmpId || 'موظف');
   const deptStr = String(applicant?.department || data.department_name_ar || '').toLowerCase();
   const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
+
+  // Resolve direct supervisor IDs (employees + users) so notification reaches the exact direct supervisor
+  const supName = String(applicant?.supervisor_name || applicant?.admin_supervisor_name || '').trim();
+  const targetUserIds = new Set();
+  if (supName) {
+    const supEmpRows = await query(
+      `SELECT id, employee_id, badge_no, email FROM employees
+       WHERE LOWER(full_name_ar) = LOWER(?) OR LOWER(full_name_en) = LOWER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
+      [supName, supName, supName]
+    ).catch(() => []);
+    if (supEmpRows && supEmpRows[0]) {
+      const se = supEmpRows[0];
+      if (se.id) targetUserIds.add(String(se.id));
+      if (se.badge_no) targetUserIds.add(String(se.badge_no));
+      if (se.employee_id) targetUserIds.add(String(se.employee_id));
+    }
+    const supUserRows = await query(
+      `SELECT id, employee_id, username FROM users
+       WHERE LOWER(full_name) = LOWER(?) OR LOWER(name) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
+      [supName, supName, supName]
+    ).catch(() => []);
+    if (supUserRows && supUserRows[0]) {
+      if (supUserRows[0].id) targetUserIds.add(String(supUserRows[0].id));
+      if (supUserRows[0].employee_id) targetUserIds.add(String(supUserRows[0].employee_id));
+    }
+  }
+  if (isHrStaff || supName.toLowerCase().includes('colette') || supName.includes('كولت')) {
+    const hrUsers = await query(
+      `SELECT id, employee_id FROM users WHERE LOWER(role) LIKE '%hr manager%' OR LOWER(username) = 'csrour'`
+    ).catch(() => []);
+    for (const hu of (hrUsers || [])) {
+      if (hu.id) targetUserIds.add(String(hu.id));
+      if (hu.employee_id) targetUserIds.add(String(hu.employee_id));
+    }
+    targetUserIds.add('exec-hr');
+  }
+
   const targetAudience = isHrStaff ? 'hr' : 'manager';
+  const resolvedUserIdStr = targetUserIds.size > 0 ? Array.from(targetUserIds).join(',') : null;
 
   await sendSystemNotification({
     title: `طلب إجازة جديد: ${empName}`,
@@ -3603,6 +3641,7 @@ async function createLeaveRequestAndNotify(data = {}) {
     type: 'warning',
     priority: 'high',
     target_audience: targetAudience,
+    user_id: resolvedUserIdStr,
     link_url: 'leave-approvals'
   });
 

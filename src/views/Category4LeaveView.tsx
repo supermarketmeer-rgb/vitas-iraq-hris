@@ -133,6 +133,7 @@ export const Category4LeaveView: React.FC = () => {
   // Syncing & Loading state
   const [isSyncing, setIsSyncing] = useState(false);
   const [isReprocessing, setIsReprocessing] = useState(false);
+  const [leaveToastMsg, setLeaveToastMsg] = useState<string | null>(null);
   const [periodType, setPeriodType] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
 
   // Initial load
@@ -226,9 +227,20 @@ export const Category4LeaveView: React.FC = () => {
 
   // Submit Leave Request
   const handleSubmitLeave = async (data: any) => {
-    await leavesApi.submitLeaveRequest(data);
+    const payload = {
+      ...data,
+      employee_id: appUser?.employeeId || (appUser as any)?.badgeNo || appUser?.id || data.employee_id,
+      employeeName: appUser?.name || appUser?.fullNameAr || '',
+    };
+    await leavesApi.submitLeaveRequest(payload);
     await loadData();
     setIsApplyLeaveOpen(false);
+    setLeaveToastMsg(
+      lang === 'ar'
+        ? 'تم إرسال طلب الإجازة بنجاح إلى المشرف المباشر للموافقة.'
+        : 'Leave request sent successfully to your direct supervisor for approval.'
+    );
+    setTimeout(() => setLeaveToastMsg(null), 5000);
   };
 
   // Submit Attendance Correction
@@ -272,6 +284,17 @@ export const Category4LeaveView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
+      {leaveToastMsg && (
+        <div className="p-3.5 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-xl flex items-center justify-between gap-2 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-base">check_circle</span>
+            <span>{leaveToastMsg}</span>
+          </div>
+          <button type="button" onClick={() => setLeaveToastMsg(null)} className="opacity-80 hover:opacity-100">
+            <span className="material-symbols-outlined text-sm">close</span>
+          </button>
+        </div>
+      )}
       {/* Dynamic Module Sub-view */}
       {(activeModuleId === 'leave-dashboard' || activeModuleId === 'cat-4-leave' || activeModuleId === 'leave-dash' || !activeModuleId) && (
         <DashboardView
