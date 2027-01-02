@@ -93,6 +93,7 @@ export async function registerHrisServiceWorker(): Promise<ServiceWorkerRegistra
 
 let sharedAudioCtx: AudioContext | null = null;
 let audioUnlockBound = false;
+let lastChimeAt = 0;
 
 function getUnlockedAudioContext(): AudioContext | null {
   try {
@@ -119,6 +120,10 @@ function getUnlockedAudioContext(): AudioContext | null {
 
 export function playNotificationChime(): void {
   try {
+    const nowMs = Date.now();
+    if (nowMs - lastChimeAt < 5000) return;
+    lastChimeAt = nowMs;
+
     const ctx = getUnlockedAudioContext();
     if (!ctx) return;
     const triggerNotes = () => {
