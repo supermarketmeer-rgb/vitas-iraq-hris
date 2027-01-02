@@ -895,7 +895,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
           })
         });
       } else {
-        const leaveId = target?.sourceId || id;
+        const leaveId = target?.sourceId || String(id).replace(/^leave-/, '');
         await fetch(`/api/leave-requests/${encodeURIComponent(leaveId)}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -912,7 +912,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
 
   const approveDecision = (id: string, note?: string) => {
     const finalNote = note || 'تمت المصادقة والاعتماد بموجب الصلاحيات المخولة للمدير العام.';
-    persistDecisionStatus(id, 'موافق عليه', finalNote);
+    persistDecisionStatus(id, 'مقبول', finalNote);
     setDecisions(prev => prev.map(d => {
       if (d.id === id) {
         return {
