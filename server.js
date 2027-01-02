@@ -3551,38 +3551,68 @@ app.get('/api/leave-requests', async (req, res) => {
   }
 });
 
-app.post('/api/leave-requests', async (req, res) => {
-  try {
-    const data = req.body;
-    const requestId = `LR-${Date.now()}`;
-    await query(
-      `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-      [requestId, data.employeeId, data.leaveType, data.startDate, data.endDate, data.totalDays, data.reason, 'قيد الانتظار']
-    );
-    triggerRealtimeSync(db, 'leave_requests');
+async function createLeaveRequestAndNotify(data = {}) {
+  const requestId = `LR-${Date.now()}`;
+  const rawEmpId = String(data.employeeId || data.employee_id || data.badgeNo || data.badge_no || '').trim();
+  const leaveType = String(data.leaveType || data.leave_type || data.leave_type_name_ar || data.leave_type_name_en || 'إجازة اعتيادية');
+  const startDate = String(data.startDate || data.start_date || new Date().toISOString().split('T')[0]).slice(0, 10);
+  const endDate = String(data.endDate || data.end_date || startDate).slice(0, 10);
+  const totalDays = Number(data.totalDays ?? data.total_days ?? 1) || 1;
+  const reason = String(data.reason || '');
 
-    // Look up applicant details to route notification to HR Manager or supervising manager
-    const empRows = await query(
-      `SELECT id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
-       WHERE CAST(id AS CHAR) = ? OR employee_id = ? OR badge_no = ? LIMIT 1`,
-      [String(data.employeeId || ''), String(data.employeeId || ''), String(data.employeeId || '')]
+  // Resolve applicant in `employees` (handling id, employee_id, badge_no, or linked `users` record like VTS-NRAZAQ)
+  let empRows = await query(
+    `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
+     WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
+    [rawEmpId, rawEmpId, rawEmpId]
+  ).catch(() => []);
+
+  if ((!empRows || empRows.length === 0) && rawEmpId) {
+    const usrRows = await query(
+      `SELECT full_name, name, email, department FROM users WHERE UPPER(employee_id) = UPPER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
+      [rawEmpId, rawEmpId.replace(/^VTS-/i, '')]
     ).catch(() => []);
-    const applicant = empRows && empRows[0];
-    const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employeeId || 'موظف');
-    const deptStr = String(applicant?.department || '').toLowerCase();
-    const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
-    const targetAudience = isHrStaff ? 'hr' : 'manager';
+    if (usrRows && usrRows[0]) {
+      const u = usrRows[0];
+      const uName = String(u.full_name || u.name || '').trim();
+      empRows = await query(
+        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
+         WHERE LOWER(email) = LOWER(?) OR full_name_ar = ? OR full_name_en = ? LIMIT 1`,
+        [String(u.email || ''), uName, uName]
+      ).catch(() => []);
+    }
+  }
 
-    await sendSystemNotification({
-      title: `طلب إجازة جديد: ${empName}`,
-      message: `تقدم الموظف (${empName}) بطلب (${data.leaveType || 'إجازة اعتيادية'}) لمدة ${data.totalDays || 1} يوم من ${data.startDate || ''} إلى ${data.endDate || ''}.`,
-      type: 'warning',
-      priority: 'high',
-      target_audience: targetAudience,
-      link_url: 'leave-approvals'
-    });
+  const applicant = empRows && empRows[0];
+  const storedEmployeeId = String(applicant?.id || rawEmpId || '0');
 
-    res.json({ success: true, id: requestId });
+  await query(
+    `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+    [requestId, storedEmployeeId, leaveType, startDate, endDate, totalDays, reason, 'قيد الانتظار']
+  );
+  triggerRealtimeSync(db, 'leave_requests');
+
+  const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employee_name_ar || rawEmpId || 'موظف');
+  const deptStr = String(applicant?.department || data.department_name_ar || '').toLowerCase();
+  const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
+  const targetAudience = isHrStaff ? 'hr' : 'manager';
+
+  await sendSystemNotification({
+    title: `طلب إجازة جديد: ${empName}`,
+    message: `تقدم الموظف (${empName}) بطلب (${leaveType}) لمدة ${totalDays} يوم من ${startDate} إلى ${endDate}.`,
+    type: 'warning',
+    priority: 'high',
+    target_audience: targetAudience,
+    link_url: 'leave-approvals'
+  });
+
+  return { success: true, id: requestId, employeeId: storedEmployeeId, targetAudience };
+}
+
+app.post(['/api/leave-requests', '/api/leaves/apply'], async (req, res) => {
+  try {
+    const result = await createLeaveRequestAndNotify(req.body || {});
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
