@@ -3560,13 +3560,35 @@ app.post('/api/leave-requests', async (req, res) => {
       [requestId, data.employeeId, data.leaveType, data.startDate, data.endDate, data.totalDays, data.reason, 'قيد الانتظار']
     );
     triggerRealtimeSync(db, 'leave_requests');
+
+    // Look up applicant details to route notification to HR Manager or supervising manager
+    const empRows = await query(
+      `SELECT id, badge_no, full_name_ar, full_name_en, department, branch FROM employees
+       WHERE CAST(id AS CHAR) = ? OR employee_id = ? OR badge_no = ? LIMIT 1`,
+      [String(data.employeeId || ''), String(data.employeeId || ''), String(data.employeeId || '')]
+    ).catch(() => []);
+    const applicant = empRows && empRows[0];
+    const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employeeId || 'موظف');
+    const deptStr = String(applicant?.department || '').toLowerCase();
+    const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
+    const targetAudience = isHrStaff ? 'hr' : 'manager';
+
+    await sendSystemNotification({
+      title: `طلب إجازة جديد: ${empName}`,
+      message: `تقدم الموظف (${empName}) بطلب (${data.leaveType || 'إجازة اعتيادية'}) لمدة ${data.totalDays || 1} يوم من ${data.startDate || ''} إلى ${data.endDate || ''}.`,
+      type: 'warning',
+      priority: 'high',
+      target_audience: targetAudience,
+      link_url: 'leave-approvals'
+    });
+
     res.json({ success: true, id: requestId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.patch('/api/leave-requests/:id/status', async (req, res) => {
+app.patch(['/api/leave-requests/:id/status', '/api/leave-requests/:id'], async (req, res) => {
   try {
     const { id } = req.params;
     const { status, approvedBy } = req.body || {};
@@ -3576,6 +3598,50 @@ app.patch('/api/leave-requests/:id/status', async (req, res) => {
       [status, approvedBy || null, id]
     );
     triggerRealtimeSync(db, 'leave_requests');
+
+    const lrRows = await query(`SELECT employee_id, leave_type FROM leave_requests WHERE id = ? LIMIT 1`, [id]).catch(() => []);
+    if (lrRows && lrRows[0]?.employee_id) {
+      await sendSystemNotification({
+        title: `تحديث حالة طلب الإجازة (${status})`,
+        message: `تم تحديث حالة طلب (${lrRows[0].leave_type || 'الإجازة'}) الخاص بك إلى: ${status}.`,
+        type: String(status).includes('مرفوض') || String(status).toLowerCase().includes('reject') ? 'error' : 'success',
+        priority: 'medium',
+        target_audience: 'all',
+        user_id: String(lrRows[0].employee_id),
+        link_url: 'dash-ess'
+      });
+    }
+
+    res.json({ success: true, id, status });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/leave-requests/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy } = req.body || {};
+    if (!status) return res.status(400).json({ error: 'status is required' });
+    await query(
+      `UPDATE leave_requests SET status = ?, approved_by = COALESCE(?, approved_by) WHERE id = ?`,
+      [status, approvedBy || null, id]
+    );
+    triggerRealtimeSync(db, 'leave_requests');
+
+    const lrRows = await query(`SELECT employee_id, leave_type FROM leave_requests WHERE id = ? LIMIT 1`, [id]).catch(() => []);
+    if (lrRows && lrRows[0]?.employee_id) {
+      await sendSystemNotification({
+        title: `تحديث حالة طلب الإجازة (${status})`,
+        message: `تم تحديث حالة طلب (${lrRows[0].leave_type || 'الإجازة'}) الخاص بك إلى: ${status}.`,
+        type: String(status).includes('مرفوض') || String(status).toLowerCase().includes('reject') ? 'error' : 'success',
+        priority: 'medium',
+        target_audience: 'all',
+        user_id: String(lrRows[0].employee_id),
+        link_url: 'dash-ess'
+      });
+    }
+
     res.json({ success: true, id, status });
   } catch (err) {
     res.status(500).json({ error: err.message });

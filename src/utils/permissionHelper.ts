@@ -408,6 +408,11 @@ export function isModuleAuthorized(
   }
 
   // Resolve category and aliases for this module
+  // Employee Self-Service (ESS) is automatically accessible with write access to every employee on desktop
+  if (moduleId === 'dash-ess') {
+    return 'write';
+  }
+
   const { resolvedCatId, aliases } = resolveCategoryAndAlias(moduleId, catId);
 
   // Category 11: Support & Help Desk is only auto-enabled for users WITHOUT explicit per-user permissions
@@ -470,6 +475,11 @@ export function isModuleAuthorized(
 
     // When explicit perms are defined, NEVER fall through to default role-based fallbacks
     return false;
+  }
+
+  // Employee Self-Service (ESS) under Dashboard & Executive is automatically accessible to every employee using the desktop app
+  if (moduleId === 'dash-ess') {
+    return true;
   }
 
   // 4. Default / Role-based Fallbacks (Only for users without custom explicit permissions)
@@ -782,6 +792,11 @@ export function getModuleAccessLevel(
 
   // Admin users have full write access to user roles & permissions
   if ((currentRole === 'Admin' || currentRole === 'Super Admin') && (moduleId === 'sec-roles-permissions' || moduleId === 'sec-edit-role')) {
+    return 'write';
+  }
+
+  // Employee Self-Service (ESS) is automatically accessible with write access to every employee on desktop
+  if (moduleId === 'dash-ess') {
     return 'write';
   }
 
