@@ -1423,7 +1423,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
               }, 1200);
             };
 
-            const handleApplyLeaveSubmit = (e: React.FormEvent) => {
+            const handleApplyLeaveSubmit = async (e: React.FormEvent) => {
               e.preventDefault();
               if (!newLeaveForm.startDate || !newLeaveForm.endDate) return;
 
@@ -1450,6 +1450,41 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
                 status: 'pending' as const,
                 appliedDate: todayDateStr
               };
+
+              // Persist leave request to MySQL & trigger manager/HR notification + Web Push
+              try {
+                const submitEmpId = String(
+                  (displayEmp as any)?.id ||
+                  (displayEmp as any)?.badgeNo ||
+                  (displayEmp as any)?.employeeId ||
+                  currentUser?.employeeId ||
+                  currentUser?.id ||
+                  empKey
+                );
+                const submitEmpName = String(
+                  (displayEmp as any)?.fullName ||
+                  (displayEmp as any)?.fullNameAr ||
+                  currentUser?.name ||
+                  ''
+                );
+                const apiRes = await fetch('/api/leave-requests', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    employeeId: submitEmpId,
+                    employeeName: submitEmpName,
+                    leaveType: newReq.type,
+                    startDate: newReq.startDate,
+                    endDate: newReq.endDate,
+                    totalDays: daysCount,
+                    reason: newReq.reason
+                  })
+                });
+                if (apiRes.ok) {
+                  const apiData = await apiRes.json().catch(() => null);
+                  if (apiData?.id) newReq.id = apiData.id;
+                }
+              } catch {}
 
               const updatedRequests = [newReq, ...myLeaveRequests];
               setMyLeaveRequests(updatedRequests);

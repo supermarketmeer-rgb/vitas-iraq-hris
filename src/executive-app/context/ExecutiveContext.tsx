@@ -666,18 +666,22 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
       const empById = new Map<string, any>();
       allEmps.forEach((e: any) => {
         if (e.id) empById.set(String(e.id), e);
+        if (e.employee_id) empById.set(String(e.employee_id).toUpperCase(), e);
+        if (e.employeeId) empById.set(String(e.employeeId).toUpperCase(), e);
         if (e.badge_no) empById.set(String(e.badge_no).toUpperCase(), e);
+        if (e.badgeNo) empById.set(String(e.badgeNo).toUpperCase(), e);
+        if (e.email) empById.set(String(e.email).toLowerCase(), e);
       });
 
       const directLeaveDecisions: ExecutiveDecision[] = (Array.isArray(rawLeaves) ? rawLeaves : [])
         .filter((lr: any) => {
           const empKey = String(lr.employee_id || lr.employeeId || '');
-          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
+          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase()) || empById.get(empKey.toLowerCase());
           return isDirectReportOfExecutive(emp, activeGmUser);
         })
         .map((lr: any) => {
           const empKey = String(lr.employee_id || lr.employeeId || '');
-          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase());
+          const emp = empById.get(empKey) || empById.get(empKey.toUpperCase()) || empById.get(empKey.toLowerCase());
           const requesterName = emp ? (emp.full_name_ar || emp.full_name_en || empKey) : (empKey || 'موظف');
           const requesterRole = emp ? (emp.position || emp.job_title || 'موظف') : 'موظف';
           const dept = emp ? (emp.department || 'عام') : 'عام';
