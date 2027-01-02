@@ -615,12 +615,17 @@ export const api = {
   },
 
   async applyLeave(data: Partial<LeaveRequest>): Promise<any> {
-    const resData = await safeFetchJson('/api/leaves/apply', {
+    const res = await fetch('/api/leaves/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    if (resData && resData.success) return resData;
+    const resData = await res.json().catch(() => null);
+    if (res.ok && resData && resData.success) return resData;
+    throw new Error(resData?.error || `Failed to save leave request (HTTP ${res.status})`);
+  },
+
+  async _unusedMockApplyLeave(data: Partial<LeaveRequest>): Promise<any> {
 
     const newReq: LeaveRequest = {
       id: mockLeaves.length + 1,
@@ -735,11 +740,17 @@ export const api = {
   },
 
   async submitCorrection(data: any): Promise<{ success: boolean; message_ar: string; message_en: string }> {
-    const resData = await safeFetchJson('/api/attendance/correction/submit', {
+    const res = await fetch('/api/attendance/correction/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
+    const resData = await res.json().catch(() => null);
+    if (res.ok && resData && resData.success) return resData;
+    throw new Error(resData?.error || `Failed to submit attendance correction (HTTP ${res.status})`);
+  },
+
+  async _unusedMockSubmitCorrection(data: any): Promise<{ success: boolean; message_ar: string; message_en: string }> {
 
     const newCorr: AttendanceCorrectionRequest = {
       id: mockCorrections.length + 1,

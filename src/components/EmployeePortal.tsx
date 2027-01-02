@@ -697,9 +697,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
 
       {/* Toast notification */}
       {punchToast && typeof document !== 'undefined' && createPortal(
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] max-w-md w-[90%] p-4 rounded-2xl bg-emerald-600 text-white text-sm font-bold shadow-2xl flex items-center justify-between gap-3">
+        <div className={`fixed top-5 left-1/2 -translate-x-1/2 z-[99999] max-w-md w-[90%] p-4 rounded-2xl text-white text-sm font-bold shadow-2xl flex items-center justify-between gap-3 ${
+          punchToast.startsWith('❌') ? 'bg-rose-600' : 'bg-emerald-600'
+        }`}>
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            {punchToast.startsWith('❌') ? <AlertCircle className="w-5 h-5 shrink-0" /> : <CheckCircle2 className="w-5 h-5 shrink-0" />}
             <span>{punchToast}</span>
           </div>
           <button type="button" onClick={() => setPunchToast(null)} className="opacity-80 hover:opacity-100 text-xs">✕</button>
@@ -1485,11 +1487,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
                     reason: newReq.reason
                   })
                 });
-                if (apiRes.ok) {
-                  const apiData = await apiRes.json().catch(() => null);
-                  if (apiData?.id) newReq.id = apiData.id;
+                const apiData = await apiRes.json().catch(() => null);
+                if (!apiRes.ok || !apiData?.success) {
+                  throw new Error(apiData?.error || `HTTP ${apiRes.status}`);
                 }
-              } catch {}
+                if (apiData?.id) newReq.id = apiData.id;
+              } catch (err: any) {
+                setPunchToast(
+                  language === 'ar'
+                    ? `❌ فشل حفظ طلب الإجازة في السحابة: ${err?.message || 'تعذر الاتصال بالخادم'}`
+                    : `❌ Failed to save leave request: ${err?.message || 'Server error'}`
+                );
+                setTimeout(() => setPunchToast(null), 6000);
+                return;
+              }
 
               const updatedRequests = [newReq, ...myLeaveRequests];
               setMyLeaveRequests(updatedRequests);
@@ -1537,20 +1548,60 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
               setTimeout(() => setPunchToast(null), 4000);
             };
 
-            const handleCorrectionSubmit = (e: React.FormEvent) => {
+            const handleCorrectionSubmit = async (e: React.FormEvent) => {
               e.preventDefault();
-              setTodayAttendanceState(prev => ({
-                ...prev,
-                check_in: correctionForm.requestedIn || prev.check_in,
-                check_out: correctionForm.requestedOut || prev.check_out
-              }));
-              setShowCorrectionModal(false);
-              setPunchToast(
-                language === 'ar'
-                  ? 'تم إرسال طلب تصحيح البصمة إلى مسؤول الموارد البشرية بنجاح'
-                  : 'Attendance correction request submitted to HR officer successfully'
-              );
-              setTimeout(() => setPunchToast(null), 4000);
+              try {
+                const submitEmpId = String(
+                  (displayEmp as any)?.badgeNo ||
+                  (displayEmp as any)?.employeeId ||
+                  (displayEmp as any)?.id ||
+                  currentUser?.employeeId ||
+                  currentUser?.id ||
+                  empKey
+                );
+                const submitEmpName = String(
+                  (displayEmp as any)?.fullName ||
+                  (displayEmp as any)?.fullNameAr ||
+                  currentUser?.name ||
+                  ''
+                );
+                const res = await fetch('/api/attendance/correction/submit', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    employee_id: submitEmpId,
+                    employee_name: submitEmpName,
+                    attendance_date: correctionForm.date || todayDateStr,
+                    requested_check_in: correctionForm.requestedIn || '08:00:00',
+                    requested_check_out: correctionForm.requestedOut || '16:00:00',
+                    reason: correctionForm.reason || '',
+                    supervisor_name: (displayEmp as any)?.supervisorName || (displayEmp as any)?.adminSupervisorName || ''
+                  })
+                });
+                const resData = await res.json().catch(() => null);
+                if (!res.ok || !resData?.success) {
+                  throw new Error(resData?.error || `HTTP ${res.status}`);
+                }
+                setTodayAttendanceState(prev => ({
+                  ...prev,
+                  check_in: correctionForm.requestedIn || prev.check_in,
+                  check_out: correctionForm.requestedOut || prev.check_out
+                }));
+                setShowCorrectionModal(false);
+                setPunchToast(
+                  language === 'ar'
+                    ? 'تم إرسال طلب تصحيح البصمة إلى المشرف المباشر بنجاح'
+                    : 'Attendance correction request submitted to your direct supervisor successfully'
+                );
+                setTimeout(() => setPunchToast(null), 4000);
+              } catch (err: any) {
+                setPunchToast(
+                  language === 'ar'
+                    ? `❌ فشل حفظ طلب تصحيح البصمة: ${err?.message || 'تعذر الاتصال بالخادم'}`
+                    : `❌ Failed to submit correction request: ${err?.message || 'Server error'}`
+                );
+                setTimeout(() => setPunchToast(null), 6000);
+              }
             };
 
             return (
