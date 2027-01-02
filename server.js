@@ -3562,27 +3562,21 @@ function normalizeLeaveTypeEnum(raw, typeId) {
   return 'Annual';
 }
 
-async function createLeaveRequestAndNotify(data = {}) {
-  const requestId = `LR-${Date.now()}`;
-  const rawEmpId = String(data.employeeId || data.employee_id || data.badgeNo || data.badge_no || '').trim();
-  const rawLeaveLabel = String(data.leaveType || data.leave_type || data.leave_type_name_ar || data.leave_type_name_en || 'إجازة اعتيادية');
-  const leaveTypeEnum = normalizeLeaveTypeEnum(rawLeaveLabel, data.leave_type_id || data.leaveTypeId);
-  const startDate = String(data.startDate || data.start_date || new Date().toISOString().split('T')[0]).slice(0, 10);
-  const endDate = String(data.endDate || data.end_date || startDate).slice(0, 10);
-  const totalDays = Math.max(1, Math.round(Number(data.totalDays ?? data.total_days ?? 1) || 1));
-  const reason = String(data.reason || '');
+async function resolveEmployeeAndSupervisorIds(rawEmpId, fallbackName = '') {
+  const cleanId = String(rawEmpId || '').trim();
+  let empRows = [];
+  if (cleanId) {
+    empRows = await query(
+      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+       WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
+      [cleanId, cleanId, cleanId]
+    ).catch(() => []);
+  }
 
-  // Resolve applicant in `employees` (handling id, employee_id, badge_no, or linked `users` record like VTS-NRAZAQ)
-  let empRows = await query(
-    `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
-     WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
-    [rawEmpId, rawEmpId, rawEmpId]
-  ).catch(() => []);
-
-  if ((!empRows || empRows.length === 0) && rawEmpId) {
+  if ((!empRows || empRows.length === 0) && cleanId) {
     const usrRows = await query(
       `SELECT full_name, name, email, department FROM users WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
-      [rawEmpId, rawEmpId, rawEmpId.replace(/^VTS-/i, '')]
+      [cleanId, cleanId, cleanId.replace(/^VTS-/i, '')]
     ).catch(() => []);
     if (usrRows && usrRows[0]) {
       const u = usrRows[0];
@@ -3599,19 +3593,84 @@ async function createLeaveRequestAndNotify(data = {}) {
     }
   }
 
-  if ((!empRows || empRows.length === 0) && (data.employeeName || data.employee_name_ar)) {
-    const rawName = String(data.employeeName || data.employee_name_ar || '').trim();
-    if (rawName.length >= 4) {
-      empRows = await query(
-        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
-         WHERE full_name_ar = ? OR full_name_en = ? OR full_name_ar LIKE CONCAT(?, '%') OR full_name_en LIKE CONCAT(?, '%')
-         LIMIT 1`,
-        [rawName, rawName, rawName, rawName]
-      ).catch(() => []);
-    }
+  const rawName = String(fallbackName || '').trim();
+  if ((!empRows || empRows.length === 0) && rawName.length >= 4) {
+    empRows = await query(
+      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+       WHERE full_name_ar = ? OR full_name_en = ? OR full_name_ar LIKE CONCAT(?, '%') OR full_name_en LIKE CONCAT(?, '%')
+       LIMIT 1`,
+      [rawName, rawName, rawName, rawName]
+    ).catch(() => []);
   }
 
   const applicant = empRows && empRows[0];
+  const applicantUserIds = new Set();
+  if (cleanId) applicantUserIds.add(cleanId);
+  if (applicant?.id) applicantUserIds.add(String(applicant.id));
+  if (applicant?.employee_id) applicantUserIds.add(String(applicant.employee_id));
+  if (applicant?.badge_no) applicantUserIds.add(String(applicant.badge_no));
+
+  const deptStr = String(applicant?.department || '').toLowerCase();
+  const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
+  const supName = String(applicant?.supervisor_name || applicant?.admin_supervisor_name || '').trim();
+  const supervisorUserIds = new Set();
+
+  if (supName) {
+    const supEmpRows = await query(
+      `SELECT id, employee_id, badge_no FROM employees
+       WHERE LOWER(full_name_ar) = LOWER(?) OR LOWER(full_name_en) = LOWER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
+      [supName, supName, supName]
+    ).catch(() => []);
+    if (supEmpRows && supEmpRows[0]) {
+      const se = supEmpRows[0];
+      if (se.id) supervisorUserIds.add(String(se.id));
+      if (se.badge_no) supervisorUserIds.add(String(se.badge_no));
+      if (se.employee_id) supervisorUserIds.add(String(se.employee_id));
+    }
+    const supUserRows = await query(
+      `SELECT id, employee_id FROM users
+       WHERE LOWER(full_name) = LOWER(?) OR LOWER(name) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
+      [supName, supName, supName]
+    ).catch(() => []);
+    if (supUserRows && supUserRows[0]) {
+      if (supUserRows[0].id) supervisorUserIds.add(String(supUserRows[0].id));
+      if (supUserRows[0].employee_id) supervisorUserIds.add(String(supUserRows[0].employee_id));
+    }
+  }
+
+  if (isHrStaff || supName.toLowerCase().includes('colette') || supName.includes('كولت')) {
+    const hrUsers = await query(
+      `SELECT id, employee_id FROM users WHERE LOWER(role) LIKE '%hr manager%' OR LOWER(username) = 'csrour'`
+    ).catch(() => []);
+    for (const hu of (hrUsers || [])) {
+      if (hu.id) supervisorUserIds.add(String(hu.id));
+      if (hu.employee_id) supervisorUserIds.add(String(hu.employee_id));
+    }
+    supervisorUserIds.add('exec-hr');
+  }
+
+  return {
+    applicant,
+    empName: applicant?.full_name_ar || applicant?.full_name_en || rawName || cleanId || 'موظف',
+    isHrStaff,
+    supName,
+    applicantUserIdStr: applicantUserIds.size > 0 ? Array.from(applicantUserIds).join(',') : null,
+    supervisorUserIdStr: supervisorUserIds.size > 0 ? Array.from(supervisorUserIds).join(',') : null,
+  };
+}
+
+async function createLeaveRequestAndNotify(data = {}) {
+  const requestId = `LR-${Date.now()}`;
+  const rawEmpId = String(data.employeeId || data.employee_id || data.badgeNo || data.badge_no || '').trim();
+  const rawLeaveLabel = String(data.leaveType || data.leave_type || data.leave_type_name_ar || data.leave_type_name_en || 'إجازة اعتيادية');
+  const leaveTypeEnum = normalizeLeaveTypeEnum(rawLeaveLabel, data.leave_type_id || data.leaveTypeId);
+  const startDate = String(data.startDate || data.start_date || new Date().toISOString().split('T')[0]).slice(0, 10);
+  const endDate = String(data.endDate || data.end_date || startDate).slice(0, 10);
+  const totalDays = Math.max(1, Math.round(Number(data.totalDays ?? data.total_days ?? 1) || 1));
+  const reason = String(data.reason || '');
+
+  const resolved = await resolveEmployeeAndSupervisorIds(rawEmpId, data.employeeName || data.employee_name_ar || '');
+  const applicant = resolved.applicant;
   const storedEmployeeId = String(applicant?.id || rawEmpId || '0');
 
   const insertLeaveSql = `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`;
@@ -3628,48 +3687,11 @@ async function createLeaveRequestAndNotify(data = {}) {
   }
   triggerRealtimeSync(db, 'leave_requests');
 
-  const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employee_name_ar || rawEmpId || 'موظف');
+  const empName = resolved.empName;
   const deptStr = String(applicant?.department || data.department_name_ar || '').toLowerCase();
-  const isHrStaff = deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
-
-  // Resolve direct supervisor IDs (employees + users) so notification reaches the exact direct supervisor
-  const supName = String(applicant?.supervisor_name || applicant?.admin_supervisor_name || '').trim();
-  const targetUserIds = new Set();
-  if (supName) {
-    const supEmpRows = await query(
-      `SELECT id, employee_id, badge_no, email FROM employees
-       WHERE LOWER(full_name_ar) = LOWER(?) OR LOWER(full_name_en) = LOWER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
-      [supName, supName, supName]
-    ).catch(() => []);
-    if (supEmpRows && supEmpRows[0]) {
-      const se = supEmpRows[0];
-      if (se.id) targetUserIds.add(String(se.id));
-      if (se.badge_no) targetUserIds.add(String(se.badge_no));
-      if (se.employee_id) targetUserIds.add(String(se.employee_id));
-    }
-    const supUserRows = await query(
-      `SELECT id, employee_id, username FROM users
-       WHERE LOWER(full_name) = LOWER(?) OR LOWER(name) = LOWER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
-      [supName, supName, supName]
-    ).catch(() => []);
-    if (supUserRows && supUserRows[0]) {
-      if (supUserRows[0].id) targetUserIds.add(String(supUserRows[0].id));
-      if (supUserRows[0].employee_id) targetUserIds.add(String(supUserRows[0].employee_id));
-    }
-  }
-  if (isHrStaff || supName.toLowerCase().includes('colette') || supName.includes('كولت')) {
-    const hrUsers = await query(
-      `SELECT id, employee_id FROM users WHERE LOWER(role) LIKE '%hr manager%' OR LOWER(username) = 'csrour'`
-    ).catch(() => []);
-    for (const hu of (hrUsers || [])) {
-      if (hu.id) targetUserIds.add(String(hu.id));
-      if (hu.employee_id) targetUserIds.add(String(hu.employee_id));
-    }
-    targetUserIds.add('exec-hr');
-  }
-
+  const isHrStaff = resolved.isHrStaff || deptStr.includes('موارد') || deptStr.includes('human resource') || /\bhr\b/.test(deptStr);
   const targetAudience = isHrStaff ? 'hr' : 'manager';
-  const resolvedUserIdStr = targetUserIds.size > 0 ? Array.from(targetUserIds).join(',') : null;
+  const resolvedUserIdStr = resolved.supervisorUserIdStr;
 
   await sendSystemNotification({
     title: `طلب إجازة جديد: ${empName}`,
@@ -4411,13 +4433,16 @@ app.post('/api/recruitment/committee/notify', async (req, res) => {
     const notifTitle = `تشكيل لجنة مقابلات: ${jobTitle}`;
     const notifMsg = `تم إرسال دعوة رسميّة عبر Outlook وتطبيق الموظفين لأعضاء اللجنة (${memberNames}) لإجراء مقابلات المتقدمين في منطقة الفرز (${candNames || 'مرشحو الوظيفة'}) بتاريخ ${interviewDate || 'المحدد'}.`;
 
-    const notifId = `NTF-${Date.now()}`;
-    await query(`
-      INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at)
-      VALUES (?, ?, ?, 'info', 0, NOW(), NOW())
-    `, [notifId, notifTitle, notifMsg]).catch(() => { });
-
-    triggerRealtimeSync(db, 'system_notifications');
+    const memberIds = membersArr.map(m => m.id || m.employeeId || m.badgeNo).filter(Boolean).map(String);
+    await sendSystemNotification({
+      title: notifTitle,
+      message: notifMsg,
+      type: 'info',
+      priority: 'high',
+      target_audience: 'hr,manager',
+      user_id: memberIds.length > 0 ? memberIds.join(',') : null,
+      link_url: 'rec-interviews'
+    });
 
     res.json({
       success: true,
@@ -4521,13 +4546,14 @@ app.post('/api/recruitment/committee/submit-evaluation', async (req, res) => {
 
     const notifTitle = `استلام تقييم مقابلة: ${candidateName}`;
     const notifMsg = `قام عضو اللجنة (${evaluatorName} - ${evaluatorJobTitle}) بإعادة إرسال فورم تقييم المقابلة للمرشح (${candidateName}) لوظيفة (${jobTitle}) بدرجة نهائية (${totalScore}/100) وتوصية: ${recommendation}. تم حفظ التقييم وأرشفته بنجاح.`;
-    const notifId = `NTF-${Date.now()}`;
-    await query(`
-      INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at)
-      VALUES (?, ?, ?, 'success', 0, NOW(), NOW())
-    `, [notifId, notifTitle, notifMsg]).catch(() => { });
-
-    triggerRealtimeSync(db, 'system_notifications');
+    await sendSystemNotification({
+      title: notifTitle,
+      message: notifMsg,
+      type: 'success',
+      priority: 'medium',
+      target_audience: 'hr',
+      link_url: 'rec-candidates'
+    });
 
     res.json({
       success: true,
@@ -5151,15 +5177,19 @@ app.post('/api/support-tickets', async (req, res) => {
     const result = await query(sql, params);
     const newTicketId = result.insertId;
 
-    // Send instant system notification for HR Managers and Admins
+    // Send instant system notification + Web Push + App Badge to HR Managers, GMs, and Admins
     const notifTitle = `تذكرة ${ticket_type} جديدة: ${subject.slice(0, 40)}`;
     const notifMsg = `قام الموظف ${empName} (${empCode}) بتقديم ${ticket_type} جديد بعنوان "${subject}"`;
-    const notifId = `NTF-TK-${Date.now()}`;
+    const isComplaintOrSuggestion = String(ticket_type || '').includes('شكوى') || String(ticket_type || '').includes('مقترح');
 
-    await query(
-      `INSERT INTO system_notifications (id, title, message, type, is_read, created_at, updated_at) VALUES (?, ?, ?, 'info', 0, NOW(), NOW())`,
-      [notifId, notifTitle, notifMsg]
-    ).catch(() => { });
+    await sendSystemNotification({
+      title: notifTitle,
+      message: notifMsg,
+      type: String(ticket_type || '').includes('شكوى') ? 'warning' : 'info',
+      priority: (priority === 'عالية' || priority === 'عاجلة' || String(ticket_type || '').includes('شكوى')) ? 'high' : 'medium',
+      target_audience: isComplaintOrSuggestion ? 'hr,gm,admin' : 'hr,admin',
+      link_url: isComplaintOrSuggestion ? 'exec-approvals' : 'supp-agent-desk'
+    });
 
     await query(
       `INSERT INTO notifications (title, message, is_read, created_at) VALUES (?, ?, 0, NOW())`,
@@ -5167,7 +5197,6 @@ app.post('/api/support-tickets', async (req, res) => {
     ).catch(() => { });
 
     triggerRealtimeSync(db, 'support_tickets');
-    triggerRealtimeSync(db, 'system_notifications');
 
     res.json({
       success: true,
@@ -7298,6 +7327,29 @@ app.post('/api/attendance/correction/submit', async (req, res) => {
       }
     }
 
+    const resolved = await resolveEmployeeAndSupervisorIds(empKey, employee_name || '');
+    if (initialStatus === 'pending') {
+      await sendSystemNotification({
+        title: `طلب تصحيح بصمة جديد: ${resolved.empName}`,
+        message: `تقدم الموظف (${resolved.empName}) بطلب تصحيح بصمة لتاريخ ${attDate}.`,
+        type: 'warning',
+        priority: 'high',
+        target_audience: resolved.isHrStaff ? 'hr' : 'manager',
+        user_id: resolved.supervisorUserIdStr,
+        link_url: 'leave-approvals'
+      });
+    } else if (resolved.applicantUserIdStr) {
+      await sendSystemNotification({
+        title: `تم اعتماد تصحيح البصمة (${attDate})`,
+        message: `قام المشرف المباشر باعتماد تصحيح البصمة لتاريخ ${attDate}.`,
+        type: 'success',
+        priority: 'medium',
+        target_audience: 'all',
+        user_id: resolved.applicantUserIdStr,
+        link_url: 'dash-ess'
+      });
+    }
+
     res.json({ success: true, id: insertRes?.insertId, status: initialStatus });
   } catch (err) {
     console.error('Error submitting attendance correction:', err);
@@ -7360,6 +7412,21 @@ app.post('/api/attendance/correction/:id/decision', async (req, res) => {
           [numericCode, attDate, dow, corr.requested_check_in || '08:00:00', corr.requested_check_out || '16:00:00', `طلب تصحيح معتمد من المشرف (${reviewed_by})`, `CORR_${numericCode}_${attDate}`]
         ).catch(() => { });
       }
+    }
+
+    const resolved = await resolveEmployeeAndSupervisorIds(corr.employee_id, corr.employee_name || '');
+    const attDateLabel = String(corr.attendance_date instanceof Date ? corr.attendance_date.toISOString().slice(0, 10) : corr.attendance_date).slice(0, 10);
+    if (resolved.applicantUserIdStr) {
+      const statusAr = finalStatus === 'approved' ? 'مقبول' : 'مرفوض';
+      await sendSystemNotification({
+        title: `تحديث طلب تصحيح البصمة (${statusAr})`,
+        message: `تم تحديث حالة طلب تصحيح البصمة لتاريخ ${attDateLabel} إلى: ${statusAr} بواسطة ${reviewed_by}.`,
+        type: finalStatus === 'approved' ? 'success' : 'error',
+        priority: 'high',
+        target_audience: 'all',
+        user_id: resolved.applicantUserIdStr,
+        link_url: 'dash-ess'
+      });
     }
 
     broadcastRealtimeEvent({ type: 'DATA_CHANGED', table: 'attendance', timestamp: new Date().toISOString() });
@@ -7551,6 +7618,80 @@ app.get('/api/attendance/missing-checkouts', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// Automatic Web Push + App Badge notifications for employees who forgot to punch check-out (1h after shift end)
+async function checkAndNotifyMissingCheckouts() {
+  try {
+    // Use Iraq local time (UTC+3) so schedule matches Baghdad working hours regardless of server timezone
+    const baghdadNow = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const dow = baghdadNow.getUTCDay(); // 0=Sun..4=Thu, 5=Fri, 6=Sat
+    if (dow === 5 || dow === 6) return;
+    const nowMins = baghdadNow.getUTCHours() * 60 + baghdadNow.getUTCMinutes();
+    const deadlineMins = dow === 4 ? (16 * 60) : (17 * 60); // 1h after 15:00 Thu / 16:00 Sun-Wed
+    if (nowMins < deadlineMins) return;
+
+    const todayStr = baghdadNow.toISOString().slice(0, 10);
+    await ensureAttendanceCorrectionsTable();
+
+    const missingRows = await query(
+      `SELECT employee_id, check_in FROM attendance
+       WHERE DATE_FORMAT(attendance_date, '%Y-%m-%d') = ?
+         AND check_in IS NOT NULL AND check_out IS NULL`,
+      [todayStr]
+    ).catch(() => []);
+    if (!missingRows || missingRows.length === 0) return;
+
+    const corrRows = await query(
+      `SELECT employee_id FROM attendance_corrections
+       WHERE DATE_FORMAT(attendance_date, '%Y-%m-%d') = ? AND status IN ('pending', 'approved')`,
+      [todayStr]
+    ).catch(() => []);
+    const corrSet = new Set((corrRows || []).map(c => String(c.employee_id || '').trim().toUpperCase()));
+
+    for (const row of missingRows) {
+      const empKey = String(row.employee_id || '').trim();
+      if (!empKey || corrSet.has(empKey.toUpperCase())) continue;
+
+      const resolved = await resolveEmployeeAndSupervisorIds(empKey);
+      if (!resolved.applicant) continue;
+      const empIdToken = String(resolved.applicant.id || empKey);
+
+      const empNotifId = `NTF-MCO-EMP-${empIdToken}-${todayStr}`;
+      const existingEmp = await query(`SELECT id FROM system_notifications WHERE id = ? LIMIT 1`, [empNotifId]).catch(() => []);
+      if (!existingEmp || existingEmp.length === 0) {
+        await sendSystemNotification({
+          id: empNotifId,
+          title: `تنبيه نسيان بصمة الانصراف (${todayStr})`,
+          message: `لم يتم تسجيل بصمة الانصراف (Check-Out) اليوم (${todayStr}). يرجى تقديم طلب تصحيح بصمة.`,
+          type: 'warning',
+          priority: 'high',
+          target_audience: 'all',
+          user_id: resolved.applicantUserIdStr,
+          link_url: 'dash-ess'
+        });
+      }
+
+      if (resolved.supervisorUserIdStr) {
+        const supNotifId = `NTF-MCO-SUP-${empIdToken}-${todayStr}`;
+        const existingSup = await query(`SELECT id FROM system_notifications WHERE id = ? LIMIT 1`, [supNotifId]).catch(() => []);
+        if (!existingSup || existingSup.length === 0) {
+          await sendSystemNotification({
+            id: supNotifId,
+            title: `تنبيه نسيان بصمة انصراف: ${resolved.empName}`,
+            message: `الموظف (${resolved.empName}) لم يسجل بصمة الانصراف (Check-Out) اليوم (${todayStr}) بعد مرور ساعة على انتهاء الدوام.`,
+            type: 'warning',
+            priority: 'high',
+            target_audience: resolved.isHrStaff ? 'hr' : 'manager',
+            user_id: resolved.supervisorUserIdStr,
+            link_url: 'leave-approvals'
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[MISSING-CHECKOUT-NOTIFY] warn:', err.message);
+  }
+}
 
 // Payroll Attendance Absence Summary Endpoint (Day 21 prev month -> Day 20 payroll month)
 // Rule: Missing BOTH check-in & check-out (or missing either punch) on a working day = ABSENT,
@@ -12000,6 +12141,8 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   const normMudaynaSql = `UPDATE employees SET branch = 'المدينة' WHERE branch IN ('البصرة - المدينة', 'البصرة-المدينة', 'Basrah-Mudayna', 'Basrah - Mudayna')`;
   query(normMudaynaSql).catch(() => {});
   executeCloudQuery(normMudaynaSql).catch(() => {});
+  setTimeout(() => { checkAndNotifyMissingCheckouts().catch(() => {}); }, 45 * 1000);
+  setInterval(() => { checkAndNotifyMissingCheckouts().catch(() => {}); }, 15 * 60 * 1000);
 });
 
 server.on('error', (err) => {
