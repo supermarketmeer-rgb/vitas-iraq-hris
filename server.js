@@ -5026,8 +5026,10 @@ app.get('/api/push/preferences', async (req, res) => {
 app.put('/api/push/preferences', async (req, res) => {
   try {
     await ensureWebPushTables(query);
-    const { userId, webPushEnabled = true, allowMobile = true, allowDesktop = true, allowedTypes = [] } = req.body || {};
+    const defaultTypes = ['leaves', 'payroll', 'contracts', 'tickets', 'appraisals', 'announcements'];
+    const { userId, webPushEnabled = true, allowMobile = true, allowDesktop = true, allowedTypes } = req.body || {};
     if (!userId) return res.status(400).json({ success: false, error: 'userId is required' });
+    const finalAllowedTypes = Array.isArray(allowedTypes) && allowedTypes.length > 0 ? allowedTypes : defaultTypes;
     await query(
       `INSERT INTO push_user_preferences (user_id, web_push_enabled, allow_mobile, allow_desktop, allowed_types_json)
        VALUES (?, ?, ?, ?, ?)
@@ -5042,10 +5044,10 @@ app.put('/api/push/preferences', async (req, res) => {
         webPushEnabled ? 1 : 0,
         allowMobile ? 1 : 0,
         allowDesktop ? 1 : 0,
-        JSON.stringify(Array.isArray(allowedTypes) ? allowedTypes : [])
+        JSON.stringify(finalAllowedTypes)
       ]
     );
-    res.json({ success: true });
+    res.json({ success: true, allowedTypes: finalAllowedTypes });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

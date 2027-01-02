@@ -81,7 +81,13 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
         await fetch('/api/push/preferences', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, webPushEnabled: true }),
+          body: JSON.stringify({
+            userId,
+            webPushEnabled: true,
+            allowMobile: true,
+            allowDesktop: true,
+            allowedTypes: ['leaves', 'payroll', 'contracts', 'tickets', 'appraisals', 'announcements'],
+          }),
         }).catch(() => {});
         setIsEnabled(true);
         await syncAppBadge(unreadCount);

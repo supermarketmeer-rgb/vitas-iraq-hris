@@ -216,6 +216,8 @@ export async function getUnreadCountForUser(query, user) {
   }
 }
 
+export const DEFAULT_ALLOWED_PUSH_TYPES = ['leaves', 'payroll', 'contracts', 'tickets', 'appraisals', 'announcements'];
+
 export async function getUserPushPreferences(query, userId) {
   await ensureWebPushTables(query);
   const uid = String(userId || '').trim();
@@ -224,11 +226,11 @@ export async function getUserPushPreferences(query, userId) {
     [uid]
   ).catch(() => []);
   const row = rows && rows[0];
-  let allowedTypes = ['leaves', 'payroll', 'contracts', 'tickets', 'appraisals', 'announcements'];
+  let allowedTypes = [...DEFAULT_ALLOWED_PUSH_TYPES];
   if (row?.allowed_types_json) {
     try {
       const parsed = JSON.parse(row.allowed_types_json);
-      if (Array.isArray(parsed)) allowedTypes = parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) allowedTypes = parsed;
     } catch {}
   }
   return {
@@ -331,7 +333,7 @@ export async function dispatchWebPushForNotification(query, notif) {
       const isMobile = sub.platform === 'android' || sub.platform === 'ios';
       if (isMobile && !prefs.allowMobile) continue;
       if (!isMobile && !prefs.allowDesktop) continue;
-      if (Array.isArray(prefs.allowedTypes) && !prefs.allowedTypes.includes(category)) continue;
+      if (Array.isArray(prefs.allowedTypes) && prefs.allowedTypes.length > 0 && !prefs.allowedTypes.includes(category)) continue;
 
       let unreadCount = unreadCache.get(sub.user_id);
       if (unreadCount === undefined) {
