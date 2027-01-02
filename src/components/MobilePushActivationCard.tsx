@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BellRing, CheckCircle2, Send, AlertCircle } from 'lucide-react';
+import { BellRing, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
   isWebPushSupported,
   isAppBadgeSupported,
   getOrCreateDeviceId,
   subscribeToWebPush,
+  unsubscribePushDevice,
   syncAppBadge,
+  playNotificationChime,
 } from '../utils/webPushClient';
 
 interface MobilePushActivationCardProps {
@@ -33,7 +35,7 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
   const [permission, setPermission] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
-  const [isRegistered, setIsRegistered] = useState(false);
+  const [isEnabled, setIsEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -41,13 +43,24 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
   const checkDevice = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await fetch(`/api/push/devices?userId=${encodeURIComponent(userId)}`);
-      if (res.ok) {
-        const list = await res.json();
+      const [devRes, prefRes] = await Promise.all([
+        fetch(`/api/push/devices?userId=${encodeURIComponent(userId)}`),
+        fetch(`/api/push/preferences?userId=${encodeURIComponent(userId)}`),
+      ]);
+      let deviceActive = false;
+      let prefActive = true;
+      if (devRes.ok) {
+        const list = await devRes.json();
         if (Array.isArray(list)) {
-          setIsRegistered(list.some((d: any) => d.device_id === deviceId));
+          deviceActive = list.some((d: any) => d.device_id === deviceId);
         }
       }
+      if (prefRes.ok) {
+        const pref = await prefRes.json();
+        prefActive = Boolean(pref?.webPushEnabled ?? true);
+      }
+      const permGranted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      setIsEnabled(deviceActive && prefActive && permGranted);
     } catch {}
   }, [userId, deviceId]);
 
@@ -55,56 +68,42 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
     checkDevice();
   }, [checkDevice]);
 
-  const handleActivate = async () => {
-    if (!userId) return;
+  const handleToggleCheckbox = async (checked: boolean) => {
+    if (!userId || busy) return;
     setBusy(true);
     setStatusMsg('');
     setErrorMsg('');
-    const res = await subscribeToWebPush({ userId, role, branch });
-    setBusy(false);
-    if (typeof Notification !== 'undefined') setPermission(Notification.permission);
-    if (res.success) {
-      setIsRegistered(true);
-      await syncAppBadge(unreadCount);
-      setStatusMsg(isAr ? 'تم تفعيل التنبيهات والرسائل على هذا الجهاز بنجاح' : 'Alerts & Messages activated on this device');
-    } else {
-      setErrorMsg(res.error || (isAr ? 'تعذر تفعيل الإشعارات' : 'Failed to activate notifications'));
-    }
-  };
 
-  const handleTest = async () => {
-    if (!userId) return;
-    setBusy(true);
-    setStatusMsg('');
-    setErrorMsg('');
-    try {
-      const res = await fetch('/api/push/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      });
-      const data = await res.json();
-      if (res.ok && data?.success && Number(data.sent || 0) > 0) {
-        await syncAppBadge(Math.max(1, unreadCount));
-        setStatusMsg(
-          isAr
-            ? `تم إرسال الإشعار بنجاح إلى ${data.sent} جهاز`
-            : `Test notification delivered to ${data.sent} device(s)`
-        );
+    if (checked) {
+      const res = await subscribeToWebPush({ userId, role, branch });
+      if (typeof Notification !== 'undefined') setPermission(Notification.permission);
+      if (res.success) {
+        await fetch('/api/push/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, webPushEnabled: true }),
+        }).catch(() => {});
+        setIsEnabled(true);
+        await syncAppBadge(unreadCount);
+        playNotificationChime();
+        setStatusMsg(isAr ? 'تم تفعيل التنبيهات والرسائل على هذا الجهاز' : 'Alerts & Messages enabled on this device');
       } else {
-        setErrorMsg(
-          data?.lastError ||
-            data?.error ||
-            (isAr
-              ? `لم يتم التسليم (الأجهزة المطابقة: ${data?.matchedSubs ?? 0}، الفاشلة: ${data?.failed ?? 0}). اضغط "تحديث اشتراك الإشعارات"`
-              : `Not delivered (matched: ${data?.matchedSubs ?? 0}, failed: ${data?.failed ?? 0}). Tap Refresh Subscription`)
-        );
+        setIsEnabled(false);
+        setErrorMsg(res.error || (isAr ? 'تعذر تفعيل الإشعارات' : 'Failed to enable notifications'));
       }
-    } catch {
-      setErrorMsg(isAr ? 'خطأ في الاتصال بالخادم' : 'Server connection error');
-    } finally {
-      setBusy(false);
+    } else {
+      await unsubscribePushDevice(userId, deviceId);
+      await fetch('/api/push/preferences', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, webPushEnabled: false }),
+      }).catch(() => {});
+      setIsEnabled(false);
+      await syncAppBadge(0);
+      setStatusMsg(isAr ? 'تم إيقاف التنبيهات والرسائل على هذا الجهاز' : 'Alerts & Messages disabled on this device');
     }
+
+    setBusy(false);
   };
 
   return (
@@ -113,27 +112,35 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
         isDark ? 'bg-slate-900/90 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-xs'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center">
+      <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center shrink-0">
             <BellRing className="w-4 h-4" />
           </div>
-          <div>
-            <h4 className="font-bold text-xs">
-              {isAr ? 'التنبيهات والرسائل الفورية (Web Push)' : 'Push Alerts & Badge Counter'}
-            </h4>
-            <p className="text-[10.5px] text-slate-400">
-              {isRegistered && permission === 'granted'
+          <div className="min-w-0">
+            <div className="font-bold text-xs">
+              {isAr ? 'تفعيل التنبيهات والرسائل الفورية (Web Push)' : 'Enable Push Alerts & Messages'}
+            </div>
+            <div className="text-[10.5px] text-slate-400">
+              {isEnabled
                 ? isAr
-                  ? '✅ هذا الجهاز مفعّل لاستقبال الإشعارات حتى عند إغلاق التطبيق'
-                  : '✅ Device registered for background alerts & badge'
+                  ? 'مفعّل — تصل التنبيهات مع الصوت والعداد حتى عند إغلاق التطبيق'
+                  : 'Enabled — alerts with sound & badge arrive even when closed'
                 : isAr
-                ? 'اضغط للسماح بالتنبيهات والرسائل وتحديث العداد على الأيقونة'
-                : 'Tap to allow Alerts & Messages and icon badge counter'}
-            </p>
+                ? 'أشّر للتفعيل أو أزل التأشير لإيقاف التنبيهات والرسائل'
+                : 'Check to enable or uncheck to disable alerts & messages'}
+            </div>
           </div>
         </div>
-      </div>
+
+        <input
+          type="checkbox"
+          checked={isEnabled}
+          disabled={busy || !pushSupported}
+          onChange={(e) => handleToggleCheckbox(e.target.checked)}
+          className="w-5 h-5 accent-teal-600 rounded cursor-pointer shrink-0 disabled:opacity-50"
+        />
+      </label>
 
       <div className="flex flex-wrap gap-1.5 text-[10px]">
         <span className={`px-2 py-0.5 rounded-full font-bold ${pushSupported ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}`}>
@@ -142,6 +149,11 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
         <span className={`px-2 py-0.5 rounded-full font-bold ${badgeSupported ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
           Badge: {badgeSupported ? (isAr ? 'مدعوم' : 'Supported') : (isAr ? 'اختياري' : 'Optional')}
         </span>
+        {permission === 'denied' && (
+          <span className="px-2 py-0.5 rounded-full font-bold bg-rose-500/15 text-rose-500">
+            {isAr ? 'الإذن محظور في المتصفح' : 'Blocked in browser'}
+          </span>
+        )}
       </div>
 
       {statusMsg && (
@@ -156,40 +168,6 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
           <span>{errorMsg}</span>
         </div>
       )}
-
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleActivate}
-          className="flex-1 min-w-[160px] py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
-        >
-          <BellRing className="w-3.5 h-3.5" />
-          <span>
-            {isRegistered && permission === 'granted'
-              ? isAr
-                ? 'تحديث اشتراك الإشعارات'
-                : 'Refresh Notification Subscription'
-              : isAr
-              ? 'السماح للتنبيهات والرسائل'
-              : 'Allow Alerts & Messages'}
-          </span>
-        </button>
-
-        {isRegistered && permission === 'granted' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleTest}
-            className={`py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
-              isDark ? 'border-teal-500/40 text-teal-300 hover:bg-teal-500/10' : 'border-teal-500 text-teal-700 hover:bg-teal-50'
-            }`}
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{isAr ? 'اختبار' : 'Test'}</span>
-          </button>
-        )}
-      </div>
     </div>
   );
 };

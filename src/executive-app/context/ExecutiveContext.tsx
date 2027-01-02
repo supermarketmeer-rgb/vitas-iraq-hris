@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { formatDistrictName } from '../../data/iraqLocations';
+import { playNotificationChime } from '../../utils/webPushClient';
 
 export interface ExecutiveDecision {
   id: string;
@@ -334,8 +335,8 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   });
   const [emergencyAlert, setEmergencyAlert] = useState<{ active: boolean; title: string; message: string; timestamp?: string } | null>(null);
 
-  const refreshData = async () => {
-    setIsLoading(true);
+  const refreshData = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const today = new Date().toISOString().split('T')[0];
 
@@ -810,8 +811,39 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   };
 
   useEffect(() => {
-    refreshData();
-  }, [executiveUser?.badgeNo]);
+    refreshData(false);
+    if (!isAuthenticated) return;
+
+    const interval = setInterval(() => {
+      refreshData(true);
+    }, 15000);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshData(true);
+      }
+    };
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'PUSH_RECEIVED') {
+        playNotificationChime();
+        refreshData(true);
+      } else if (event.data?.type === 'BADGE_SYNC') {
+        refreshData(true);
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    navigator.serviceWorker?.addEventListener('message', onSwMessage);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
+    };
+  }, [executiveUser?.badgeNo, isAuthenticated]);
 
   useEffect(() => {
     const pendingCount = decisions.filter(d => d.status === 'pending').length;

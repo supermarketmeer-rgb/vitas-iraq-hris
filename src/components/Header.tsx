@@ -18,7 +18,7 @@ import {
 } from '../utils/nameHelper';
 import { getBranchName } from '../utils/branchHelper';
 import { getUserEffectivePermissions } from '../utils/permissionHelper';
-import { syncAppBadge, clearAppBadgeOnLogout, fetchAuthoritativeUnreadCount } from '../utils/webPushClient';
+import { syncAppBadge, clearAppBadgeOnLogout, fetchAuthoritativeUnreadCount, playNotificationChime } from '../utils/webPushClient';
 
 export const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -153,6 +153,9 @@ export const Header: React.FC = () => {
     };
     const handleSwMsg = (event: MessageEvent) => {
       if (event.data?.type === 'BADGE_SYNC' || event.data?.type === 'PUSH_RECEIVED') {
+        if (event.data?.type === 'PUSH_RECEIVED') {
+          playNotificationChime();
+        }
         if (typeof event.data.unreadCount === 'number') {
           syncAppBadge(event.data.unreadCount);
         }

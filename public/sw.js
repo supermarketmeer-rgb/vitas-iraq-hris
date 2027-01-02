@@ -178,7 +178,9 @@ self.addEventListener('push', event => {
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-96.png',
       tag: payload.tag || payload.notificationId || 'vitas-hris-notification',
-      renotify: false,
+      renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
       dir: 'rtl',
       lang: 'ar',
       data: {
