@@ -3567,7 +3567,7 @@ async function resolveEmployeeAndSupervisorIds(rawEmpId, fallbackName = '') {
   let empRows = [];
   if (cleanId) {
     empRows = await query(
-      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, email, department, branch, supervisor_name, admin_supervisor_name FROM employees
        WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR UPPER(badge_no) = UPPER(?) LIMIT 1`,
       [cleanId, cleanId, cleanId]
     ).catch(() => []);
@@ -3582,7 +3582,7 @@ async function resolveEmployeeAndSupervisorIds(rawEmpId, fallbackName = '') {
       const u = usrRows[0];
       const uName = String(u.full_name || u.name || '').trim();
       empRows = await query(
-        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, email, department, branch, supervisor_name, admin_supervisor_name FROM employees
          WHERE (LOWER(email) = LOWER(?) AND ? <> '')
             OR (full_name_ar = ? AND ? <> '')
             OR (full_name_en = ? AND ? <> '')
@@ -3596,7 +3596,7 @@ async function resolveEmployeeAndSupervisorIds(rawEmpId, fallbackName = '') {
   const rawName = String(fallbackName || '').trim();
   if ((!empRows || empRows.length === 0) && rawName.length >= 4) {
     empRows = await query(
-      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+      `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, email, department, branch, supervisor_name, admin_supervisor_name FROM employees
        WHERE full_name_ar = ? OR full_name_en = ? OR full_name_ar LIKE CONCAT(?, '%') OR full_name_en LIKE CONCAT(?, '%')
        LIMIT 1`,
       [rawName, rawName, rawName, rawName]
