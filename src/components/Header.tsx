@@ -141,6 +141,14 @@ export const Header: React.FC = () => {
     syncAppBadge(unreadCount);
   }, [unreadCount, currentUser]);
 
+  const prevUnreadCountRef = React.useRef<number | null>(null);
+  useEffect(() => {
+    if (prevUnreadCountRef.current !== null && unreadCount > prevUnreadCountRef.current) {
+      playNotificationChime();
+    }
+    prevUnreadCountRef.current = unreadCount;
+  }, [unreadCount]);
+
   useEffect(() => {
     if (!currentUser) return;
     const handleOnline = () => {

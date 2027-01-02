@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { playNotificationChime } from '../utils/webPushClient';
 import { useApp } from '../context/AppContext';
 import { Employee } from '../types';
 import { 
@@ -368,6 +369,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
     return initialPortalNotifications;
   });
 
+  const portalNotifInitializedRef = useRef(false);
+  const seenPortalNotifIdsRef = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     if (!isLoggedIn) return;
     const empIds = new Set(
@@ -405,6 +409,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
             type: n.type === 'error' ? 'warning' : (n.type === 'success' ? 'announcement' : 'info'),
             read: Boolean(n.is_read || n.read)
           }));
+        if (portalNotifInitializedRef.current) {
+          const hasNewUnread = matched.some(m => !m.read && !seenPortalNotifIdsRef.current.has(m.id));
+          if (hasNewUnread) playNotificationChime();
+        }
+        matched.forEach(m => seenPortalNotifIdsRef.current.add(m.id));
+        portalNotifInitializedRef.current = true;
         if (matched.length > 0) {
           setNotificationsList(prev => {
             const matchedIds = new Set(matched.map(m => m.id));

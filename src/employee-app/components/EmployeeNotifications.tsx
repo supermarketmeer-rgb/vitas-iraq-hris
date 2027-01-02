@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { playNotificationChime } from '../../utils/webPushClient';
 import { useEmployeeContext } from '../context/EmployeeContext';
 import { ContractPreviewModal } from '../../components/ContractPreviewModal';
 import { api } from '../../api/client';
@@ -168,6 +169,9 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
       .catch(() => { });
   };
 
+  const sysNotifInitializedRef = useRef(false);
+  const seenSysNotifIdsRef = useRef<Set<string>>(new Set());
+
   const fetchSystemNotifs = () => {
     const empIds = new Set(
       [employee?.id, employee?.employeeId, employee?.badgeNo, (employee as any)?.username]
@@ -197,6 +201,12 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
             type: n.type === 'error' ? 'warning' : (n.type === 'success' ? 'announcement' : 'info'),
             read: Boolean(n.is_read || n.read)
           }));
+        if (sysNotifInitializedRef.current) {
+          const hasNewUnread = matched.some(m => !m.read && !seenSysNotifIdsRef.current.has(m.id));
+          if (hasNewUnread) playNotificationChime();
+        }
+        matched.forEach(m => seenSysNotifIdsRef.current.add(m.id));
+        sysNotifInitializedRef.current = true;
         setPortalNotifications(matched);
       })
       .catch(() => {});

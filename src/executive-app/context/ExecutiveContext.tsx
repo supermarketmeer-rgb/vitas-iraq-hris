@@ -323,6 +323,7 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [kpis, setKpis] = useState<StrategicKPIs>(EMPTY_KPIS);
   const [decisions, setDecisions] = useState<ExecutiveDecision[]>([]);
+  const prevPendingCountRef = React.useRef<number | null>(null);
   const [branches, setBranches] = useState<BranchPerformance[]>([]);
   const [decrees, setDecrees] = useState<ExecutiveDecree[]>([]);
   const [departments, setDepartments] = useState<DepartmentSummary[]>([]);
@@ -762,6 +763,11 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
 
       const liveDecisions: ExecutiveDecision[] = [...complaintSuggestionDecisions, ...directLeaveDecisions]
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const pendingNow = liveDecisions.filter(d => d.status === 'pending').length;
+      if (prevPendingCountRef.current !== null && pendingNow > prevPendingCountRef.current) {
+        playNotificationChime();
+      }
+      prevPendingCountRef.current = pendingNow;
       setDecisions(liveDecisions);
 
       // Map live company_news to ExecutiveDecree

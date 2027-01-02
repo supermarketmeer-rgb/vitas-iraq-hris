@@ -91,30 +91,59 @@ export async function registerHrisServiceWorker(): Promise<ServiceWorkerRegistra
   }
 }
 
-export function playNotificationChime(): void {
+let sharedAudioCtx: AudioContext | null = null;
+let audioUnlockBound = false;
+
+function getUnlockedAudioContext(): AudioContext | null {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (!audioUnlockBound && typeof window !== 'undefined') {
+      audioUnlockBound = true;
+      const unlock = () => {
+        if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+          sharedAudioCtx.resume().catch(() => {});
+        }
+      };
+      window.addEventListener('pointerdown', unlock, { passive: true });
+      window.addEventListener('keydown', unlock, { passive: true });
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
 
-    const playTone = (freq: number, start: number, dur: number) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + dur);
+export function playNotificationChime(): void {
+  try {
+    const ctx = getUnlockedAudioContext();
+    if (!ctx) return;
+    const triggerNotes = () => {
+      const now = ctx.currentTime;
+      const playTone = (freq: number, start: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur);
+      };
+      playTone(880, now, 0.16);
+      playTone(1174.66, now + 0.14, 0.24);
     };
-
-    playTone(880, now, 0.16);
-    playTone(1174.66, now + 0.14, 0.22);
-    setTimeout(() => ctx.close().catch(() => {}), 600);
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(triggerNotes).catch(() => {});
+    } else {
+      triggerNotes();
+    }
   } catch {}
 }
 
