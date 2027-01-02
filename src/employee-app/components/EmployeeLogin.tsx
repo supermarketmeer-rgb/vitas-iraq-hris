@@ -203,7 +203,7 @@ export const EmployeeLogin: React.FC<EmployeeLoginProps> = ({ onLogin }) => {
                 photo_url: livePhoto,
                 avatar: livePhoto,
                 photo: livePhoto,
-                role: 'Employee'
+                role: found.position || found.position_ar || found.jobTitle || 'Employee'
               };
             }
           }

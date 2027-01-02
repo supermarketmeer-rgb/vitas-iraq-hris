@@ -145,7 +145,7 @@ export function isNotificationAuthorizedForUser(notif, user) {
     return role.includes('payroll') || role.includes('finance') || role === 'admin' || role === 'hr manager' || role === 'general manager';
   }
   if (aud.includes('hr') || aud.includes('موارد')) {
-    return role.includes('hr') || role === 'admin' || role === 'general manager';
+    return role.includes('hr') || role.includes('موارد') || role === 'admin' || role === 'general manager';
   }
   if (aud.includes('admin') || aud.includes('مدير عام')) {
     return role === 'admin' || role === 'general manager';
@@ -155,7 +155,7 @@ export function isNotificationAuthorizedForUser(notif, user) {
     return Boolean(branch && (branch === targetBranch || branch.includes(targetBranch)));
   }
   if (aud.includes('manager') || aud.includes('supervisor') || aud.includes('مدير')) {
-    return role.includes('manager') || role.includes('supervisor') || role === 'admin' || role.includes('hr');
+    return role.includes('manager') || role.includes('supervisor') || role.includes('مدير') || role.includes('مشرف') || role === 'admin' || role.includes('hr');
   }
 
   return role === 'admin' || role === 'hr manager' || aud === role || aud === uid;

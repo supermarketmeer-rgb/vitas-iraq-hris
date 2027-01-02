@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Camera, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useEmployeeContext } from '../context/EmployeeContext';
 import { api } from '../../api/client';
+import { MobilePushActivationCard } from '../../components/MobilePushActivationCard';
 
 interface EmployeeProfileProps {
   employee: any;
@@ -654,6 +655,15 @@ export const EmployeeProfile: React.FC<EmployeeProfileProps> = ({ employee }) =>
             )}
           </div>
         )}
+      <div className="mt-4">
+        <MobilePushActivationCard
+          userId={String(currentEmp?.id || currentEmp?.employeeId || currentEmp?.badgeNo || '')}
+          role={String(currentEmp?.role || currentEmp?.position || 'Employee')}
+          branch={currentEmp?.branch || ''}
+          language={language}
+          isDark={isDark}
+        />
+      </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useExecutiveContext } from '../context/ExecutiveContext';
+import { MobilePushActivationCard } from '../../components/MobilePushActivationCard';
 import { 
   ShieldCheck, 
   User, 
@@ -311,6 +312,14 @@ export const ExecutiveProfile: React.FC = () => {
       </div>
 
 
+
+      <MobilePushActivationCard
+        userId={String(executiveUser?.id || executiveUser?.employeeId || executiveUser?.badgeNo || '')}
+        role={String(executiveUser?.role || 'General Manager')}
+        branch="Main Office"
+        language={language}
+        isDark={isDark}
+      />
 
       {/* Emergency Alert Broadcast Modal */}
       {isAlertModalOpen && (
