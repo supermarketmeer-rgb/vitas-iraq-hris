@@ -19,7 +19,7 @@ import { EmployeeContextProvider, useEmployeeContext } from './context/EmployeeC
 
 function EmployeeAppMain() {
   const navigate = useNavigate();
-  const { theme, language, setEmployee, employee: contextEmployee, logout } = useEmployeeContext();
+  const { theme, language, setEmployee, employee: contextEmployee, logout, unreadNotifications } = useEmployeeContext();
   const isAuthenticated = Boolean(contextEmployee);
   const currentEmployee = contextEmployee;
 
