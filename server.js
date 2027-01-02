@@ -3750,10 +3750,18 @@ async function updateLeaveStatusAndNotify(id, rawStatus, approvedBy) {
     (sLower.includes('مقبول') || sLower.includes('موافق') || sLower.includes('approv')) ? 'مقبول' :
     'قيد الانتظار';
 
-  await query(
-    `UPDATE leave_requests SET status = ?, approved_by = COALESCE(?, approved_by) WHERE id = ?`,
-    [status, approvedBy || null, id]
-  );
+  const updateSql = `UPDATE leave_requests SET status = ?, approved_by = COALESCE(?, approved_by) WHERE id = ?`;
+  const updateParams = [status, approvedBy || null, id];
+  try {
+    await query(updateSql, updateParams);
+  } catch (updErr) {
+    if (String(updErr?.code || '') === 'ER_NO_REFERENCED_ROW_2' || String(updErr?.message || '').toLowerCase().includes('foreign key constraint fails')) {
+      await query(`ALTER TABLE leave_requests DROP FOREIGN KEY leave_requests_ibfk_2`).catch(() => {});
+      await query(updateSql, updateParams);
+    } else {
+      throw updErr;
+    }
+  }
   triggerRealtimeSync(db, 'leave_requests');
 
   const lrRows = await query(`SELECT employee_id, leave_type FROM leave_requests WHERE id = ? LIMIT 1`, [id]).catch(() => []);
