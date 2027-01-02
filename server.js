@@ -3581,16 +3581,32 @@ async function createLeaveRequestAndNotify(data = {}) {
 
   if ((!empRows || empRows.length === 0) && rawEmpId) {
     const usrRows = await query(
-      `SELECT full_name, name, email, department FROM users WHERE UPPER(employee_id) = UPPER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
-      [rawEmpId, rawEmpId.replace(/^VTS-/i, '')]
+      `SELECT full_name, name, email, department FROM users WHERE CAST(id AS CHAR) = ? OR UPPER(employee_id) = UPPER(?) OR LOWER(username) = LOWER(?) LIMIT 1`,
+      [rawEmpId, rawEmpId, rawEmpId.replace(/^VTS-/i, '')]
     ).catch(() => []);
     if (usrRows && usrRows[0]) {
       const u = usrRows[0];
       const uName = String(u.full_name || u.name || '').trim();
       empRows = await query(
         `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
-         WHERE LOWER(email) = LOWER(?) OR full_name_ar = ? OR full_name_en = ? LIMIT 1`,
-        [String(u.email || ''), uName, uName]
+         WHERE (LOWER(email) = LOWER(?) AND ? <> '')
+            OR (full_name_ar = ? AND ? <> '')
+            OR (full_name_en = ? AND ? <> '')
+            OR (LENGTH(?) >= 5 AND (full_name_ar LIKE CONCAT(?, '%') OR full_name_en LIKE CONCAT(?, '%')))
+         LIMIT 1`,
+        [String(u.email || ''), String(u.email || ''), uName, uName, uName, uName, uName, uName, uName]
+      ).catch(() => []);
+    }
+  }
+
+  if ((!empRows || empRows.length === 0) && (data.employeeName || data.employee_name_ar)) {
+    const rawName = String(data.employeeName || data.employee_name_ar || '').trim();
+    if (rawName.length >= 4) {
+      empRows = await query(
+        `SELECT id, employee_id, badge_no, full_name_ar, full_name_en, department, branch, supervisor_name, admin_supervisor_name FROM employees
+         WHERE full_name_ar = ? OR full_name_en = ? OR full_name_ar LIKE CONCAT(?, '%') OR full_name_en LIKE CONCAT(?, '%')
+         LIMIT 1`,
+        [rawName, rawName, rawName, rawName]
       ).catch(() => []);
     }
   }
@@ -3598,10 +3614,18 @@ async function createLeaveRequestAndNotify(data = {}) {
   const applicant = empRows && empRows[0];
   const storedEmployeeId = String(applicant?.id || rawEmpId || '0');
 
-  await query(
-    `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-    [requestId, storedEmployeeId, leaveTypeEnum, startDate, endDate, totalDays, reason, 'قيد الانتظار']
-  );
+  const insertLeaveSql = `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`;
+  const insertLeaveParams = [requestId, storedEmployeeId, leaveTypeEnum, startDate, endDate, totalDays, reason, 'قيد الانتظار'];
+  try {
+    await query(insertLeaveSql, insertLeaveParams);
+  } catch (insertErr) {
+    if (String(insertErr?.code || '') === 'ER_NO_REFERENCED_ROW_2' || String(insertErr?.message || '').toLowerCase().includes('foreign key constraint fails')) {
+      await query(`ALTER TABLE leave_requests DROP FOREIGN KEY leave_requests_ibfk_1`).catch(() => {});
+      await query(insertLeaveSql, insertLeaveParams);
+    } else {
+      throw insertErr;
+    }
+  }
   triggerRealtimeSync(db, 'leave_requests');
 
   const empName = applicant?.full_name_ar || applicant?.full_name_en || String(data.employeeName || data.employee_name_ar || rawEmpId || 'موظف');

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { Employee } from '../types';
 import { 
@@ -695,11 +696,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
       )}
 
       {/* Toast notification */}
-      {punchToast && (
-        <div className="mb-4 p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-600 dark:text-teal-400 text-sm font-bold flex items-center gap-2 transition-all">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{punchToast}</span>
-        </div>
+      {punchToast && typeof document !== 'undefined' && createPortal(
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] max-w-md w-[90%] p-4 rounded-2xl bg-emerald-600 text-white text-sm font-bold shadow-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <span>{punchToast}</span>
+          </div>
+          <button type="button" onClick={() => setPunchToast(null)} className="opacity-80 hover:opacity-100 text-xs">✕</button>
+        </div>,
+        document.body
       )}
 
         {/* Tabs */}

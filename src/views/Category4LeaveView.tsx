@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import { leavesApi } from '../components/leaves_attendance/api';
 import { filterIraqEmployees, isLebanonEmployee } from '../utils/lebanonHelper';
@@ -233,7 +234,6 @@ export const Category4LeaveView: React.FC = () => {
       employeeName: appUser?.name || appUser?.fullNameAr || '',
     };
     await leavesApi.submitLeaveRequest(payload);
-    await loadData();
     setIsApplyLeaveOpen(false);
     setLeaveToastMsg(
       lang === 'ar'
@@ -241,6 +241,7 @@ export const Category4LeaveView: React.FC = () => {
         : 'Leave request sent successfully to your direct supervisor for approval.'
     );
     setTimeout(() => setLeaveToastMsg(null), 5000);
+    loadData().catch(() => {});
   };
 
   // Submit Attendance Correction
@@ -284,8 +285,8 @@ export const Category4LeaveView: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {leaveToastMsg && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] max-w-md w-[90%] p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center justify-between gap-3 animate-in fade-in">
+      {leaveToastMsg && typeof document !== 'undefined' && createPortal(
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] max-w-md w-[90%] p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-lg">check_circle</span>
             <span>{leaveToastMsg}</span>
@@ -293,7 +294,8 @@ export const Category4LeaveView: React.FC = () => {
           <button type="button" onClick={() => setLeaveToastMsg(null)} className="opacity-80 hover:opacity-100">
             <span className="material-symbols-outlined text-sm">close</span>
           </button>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Dynamic Module Sub-view */}
       {(activeModuleId === 'leave-dashboard' || activeModuleId === 'cat-4-leave' || activeModuleId === 'leave-dash' || !activeModuleId) && (
