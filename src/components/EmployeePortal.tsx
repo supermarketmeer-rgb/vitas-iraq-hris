@@ -1461,16 +1461,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
               // Persist leave request to MySQL & trigger manager/HR notification + Web Push
               try {
                 const submitEmpId = String(
-                  (displayEmp as any)?.id ||
-                  (displayEmp as any)?.badgeNo ||
-                  (displayEmp as any)?.employeeId ||
+                  (selectedEmployee as any)?.id ||
+                  (selectedEmployee as any)?.badgeNo ||
+                  (selectedEmployee as any)?.employeeId ||
                   currentUser?.employeeId ||
                   currentUser?.id ||
                   empKey
                 );
                 const submitEmpName = String(
-                  (displayEmp as any)?.fullName ||
-                  (displayEmp as any)?.fullNameAr ||
+                  (selectedEmployee as any)?.fullName ||
+                  (selectedEmployee as any)?.fullNameAr ||
                   currentUser?.name ||
                   ''
                 );
@@ -1552,16 +1552,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
               e.preventDefault();
               try {
                 const submitEmpId = String(
-                  (displayEmp as any)?.badgeNo ||
-                  (displayEmp as any)?.employeeId ||
-                  (displayEmp as any)?.id ||
+                  (selectedEmployee as any)?.badgeNo ||
+                  (selectedEmployee as any)?.employeeId ||
+                  (selectedEmployee as any)?.id ||
                   currentUser?.employeeId ||
                   currentUser?.id ||
                   empKey
                 );
                 const submitEmpName = String(
-                  (displayEmp as any)?.fullName ||
-                  (displayEmp as any)?.fullNameAr ||
+                  (selectedEmployee as any)?.fullName ||
+                  (selectedEmployee as any)?.fullNameAr ||
                   currentUser?.name ||
                   ''
                 );
@@ -1575,7 +1575,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
                     requested_check_in: correctionForm.requestedIn || '08:00:00',
                     requested_check_out: correctionForm.requestedOut || '16:00:00',
                     reason: correctionForm.reason || '',
-                    supervisor_name: (displayEmp as any)?.supervisorName || (displayEmp as any)?.adminSupervisorName || ''
+                    supervisor_name: (selectedEmployee as any)?.supervisorName || (selectedEmployee as any)?.adminSupervisorName || ''
                   })
                 });
                 const resData = await res.json().catch(() => null);
