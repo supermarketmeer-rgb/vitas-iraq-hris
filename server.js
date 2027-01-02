@@ -3784,6 +3784,18 @@ app.patch(['/api/leave-requests/:id/status', '/api/leave-requests/:id'], async (
   }
 });
 
+app.post(['/api/leave-requests/:id/status', '/api/leave-requests/:id'], async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, approvedBy } = req.body || {};
+    if (!status) return res.status(400).json({ error: 'status is required' });
+    const finalStatus = await updateLeaveStatusAndNotify(id, status, approvedBy);
+    res.json({ success: true, id, status: finalStatus });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.put('/api/leave-requests/:id/status', async (req, res) => {
   try {
     const { id } = req.params;

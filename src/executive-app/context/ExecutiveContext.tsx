@@ -883,9 +883,9 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
     try {
       if (target?.source === 'ticket' && target.sourceId) {
         const ticketStatus =
-          dbStatus === 'موافق عليه' ? 'Resolved' :
+          dbStatus === 'مقبول' || dbStatus === 'موافق عليه' ? 'Resolved' :
           dbStatus === 'مرفوض' ? 'Closed' : 'In Progress';
-        await fetch(`/api/support-tickets/${encodeURIComponent(target.sourceId)}`, {
+        const res = await fetch(`/api/support-tickets/${encodeURIComponent(target.sourceId)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -894,19 +894,28 @@ export const ExecutiveContextProvider: React.FC<{ children: ReactNode }> = ({ ch
             resolved_by: actor
           })
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
       } else {
         const leaveId = target?.sourceId || String(id).replace(/^leave-/, '');
-        await fetch(`/api/leave-requests/${encodeURIComponent(leaveId)}/status`, {
-          method: 'PATCH',
+        const res = await fetch(`/api/leave-requests/${encodeURIComponent(leaveId)}/status`, {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             status: dbStatus,
             approvedBy: actor
           })
         });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => null);
+          throw new Error(errData?.error || `HTTP ${res.status}`);
+        }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to persist executive decision:', err);
+      if (typeof window !== 'undefined') {
+        window.alert(`تعذر حفظ القرار في السحابة: ${err?.message || 'خطأ في الاتصال'}`);
+      }
+      refreshData().catch(() => {});
     }
   };
 
