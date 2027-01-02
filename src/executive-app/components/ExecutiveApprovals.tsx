@@ -17,9 +17,15 @@ import {
 } from 'lucide-react';
 
 export const ExecutiveApprovals: React.FC = () => {
-  const { decisions, approveDecision, rejectDecision, requestRevision, theme, language, t } = useExecutiveContext();
+  const { decisions, approveDecision, rejectDecision, requestRevision, executiveUser, theme, language, t } = useExecutiveContext();
   const isDark = theme === 'dark';
   const isAr = language === 'ar';
+  const actorName = isAr
+    ? (executiveUser?.fullNameAr || executiveUser?.fullNameEn || 'المشرف المباشر')
+    : (executiveUser?.fullNameEn || executiveUser?.fullNameAr || 'Direct Supervisor');
+  const actorTitle = isAr
+    ? (executiveUser?.titleAr || executiveUser?.titleEn || 'المشرف المباشر')
+    : (executiveUser?.titleEn || executiveUser?.titleAr || 'Direct Supervisor');
 
   const [filterType, setFilterType] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
@@ -45,11 +51,11 @@ export const ExecutiveApprovals: React.FC = () => {
   const handleExecuteAction = () => {
     if (!selectedDecision || !actionType) return;
     if (actionType === 'approve') {
-      approveDecision(selectedDecision.id, actionNote || 'تمت المصادقة والاعتماد بموجب الصلاحيات المخولة للمدير العام.');
+      approveDecision(selectedDecision.id, actionNote || `تمت المصادقة والاعتماد (${actorName}).`);
     } else if (actionType === 'reject') {
-      rejectDecision(selectedDecision.id, actionNote || 'مرفوض بتوجيه المدير العام.');
+      rejectDecision(selectedDecision.id, actionNote || `مرفوض (${actorName}).`);
     } else if (actionType === 'revision') {
-      requestRevision(selectedDecision.id, actionNote || 'يرجى استيفاء البيانات وتقديم دراسة جدوى.');
+      requestRevision(selectedDecision.id, actionNote || 'يرجى استيفاء البيانات المطلوبة.');
     }
     setSelectedDecision(null);
     setActionType(null);
@@ -258,7 +264,9 @@ export const ExecutiveApprovals: React.FC = () => {
                     <FileCheck className="w-4 h-4 shrink-0 mt-0.5" />
                     <div>
                       <div className="font-bold">
-                        {isApproved ? t('مصادق ومعتمد بقرار المدير العام', 'Approved by Managing Director Decree') : t('مرفوض بقرار المدير العام', 'Rejected by Managing Director')}
+                        {isApproved
+                          ? t(`مصادق ومعتمد (${actorName})`, `Approved (${actorName})`)
+                          : t(`مرفوض (${actorName})`, `Rejected (${actorName})`)}
                       </div>
                       <p className="text-[10px] mt-0.5 opacity-90">{decision.decisionNote}</p>
                     </div>
@@ -299,7 +307,7 @@ export const ExecutiveApprovals: React.FC = () => {
                       onClick={() => {
                         setSelectedDecision(decision);
                         setActionType('approve');
-                        setActionNote('تمت المصادقة والاعتماد بموجب الصلاحيات المخولة للمدير العام.');
+                        setActionNote(`تمت المصادقة والاعتماد (${actorName}).`);
                       }}
                       className="py-2 px-1 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white text-[11px] font-bold shadow-sm flex items-center justify-center gap-1 cursor-pointer transition-all"
                     >
@@ -360,7 +368,7 @@ export const ExecutiveApprovals: React.FC = () => {
                   ★ VITAS IRAQ EXECUTIVE SIGNATURE ★
                 </div>
                 <div className="font-bold text-xs">
-                  د. شاكر الحسني | المدير العام والرئيس التنفيذي
+                  {actorName} | {actorTitle}
                 </div>
                 <div className="text-[10px] text-slate-400 font-mono">
                   REF: GM-DEC-{Date.now().toString().slice(-6)}
