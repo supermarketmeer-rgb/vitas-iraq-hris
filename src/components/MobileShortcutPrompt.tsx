@@ -32,14 +32,7 @@ export const MobileShortcutPrompt: React.FC<MobileShortcutPromptProps> = ({
   const isAr = language === 'ar';
 
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
-    if (isStandaloneMode()) return true;
-    try {
-      return localStorage.getItem(storageInstalledKey) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => isStandaloneMode());
   const [dismissed, setDismissed] = useState<boolean>(false);
   const [showManualSteps, setShowManualSteps] = useState<boolean>(false);
 

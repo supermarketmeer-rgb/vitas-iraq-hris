@@ -131,14 +131,14 @@ function ExecutiveAppMain() {
         {/* Scrollable Main Views Container */}
         <div className="flex-1 overflow-y-auto no-scrollbar relative">
           <Routes>
-            <Route path="/" element={<Navigate to="/executive-app/dashboard" replace />} />
+            <Route path="/" element={<Navigate to="/executive-app/profile" replace />} />
             <Route path="/dashboard" element={<ExecutiveDashboard />} />
             <Route path="/approvals" element={<ExecutiveApprovals />} />
             <Route path="/branches" element={<ExecutiveBranches />} />
             <Route path="/workforce" element={<ExecutiveWorkforce />} />
             <Route path="/decrees" element={<ExecutiveDecrees />} />
             <Route path="/profile" element={<ExecutiveProfile />} />
-            <Route path="*" element={<Navigate to="/executive-app/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/executive-app/profile" replace />} />
           </Routes>
         </div>
 

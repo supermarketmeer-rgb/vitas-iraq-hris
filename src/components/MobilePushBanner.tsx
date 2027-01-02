@@ -57,7 +57,7 @@ export const MobilePushBanner: React.FC<MobilePushBannerProps> = ({
     });
   }, [supported, userId, role, branch, permission, subscribed]);
 
-  if (!supported || !userId || permission === 'granted' || permission === 'denied' || dismissed || subscribed) {
+  if (!supported || !userId || permission === 'granted' || dismissed || subscribed) {
     return null;
   }
 
@@ -69,7 +69,7 @@ export const MobilePushBanner: React.FC<MobilePushBannerProps> = ({
     if (typeof Notification !== 'undefined') setPermission(Notification.permission);
     if (res.success) {
       setSubscribed(true);
-      setMsg(isAr ? 'تم تفعيل الإشعارات والعداد بنجاح' : 'Push & Badge enabled');
+      setMsg(isAr ? 'تم تفعيل الإشعارات والرسائل بنجاح' : 'Alerts & Messages enabled');
     } else if (res.error) {
       setMsg(res.error);
     }
@@ -77,31 +77,37 @@ export const MobilePushBanner: React.FC<MobilePushBannerProps> = ({
 
   return (
     <div
-      className={`mx-3 mt-2 p-2.5 rounded-2xl border flex items-center justify-between gap-2 text-xs ${
+      className={`mx-3 mt-2 p-3 rounded-2xl border flex items-center justify-between gap-2 text-xs shadow-sm ${
         isDark
-          ? 'bg-teal-950/40 border-teal-500/30 text-teal-100'
+          ? 'bg-teal-950/50 border-teal-500/40 text-teal-100'
           : 'bg-teal-50 border-teal-300 text-teal-900'
       }`}
     >
       <div className="flex items-center gap-2 min-w-0">
         <BellRing className="w-4 h-4 text-teal-500 shrink-0" />
-        <span className="truncate font-semibold text-[11px]">
+        <span className="font-semibold text-[11px] leading-snug">
           {msg ||
-            (isAr
-              ? 'فعّل إشعارات الهاتف ليصلك التنبيه والعداد حتى عند إغلاق التطبيق'
-              : 'Enable push alerts & badge counter even when app is closed')}
+            (permission === 'denied'
+              ? isAr
+                ? 'تم حظر الإشعارات — يرجى السماح للإشعارات من إعدادات المتصفح/الهاتف'
+                : 'Notifications blocked — please allow them in browser/phone settings'
+              : isAr
+                ? 'اضغط للسماح بالتنبيهات والرسائل حتى عند إغلاق التطبيق'
+                : 'Allow Alerts & Messages even when app is closed')}
         </span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={handleEnable}
-          className="px-2.5 py-1 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] flex items-center gap-1 disabled:opacity-50"
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>{busy ? '...' : isAr ? 'تفعيل' : 'Enable'}</span>
-        </button>
+        {permission !== 'denied' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleEnable}
+            className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{busy ? '...' : isAr ? 'السماح للتنبيهات والرسائل' : 'Allow Alerts & Messages'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setDismissed(true)}
