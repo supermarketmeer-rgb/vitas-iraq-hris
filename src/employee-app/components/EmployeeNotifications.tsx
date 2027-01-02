@@ -168,9 +168,47 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
       .catch(() => { });
   };
 
+  const fetchSystemNotifs = () => {
+    const empIds = new Set(
+      [employee?.id, employee?.employeeId, employee?.badgeNo, (employee as any)?.username]
+        .filter(Boolean)
+        .map(v => String(v).trim().toLowerCase())
+    );
+    fetch('/api/notifications?limit=100')
+      .then(res => res.json())
+      .then(rows => {
+        if (!Array.isArray(rows)) return;
+        const matched: MobileNotification[] = rows
+          .filter((n: any) => {
+            const rawUid = String(n.user_id || '').trim().toLowerCase();
+            if (!rawUid) return false;
+            return rawUid.split(',').map(s => s.trim()).some(t => empIds.has(t));
+          })
+          .map((n: any) => ({
+            id: String(n.id),
+            title: String(n.title || 'إشعار جديد'),
+            titleEn: String(n.title || 'New Notification'),
+            message: String(n.message || ''),
+            messageEn: String(n.message || ''),
+            sender: 'الموارد البشرية / المشرف المباشر',
+            senderEn: 'HR / Direct Supervisor',
+            date: String(n.created_at || new Date().toISOString()).slice(0, 10),
+            time: String(n.timestamp || ''),
+            type: n.type === 'error' ? 'warning' : (n.type === 'success' ? 'announcement' : 'info'),
+            read: Boolean(n.is_read || n.read)
+          }));
+        setPortalNotifications(matched);
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
     fetchRoutedDeliveries();
-    const interval = setInterval(fetchRoutedDeliveries, 10000);
+    fetchSystemNotifs();
+    const interval = setInterval(() => {
+      fetchRoutedDeliveries();
+      fetchSystemNotifs();
+    }, 10000);
     return () => clearInterval(interval);
   }, [employee, activeScope]);
 
@@ -279,6 +317,9 @@ export const EmployeeNotifications: React.FC<EmployeeNotificationsProps> = ({ em
     const cleanId = String(id || '').replace(/^routed-/, '');
     markNotificationAsRead(cleanId);
     setPortalNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    if (String(id).startsWith('NTF-')) {
+      fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PUT' }).catch(() => {});
+    }
     const targetDel = routedDeliveries.find(d => `routed-${d.id}` === id || String(d.id) === cleanId);
     if (targetDel) {
       setRoutedDeliveries(prev => prev.map(d => d.id === targetDel.id ? { ...d, app_status: 'read' } : d));

@@ -648,18 +648,19 @@ export function filterNotificationsForUser(
   const userIdentifiers = [
     user?.id ? String(user.id).toLowerCase() : '',
     user?.employeeId ? String(user.employeeId).toLowerCase() : '',
+    user?.badgeNo ? String(user.badgeNo).toLowerCase() : '',
     user?.name ? String(user.name).toLowerCase() : '',
     username
-  ].filter(v => v.length > 1);
+  ].filter(v => v.length >= 1);
 
   return notifications.filter(notif => {
     const text = `${notif.title || ''} ${notif.message || ''}`.toLowerCase();
 
-    // 1. User-targeted notifications: only show to that specific user
+    // 1. User-targeted notifications: only show to that specific user (supports comma-separated IDs)
     if (notif.user_id !== null && notif.user_id !== undefined && String(notif.user_id).trim() !== '') {
-      const targetUid = String(notif.user_id).toLowerCase();
-      const matchesUser = userIdentifiers.some(id => id === targetUid);
-      if (!matchesUser) return false;
+      const targetUids = String(notif.user_id).toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+      const matchesUser = userIdentifiers.some(id => targetUids.includes(id));
+      return matchesUser;
     }
 
     // 2. Branch Manager scope check (branch + scoped employees)

@@ -368,6 +368,58 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
     return initialPortalNotifications;
   });
 
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const empIds = new Set(
+      [
+        selectedEmployee?.id,
+        selectedEmployee?.employeeId,
+        selectedEmployee?.badgeNo,
+        currentUser?.id,
+        currentUser?.employeeId,
+        currentUser?.username,
+        empKey
+      ]
+        .filter(Boolean)
+        .map(v => String(v).trim().toLowerCase())
+    );
+    const loadLivePortalNotifs = async () => {
+      try {
+        const res = await fetch('/api/notifications?limit=100');
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return;
+        const matched = rows
+          .filter((n: any) => {
+            const rawUid = String(n.user_id || '').trim().toLowerCase();
+            if (!rawUid) return false;
+            return rawUid.split(',').map(s => s.trim()).some(t => empIds.has(t));
+          })
+          .map((n: any): PortalNotification => ({
+            id: String(n.id),
+            title: String(n.title || 'إشعار'),
+            message: String(n.message || ''),
+            sender: 'الموارد البشرية / المشرف المباشر',
+            date: String(n.created_at || new Date().toISOString()).slice(0, 10),
+            time: String(n.timestamp || ''),
+            type: n.type === 'error' ? 'warning' : (n.type === 'success' ? 'announcement' : 'info'),
+            read: Boolean(n.is_read || n.read)
+          }));
+        if (matched.length > 0) {
+          setNotificationsList(prev => {
+            const matchedIds = new Set(matched.map(m => m.id));
+            const merged = [...matched, ...prev.filter(p => !matchedIds.has(p.id))];
+            try { localStorage.setItem(`vitas_portal_notifications_${empKey}`, JSON.stringify(merged)); } catch {}
+            return merged;
+          });
+        }
+      } catch {}
+    };
+    loadLivePortalNotifs();
+    const timer = setInterval(loadLivePortalNotifs, 15000);
+    return () => clearInterval(timer);
+  }, [isLoggedIn, empKey, selectedEmployee, currentUser]);
+
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'attachments'>('all');
   const [notifSearch, setNotifSearch] = useState('');
@@ -387,13 +439,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({ embedded = false
       try { localStorage.setItem(`vitas_portal_notifications_${empKey}`, JSON.stringify(next)); } catch {}
       return next;
     });
+    if (String(id).startsWith('NTF-')) {
+      fetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PUT' }).catch(() => {});
+    }
   };
 
   const handleMarkAllAsRead = () => {
+    const idsToMark = notificationsList.filter(n => !n.read && String(n.id).startsWith('NTF-')).map(n => n.id);
     setNotificationsList(prev => {
       const next = prev.map(n => ({ ...n, read: true }));
       try { localStorage.setItem(`vitas_portal_notifications_${empKey}`, JSON.stringify(next)); } catch {}
       return next;
+    });
+    idsToMark.forEach(nid => {
+      fetch(`/api/notifications/${encodeURIComponent(nid)}/read`, { method: 'PUT' }).catch(() => {});
     });
   };
 
