@@ -285,9 +285,9 @@ export const Category4LeaveView: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {leaveToastMsg && (
-        <div className="p-3.5 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-xl flex items-center justify-between gap-2 animate-in fade-in">
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] max-w-md w-[90%] p-4 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl flex items-center justify-between gap-3 animate-in fade-in">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-base">check_circle</span>
+            <span className="material-symbols-outlined text-lg">check_circle</span>
             <span>{leaveToastMsg}</span>
           </div>
           <button type="button" onClick={() => setLeaveToastMsg(null)} className="opacity-80 hover:opacity-100">

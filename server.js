@@ -3551,13 +3551,25 @@ app.get('/api/leave-requests', async (req, res) => {
   }
 });
 
+function normalizeLeaveTypeEnum(raw, typeId) {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('sick') || s.includes('مرض') || Number(typeId) === 2) return 'Sick';
+  if (s.includes('emerg') || s.includes('طارئ') || Number(typeId) === 3) return 'Emergency';
+  if (s.includes('matern') || s.includes('أموم') || s.includes('اموم') || Number(typeId) === 4) return 'Maternity';
+  if (s.includes('patern') || s.includes('أبو') || s.includes('ابو') || Number(typeId) === 5) return 'Paternity';
+  if (s.includes('unpaid') || s.includes('بدون راتب') || Number(typeId) === 6) return 'Unpaid';
+  if (s.includes('person') || s.includes('شخص') || Number(typeId) === 7) return 'Personal';
+  return 'Annual';
+}
+
 async function createLeaveRequestAndNotify(data = {}) {
   const requestId = `LR-${Date.now()}`;
   const rawEmpId = String(data.employeeId || data.employee_id || data.badgeNo || data.badge_no || '').trim();
-  const leaveType = String(data.leaveType || data.leave_type || data.leave_type_name_ar || data.leave_type_name_en || 'إجازة اعتيادية');
+  const rawLeaveLabel = String(data.leaveType || data.leave_type || data.leave_type_name_ar || data.leave_type_name_en || 'إجازة اعتيادية');
+  const leaveTypeEnum = normalizeLeaveTypeEnum(rawLeaveLabel, data.leave_type_id || data.leaveTypeId);
   const startDate = String(data.startDate || data.start_date || new Date().toISOString().split('T')[0]).slice(0, 10);
   const endDate = String(data.endDate || data.end_date || startDate).slice(0, 10);
-  const totalDays = Number(data.totalDays ?? data.total_days ?? 1) || 1;
+  const totalDays = Math.max(1, Math.round(Number(data.totalDays ?? data.total_days ?? 1) || 1));
   const reason = String(data.reason || '');
 
   // Resolve applicant in `employees` (handling id, employee_id, badge_no, or linked `users` record like VTS-NRAZAQ)
@@ -3588,7 +3600,7 @@ async function createLeaveRequestAndNotify(data = {}) {
 
   await query(
     `INSERT INTO leave_requests (id, employee_id, leave_type, start_date, end_date, total_days, reason, status, applied_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-    [requestId, storedEmployeeId, leaveType, startDate, endDate, totalDays, reason, 'قيد الانتظار']
+    [requestId, storedEmployeeId, leaveTypeEnum, startDate, endDate, totalDays, reason, 'قيد الانتظار']
   );
   triggerRealtimeSync(db, 'leave_requests');
 
@@ -3637,7 +3649,7 @@ async function createLeaveRequestAndNotify(data = {}) {
 
   await sendSystemNotification({
     title: `طلب إجازة جديد: ${empName}`,
-    message: `تقدم الموظف (${empName}) بطلب (${leaveType}) لمدة ${totalDays} يوم من ${startDate} إلى ${endDate}.`,
+    message: `تقدم الموظف (${empName}) بطلب (${rawLeaveLabel}) لمدة ${totalDays} يوم من ${startDate} إلى ${endDate}.`,
     type: 'warning',
     priority: 'high',
     target_audience: targetAudience,
