@@ -312,10 +312,13 @@ export async function dispatchWebPushForNotification(query, notif) {
     const unreadCache = new Map();
     let sent = 0;
     let failed = 0;
+    let matchedSubs = 0;
+    let lastError = '';
 
     for (const sub of subs) {
       const userObj = { userId: sub.user_id, role: sub.user_role, branch: sub.branch };
       if (!isNotificationAuthorizedForUser(notif, userObj)) continue;
+      matchedSubs++;
 
       let prefs = prefsCache.get(sub.user_id);
       if (!prefs) {
@@ -359,6 +362,7 @@ export async function dispatchWebPushForNotification(query, notif) {
       } catch (err) {
         failed++;
         const statusCode = err?.statusCode || null;
+        lastError = `${statusCode ? `HTTP ${statusCode}: ` : ''}${err?.body || err?.message || 'Push send failed'}`;
         const isExpired = statusCode === 404 || statusCode === 410;
         if (isExpired) {
           await query(`UPDATE push_subscriptions SET is_active = 0 WHERE id = ?`, [sub.id]).catch(() => {});
@@ -373,13 +377,13 @@ export async function dispatchWebPushForNotification(query, notif) {
             sub.device_id,
             isExpired ? 'expired' : 'failed',
             statusCode,
-            String(err?.message || '').slice(0, 480)
+            String(lastError).slice(0, 480)
           ]
         ).catch(() => {});
       }
     }
 
-    return { sent, failed };
+    return { sent, failed, matchedSubs, lastError: lastError || null };
   } catch (err) {
     console.warn('[WEBPUSH] dispatch error:', err.message);
     return { sent: 0, failed: 0, error: err.message };

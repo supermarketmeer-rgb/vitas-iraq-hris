@@ -84,15 +84,21 @@ export const MobilePushActivationCard: React.FC<MobilePushActivationCardProps> =
         body: JSON.stringify({ userId }),
       });
       const data = await res.json();
-      if (res.ok && data?.success) {
+      if (res.ok && data?.success && Number(data.sent || 0) > 0) {
         await syncAppBadge(Math.max(1, unreadCount));
         setStatusMsg(
           isAr
-            ? `تم إرسال إشعار تجريبي إلى ${data.sent ?? 0} جهاز مسجل`
-            : `Test notification sent to ${data.sent ?? 0} device(s)`
+            ? `تم إرسال الإشعار بنجاح إلى ${data.sent} جهاز`
+            : `Test notification delivered to ${data.sent} device(s)`
         );
       } else {
-        setErrorMsg(data?.error || (isAr ? 'فشل إرسال الإشعار التجريبي' : 'Failed to send test alert'));
+        setErrorMsg(
+          data?.lastError ||
+            data?.error ||
+            (isAr
+              ? `لم يتم التسليم (الأجهزة المطابقة: ${data?.matchedSubs ?? 0}، الفاشلة: ${data?.failed ?? 0}). اضغط "تحديث اشتراك الإشعارات"`
+              : `Not delivered (matched: ${data?.matchedSubs ?? 0}, failed: ${data?.failed ?? 0}). Tap Refresh Subscription`)
+        );
       }
     } catch {
       setErrorMsg(isAr ? 'خطأ في الاتصال بالخادم' : 'Server connection error');

@@ -172,6 +172,7 @@ export async function subscribeToWebPush(user: {
     if (!reg) {
       return { success: false, error: 'تعذر تفعيل Service Worker.' };
     }
+    await reg.update().catch(() => {});
 
     const keyRes = await fetch('/api/push/vapid-public-key');
     const keyData = await keyRes.json();
@@ -179,11 +180,26 @@ export async function subscribeToWebPush(user: {
       return { success: false, error: 'تعذر جلب مفتاح VAPID العام من الخادم.' };
     }
 
+    const appServerKey = urlBase64ToUint8Array(keyData.publicKey);
     let subscription = await reg.pushManager.getSubscription();
+    if (subscription) {
+      // Unsubscribe stale subscription if VAPID key changed to prevent 401/403 mismatch
+      const existingKey = subscription.options?.applicationServerKey
+        ? new Uint8Array(subscription.options.applicationServerKey)
+        : null;
+      const keyMatches =
+        existingKey &&
+        existingKey.length === appServerKey.length &&
+        existingKey.every((v, idx) => v === appServerKey[idx]);
+      if (!keyMatches) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) as BufferSource,
+        applicationServerKey: appServerKey as BufferSource,
       });
     }
 
